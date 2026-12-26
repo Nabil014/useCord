@@ -19,6 +19,8 @@
     "test:load": "node --env-file=.env test/load.ts"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
+    "@fontsource-variable/onest": "^6.0.0",
     "express": "^5.3.0",
     "livekit-client": "^2.26.3",
     "livekit-server-sdk": "^2.21.0",

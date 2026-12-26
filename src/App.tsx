@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Channel, ChannelType, Me, Presence, ServerEvent } from '../shared/schema.ts'
 import { api, ApiError, messageOf } from './api.ts'
 import { Call } from './Call.tsx'
 import { Chat } from './Chat.tsx'
+import { Icon, Logo } from './Icon.tsx'
 import { Login } from './Login.tsx'
+import { assignColors, Avatar, personStyle, Stack } from './Person.tsx'
 
 /** What the chat listens to: server events, plus our own notice that the socket came back. */
 export type AppEvent = ServerEvent | { t: 'reconnected' }
@@ -17,11 +19,13 @@ export function App() {
     api<Me>('/me').then(setMe, (e) => (e instanceof ApiError && e.status === 401 ? setMe(null) : setFailed(messageOf(e))))
   }, [])
   useEffect(load, [load])
-  if (failed) return <main className="login"><div><p>{failed}</p><button className="primary" onClick={load}>Reintentar</button></div></main>
+  if (failed) return <main className="failed"><div><Logo size={56} /><p>{failed}</p><button className="primary" onClick={load}>Reintentar</button></div></main>
   if (me === undefined) return null
   if (!me) return <Login onDone={load} />
   return <Home key={me.user.id} initial={me} onSignedOut={() => setMe(null)} />
 }
+
+const narrow = () => innerWidth <= 1180
 
 function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }) {
   const { user, maxUpload } = initial
@@ -34,6 +38,8 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const [connected, setConnected] = useState(false)
   const [notice, setNotice] = useState('')
   const [menu, setMenu] = useState(false)
+  // A call needs the room, so the member list starts closed there and on small screens.
+  const [people, setPeople] = useState(() => ({ text: !narrow(), voice: false }))
   const socket = useRef<WebSocket | null>(null)
   const listeners = useRef(new Set<(e: AppEvent) => void>())
   const live = useRef<{ callId: string | null; current: string | undefined }>({ callId: null, current: undefined })
@@ -96,19 +102,21 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const open = (c: Channel) => {
     setCurrent(c.id)
     setMenu(false)
+    if (narrow()) setPeople({ text: false, voice: false })
     if (c.type === 'voice') { setNotice(''); setCallId(c.id) }
   }
   const attempt = async (work: () => Promise<unknown>) => { try { await work() } catch (e) { setNotice(messageOf(e)) } }
 
   const [creating, setCreating] = useState<ChannelType | null>(null)
   const [invite, setInvite] = useState<string | null>(null)
-  const nameOf = (id: string) => members.find((m) => m.id === id)?.name
+  const inside = (id: string) => members.filter((m) => presence.voice[m.id] === id)
   const online = new Set(presence.online)
+  useMemo(() => assignColors(members.map((m) => m.id)), [members])
 
   const list = (type: ChannelType, title: string) => (
     <section>
       <header><h2>{title}</h2>
-        {!!user.admin && <button className="icon" aria-label={`Crear canal en ${title}`} onClick={() => setCreating(creating === type ? null : type)}>+</button>}
+        {!!user.admin && <button className="icon" aria-label={`Crear canal en ${title}`} onClick={() => setCreating(creating === type ? null : type)}><Icon name="plus" size={18} /></button>}
       </header>
       {creating === type && (
         <form onSubmit={(e) => {
@@ -118,63 +126,51 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         }}><input name="name" placeholder="Nombre del canal" aria-label="Nombre del canal" maxLength={40} required autoFocus /></form>
       )}
       <ul>{channels.filter((c) => c.type === type).map((c) => {
-        const inside = Object.entries(presence.voice).filter(([, id]) => id === c.id).map(([id]) => nameOf(id)).filter(Boolean)
+        const here = type === 'voice' ? inside(c.id) : []
         return (
           <li key={c.id}>
-            <div className={'channel' + (channel?.id === c.id ? ' active' : '')}>
+            <div className={'channel' + (channel?.id === c.id ? ' active' : '') + (here.length ? ' live' : '')}>
               <button onClick={() => open(c)} aria-current={channel?.id === c.id ? 'page' : undefined}>
-                <span className="kind" aria-hidden="true">{type === 'text' ? '#' : '◉'}</span>
+                <Icon name={type === 'text' ? 'hash' : 'voice'} size={18} />
                 <span className="name">{c.name}</span>
                 {!!unread[c.id] && <b className="badge">{unread[c.id]}</b>}
-                {type === 'voice' && !!inside.length && <small>{inside.length}/100</small>}
+                {!!here.length && <>
+                  <span className="count">{here.length} dentro</span>
+                  <Stack people={here} />
+                  <span className="go">{callId === c.id ? 'Estás dentro' : 'Unirme'}</span>
+                </>}
               </button>
               {!!user.admin && <button className="icon remove" aria-label={`Borrar ${c.name}`} onClick={() => {
                 if (confirm(`¿Borrar "${c.name}" con todo su contenido? No se puede deshacer.`)) attempt(() => api('/channels/' + c.id, { method: 'DELETE' }))
-              }}>×</button>}
+              }}><Icon name="close" size={16} /></button>}
             </div>
-            {!!inside.length && <p className="inside">{inside.slice(0, 8).join(', ')}{inside.length > 8 && ` y ${inside.length - 8} más`}</p>}
           </li>
         )
       })}</ul>
     </section>
   )
 
+  const kind = channel?.type ?? 'text'
+  const busiest = channels.filter((c) => c.type === 'voice').map((c) => ({ c, here: inside(c.id) })).sort((a, b) => b.here.length - a.here.length)[0]
+
   return (
-    <div className={'home' + (menu ? ' menu-open' : '')}>
-      <nav aria-label="Canales">
-        <h1>useCord</h1>
-        {list('text', 'Texto')}
+    <div className={'home' + (menu ? ' menu-open' : '') + (people[kind] ? ' people-open' : '')}>
+      <nav className="panel" aria-label="Canales">
+        <div className="brand"><Logo size={36} /><h1>useCord</h1></div>
         {list('voice', 'Voz y video')}
-        <section>
-          <header><h2>Miembros · {members.length}</h2>
-            {!!user.admin && <button className="link" onClick={() => attempt(async () => {
-              const { code } = await api<{ code: string }>('/invites', { method: 'POST', body: { uses: 25 } })
-              setInvite(`${location.origin}/#invite=${code}`)
-            })}>Invitar</button>}
-          </header>
-          {invite && <div className="invite">
-            <input readOnly value={invite} aria-label="Enlace de invitación" onFocus={(e) => e.target.select()} />
-            <button onClick={() => navigator.clipboard.writeText(invite).then(() => setInvite(null), () => setNotice('Copia el enlace a mano.'))}>Copiar</button>
-            <small>Sirve para 25 personas durante 7 días.</small>
-          </div>}
-          <ul>{[...members].sort((a, b) => Number(online.has(b.id)) - Number(online.has(a.id))).map((m) => (
-            <li key={m.id} className={'member' + (online.has(m.id) ? ' online' : '')}>
-              <span>{m.name}{!!m.admin && <small> admin</small>}</span>
-              {!!user.admin && m.id !== user.id && <button className="icon remove" aria-label={`Expulsar a ${m.name}`} onClick={() => {
-                if (confirm(`¿Expulsar a ${m.name}? No podrá volver a entrar con esa cuenta.`)) attempt(() => api('/members/' + m.id, { method: 'DELETE' }))
-              }}>×</button>}
-            </li>
-          ))}</ul>
-        </section>
-        <footer><span>{user.name}</span><button className="link" onClick={() => api('/logout', { method: 'POST' }).finally(onSignedOut)}>Salir</button></footer>
+        {list('text', 'Texto')}
+        <footer><Avatar id={user.id} name={user.name} online={connected} /><strong>{user.name}</strong>
+          <button className="link" onClick={() => api('/logout', { method: 'POST' }).finally(onSignedOut)}>Salir</button></footer>
       </nav>
-      <main>
+      <main className="panel">
         <div className="top">
-          <button className="menu" onClick={() => setMenu(!menu)} aria-expanded={menu}>Canales</button>
+          <button className="square menu" aria-label="Canales" onClick={() => setMenu(!menu)} aria-expanded={menu}><Icon name={menu ? 'close' : 'menu'} /></button>
           <h2>{channel?.name ?? 'Sin canales'}</h2>
           {!connected && <span className="status" role="status">Reconectando…</span>}
+          <button className="square" aria-label="Miembros" title="Miembros" aria-expanded={people[kind]}
+            onClick={() => { setMenu(false); setPeople((p) => ({ ...p, [kind]: !p[kind] })) }}><Icon name="users" /></button>
         </div>
-        {notice && <p className="notice" role="alert">{notice}<button className="icon" aria-label="Cerrar aviso" onClick={() => setNotice('')}>×</button></p>}
+        {notice && <p className="notice" role="alert">{notice}<button className="icon" aria-label="Cerrar aviso" onClick={() => setNotice('')}><Icon name="close" size={16} /></button></p>}
         {channel?.type === 'text' && <Chat key={channel.id} channel={channel} user={user} maxUpload={maxUpload} subscribe={subscribe} />}
         {channel?.type === 'voice' && callId !== channel.id && (
           <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
@@ -182,6 +178,44 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         {callId && <Call key={callId} channelId={callId} name={call?.name ?? ''} visible={channel?.id === callId}
           onShow={() => setCurrent(callId)} onLeave={leave} />}
       </main>
+      {people[kind] && <aside aria-label="Miembros">
+        {kind === 'text' && !!busiest?.here.length && (
+          <section className="panel">
+            <header><h2>En {busiest.c.name}</h2></header>
+            <ul className="faces">{busiest.here.slice(0, 6).map((m) => (
+              <li key={m.id} style={personStyle(m.id)}><span aria-hidden="true">{(m.name[0] ?? '?').toUpperCase()}</span><b>{m.name}</b></li>
+            ))}</ul>
+            {busiest.here.length > 6 && <p className="more">y {busiest.here.length - 6} más</p>}
+          </section>
+        )}
+        <section className="panel grow">
+          <header><h2>Equipo · {members.length}</h2>
+            {!!user.admin && <button className="add" onClick={() => attempt(async () => {
+              const { code } = await api<{ code: string }>('/invites', { method: 'POST', body: { uses: 25 } })
+              setInvite(`${location.origin}/#invite=${code}`)
+            })}><Icon name="plus" size={16} />Invitar</button>}
+          </header>
+          {invite && <div className="invite">
+            <strong>Entra a useCord</strong>
+            <small>Sirve para 25 personas durante 7 días.</small>
+            <input readOnly value={invite} aria-label="Enlace de invitación" onFocus={(e) => e.target.select()} />
+            <button onClick={() => navigator.clipboard.writeText(invite).then(() => setInvite(null), () => setNotice('Copia el enlace a mano.'))}>Copiar enlace</button>
+          </div>}
+          <ul>{[...members].sort((a, b) => Number(online.has(b.id)) - Number(online.has(a.id))).map((m) => {
+            const room = channels.find((c) => c.id === presence.voice[m.id])
+            return (
+              <li key={m.id} className={'member' + (online.has(m.id) ? ' online' : '')}>
+                <Avatar id={m.id} name={m.name} online={online.has(m.id)} />
+                <span><strong>{m.name}</strong>{!!m.admin && <em>Admin</em>}
+                  <small>{room ? `En ${room.name}` : online.has(m.id) ? 'En línea' : 'Sin conexión'}</small></span>
+                {!!user.admin && m.id !== user.id && <button className="icon remove" aria-label={`Expulsar a ${m.name}`} onClick={() => {
+                  if (confirm(`¿Expulsar a ${m.name}? No podrá volver a entrar con esa cuenta.`)) attempt(() => api('/members/' + m.id, { method: 'DELETE' }))
+                }}><Icon name="close" size={16} /></button>}
+              </li>
+            )
+          })}</ul>
+        </section>
+      </aside>}
     </div>
   )
 }

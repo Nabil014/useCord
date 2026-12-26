@@ -4,7 +4,9 @@ import {
 } from 'livekit-client'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { api, messageOf } from './api.ts'
+import { Icon } from './Icon.tsx'
 import { columns, keepOrder, promote } from './layout.ts'
+import { personStyle } from './Person.tsx'
 
 const { Camera, Microphone, ScreenShare, ScreenShareAudio } = Track.Source
 const M = 1_000_000
@@ -43,12 +45,15 @@ function Tile({ participant: p, local }: { participant: Participant; local: bool
   const on = camera && !camera.isMuted
   const name = p.name || p.identity
   return (
-    <figure className={'tile' + (p.isSpeaking ? ' speaking' : '')}>
+    <figure className={'tile' + (p.isSpeaking ? ' speaking' : '')} style={personStyle(p.identity)}>
       {on && camera.track ? <Media track={camera.track as RemoteTrack} muted className={local ? 'mirror' : ''} /> : <span className="initial" aria-hidden="true">{(name[0] ?? '?').toUpperCase()}</span>}
-      <figcaption>{(!mic || mic.isMuted) && <span className="muted">Sin micro</span>}{name}{local && ' (tú)'}</figcaption>
+      <figcaption>{(!mic || mic.isMuted) && <span className="muted" role="img" aria-label="Sin micro"><Icon name="micOff" size={15} /></span>}{name}{local && ' (tú)'}</figcaption>
     </figure>
   )
 }
+
+/** For buttons that only show an icon. */
+const named = (name: string) => ({ 'aria-label': name, title: name })
 
 /** What is really being sent or received, not what was asked for. */
 function Stats({ track }: { track: LocalTrack | RemoteTrack }) {
@@ -212,31 +217,32 @@ export function Call({ channelId, name, visible, onShow, onLeave }: CallProps) {
   const audio = [...room.remoteParticipants.values()].flatMap((p) => [...p.trackPublications.values()]).filter((t) => t.kind === 'audio' && t.track)
   const controls = (
     <div className="controls">
-      <button aria-pressed={me.isMicrophoneEnabled} disabled={busy} onClick={() => act(() => me.setMicrophoneEnabled(!me.isMicrophoneEnabled), 'el micrófono')}>
-        {me.isMicrophoneEnabled ? 'Silenciar' : 'Activar micro'}
+      <button className={me.isMicrophoneEnabled ? '' : 'off'} {...named(me.isMicrophoneEnabled ? 'Silenciar' : 'Activar micro')} disabled={busy} onClick={() => act(() => me.setMicrophoneEnabled(!me.isMicrophoneEnabled), 'el micrófono')}>
+        <Icon name={me.isMicrophoneEnabled ? 'mic' : 'micOff'} size={23} />
       </button>
       {visible && <>
-        <button aria-pressed={me.isCameraEnabled} disabled={busy} onClick={() => act(() => me.setCameraEnabled(!me.isCameraEnabled), 'la cámara')}>
-          {me.isCameraEnabled ? 'Apagar cámara' : 'Encender cámara'}
+        <button className={me.isCameraEnabled ? 'on' : ''} {...named(me.isCameraEnabled ? 'Apagar cámara' : 'Encender cámara')} disabled={busy} onClick={() => act(() => me.setCameraEnabled(!me.isCameraEnabled), 'la cámara')}>
+          <Icon name="cam" size={23} />
         </button>
         <span className="share">
-          <button aria-pressed={sharing} disabled={busy} onClick={() => act(share, 'la pantalla')}>{sharing ? 'Dejar de compartir' : 'Compartir pantalla'}</button>
+          <button className={sharing ? 'on' : ''} {...named(sharing ? 'Dejar de compartir' : 'Compartir pantalla')} disabled={busy} onClick={() => act(share, 'la pantalla')}><Icon name="screen" size={23} /></button>
           <select aria-label="Calidad de la pantalla compartida" value={preset} disabled={sharing} onChange={(e) => { if (isPreset(e.target.value)) setPreset(e.target.value); localStorage.screen = e.target.value }}>
             {Object.entries(SCREEN).map(([id, q]) => <option key={id} value={id}>{q.label}</option>)}
           </select>
         </span>
       </>}
-      <button className="danger" onClick={() => onLeave()}>Salir</button>
+      <button className="danger" {...named('Salir')} onClick={() => onLeave()}><Icon name="leave" size={23} /></button>
     </div>
   )
 
   return (
     <div className={'call' + (visible ? '' : ' docked')}>
       {audio.map((t) => <Media key={t.trackSid} track={t.track as RemoteTrack} />)}
-      {error && <p className="notice" role="alert">{error}<button className="icon" aria-label="Cerrar aviso" onClick={() => setError('')}>×</button></p>}
+      {error && <p className="notice" role="alert">{error}<button className="icon" aria-label="Cerrar aviso" onClick={() => setError('')}><Icon name="close" size={16} /></button></p>}
       {!room.canPlaybackAudio && <button className="primary" onClick={() => room.startAudio()}>Activar el sonido</button>}
-      {!visible && <button className="link" onClick={onShow}>En llamada: {name}</button>}
+      {!visible && <button className="back" onClick={onShow}><Icon name="voice" />En llamada: {name}</button>}
       {visible && state !== ConnectionState.Connected && <p className="status" role="status">{state === ConnectionState.Reconnecting ? 'Reconectando la llamada…' : 'Conectando…'}</p>}
+      <div className={'view' + (shown ? ' sharing' : '')} hidden={!visible}>
       {visible && shown && (
         <div className="stage" ref={stage}>
           {screenPub?.track && <><Media key={screenPub.trackSid} track={screenPub.track as RemoteTrack} muted /><Stats key={'q' + screenPub.trackSid} track={screenPub.track as RemoteTrack} /></>}
@@ -246,13 +252,14 @@ export function Call({ channelId, name, visible, onShow, onLeave }: CallProps) {
                 {screens.map((p) => <option key={p.identity} value={p.identity}>Pantalla de {p.name}</option>)}
               </select>
               : <span>Pantalla de {shown.name}</span>}
-            <button onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen())}>Pantalla completa</button>
+            <button onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen())} {...named('Pantalla completa')}><Icon name="full" /></button>
           </div>
         </div>
       )}
-      <div className={'grid' + (shown ? ' strip' : '')} ref={grid} hidden={!visible}
+      <div className={'grid' + (shown ? ' strip' : '')} ref={grid}
         style={{ '--cols': shown ? onPage.length : columns(onPage.length, area.width, area.height), '--rows': shown ? 1 : Math.ceil(onPage.length / columns(onPage.length, area.width, area.height)) } as CSSProperties}>
         {visible && onPage.map((p) => <Tile key={p.identity} participant={p} local={p === me} />)}
+      </div>
       </div>
       {visible && <div className="pager">
         <span>{everyone.length} en la sala</span>

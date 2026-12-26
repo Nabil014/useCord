@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } fro
 import type { Channel, Message, User } from '../shared/schema.ts'
 import { api, messageOf, size, upload } from './api.ts'
 import type { Subscribe } from './App.tsx'
+import { Icon } from './Icon.tsx'
+import { Avatar, personStyle } from './Person.tsx'
 
 const time = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -16,7 +18,7 @@ function Attachment({ m }: { m: Message }) {
     return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={m.fileName ?? ''} loading="lazy" /></a>
   }
   if (/^video\/(mp4|webm)$/.test(m.fileMime ?? '')) return <video src={url} controls preload="metadata" />
-  return <a className="file" href={url} download={m.fileName ?? true}>{m.fileName} <small>{size(m.fileSize ?? 0)}</small></a>
+  return <a className="file" href={url} download={m.fileName ?? true}><Icon name="file" /><span>{m.fileName}</span> <small>{size(m.fileSize ?? 0)}</small></a>
 }
 
 export function Chat({ channel, user, maxUpload, subscribe }: { channel: Channel; user: User; maxUpload: number; subscribe: Subscribe }) {
@@ -93,29 +95,30 @@ export function Chat({ channel, user, maxUpload, subscribe }: { channel: Channel
           const prev = messages[i - 1]
           const same = prev?.userId === m.userId && m.created - prev.created < 300_000
           return (
-            <article key={m.id} className={same ? 'same' : ''}>
+            <article key={m.id} className={same ? 'same' : ''} style={personStyle(m.userId)}>
+              {!same && <Avatar id={m.userId} name={m.author} />}
               {!same && <h3>{m.author} <time>{time.format(m.created)}</time></h3>}
               {m.text && <p><Text>{m.text}</Text></p>}
               {m.fileId && <Attachment m={m} />}
               {(m.userId === user.id || !!user.admin) && <button className="icon remove" aria-label="Borrar mensaje" onClick={() => {
                 if (confirm('¿Borrar este mensaje?')) api('/messages/' + m.id, { method: 'DELETE' }).catch((e) => setError(messageOf(e)))
-              }}>×</button>}
+              }}><Icon name="close" size={16} /></button>}
             </article>
           )
         })}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      {file && <p className="attached">{file.name} · {size(file.size)}
-        {progress === null ? <button className="icon" aria-label="Quitar archivo" onClick={() => setFile(null)}>×</button> : <progress value={progress} />}
+      {file && <p className="attached"><Icon name="file" /><span>{file.name} · {size(file.size)}</span>
+        {progress === null ? <button className="icon" aria-label="Quitar archivo" onClick={() => setFile(null)}><Icon name="close" size={16} /></button> : <progress value={progress} />}
       </p>}
       <form className="composer" onSubmit={send}>
-        <button type="button" onClick={() => picker.current?.click()}>Adjuntar</button>
+        <button type="button" className="square" aria-label="Adjuntar archivo" title="Adjuntar archivo" onClick={() => picker.current?.click()}><Icon name="plus" /></button>
         <input type="file" hidden ref={picker} onChange={(e) => { choose(e.target.files?.[0]); e.target.value = '' }} />
         <textarea value={text} rows={1} maxLength={4000} aria-label="Mensaje" placeholder={`Mensaje en ${channel.name}`}
           onChange={(e) => setText(e.target.value)}
           onPaste={(e) => { if (e.clipboardData.files[0]) { e.preventDefault(); choose(e.clipboardData.files[0]) } }}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e) }} />
-        <button className="primary" disabled={progress !== null || (!text.trim() && !file)}>Enviar</button>
+        <button className="primary square" aria-label="Enviar" title="Enviar" disabled={progress !== null || (!text.trim() && !file)}><Icon name="send" size={22} /></button>
       </form>
     </div>
   )

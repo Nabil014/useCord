@@ -1,0 +1,35 @@
+// Decorative line icons: the button around them carries the name.
+const paths = {
+  hash: <><path d="M5 9h15M4 15h15M10 4 8 20M16 4l-2 16"/></>,
+  voice: <><path d="M11 5 6.5 9H3v6h3.5L11 19zM15 9a4.5 4.5 0 0 1 0 6M18 6a9 9 0 0 1 0 12"/></>,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></>,
+  micOff: <><path d="M4 4l16 16M9 9v2a3 3 0 0 0 4.5 2.6M15 10V6a3 3 0 0 0-5.6-1.5M5.5 11a6.5 6.5 0 0 0 10.5 5.1M18.5 11a6 6 0 0 1-.5 2.5M12 17.5V21"/></>,
+  cam: <><rect x="3" y="6.5" width="12" height="11" rx="3"/><path d="m15 11 6-3.5v9L15 13"/></>,
+  screen: <><rect x="3" y="4" width="18" height="12.5" rx="3"/><path d="M8 20.5h8M12 13.5v-6M9.3 9.8 12 7.2l2.7 2.6"/></>,
+  plus: <><path d="M12 5v14M5 12h14"/></>,
+  users: <><circle cx="9" cy="8.5" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 5.3a3.5 3.5 0 0 1 0 6.4M21 20a6 6 0 0 0-3.5-5.4"/></>,
+  send: <><path d="M12 19V5M6 11l6-6 6 6"/></>,
+  full: <><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/></>,
+  close: <><path d="m6 6 12 12M18 6 6 18"/></>,
+  menu: <><path d="M4 7h16M4 12h16M4 17h16"/></>,
+  leave: <><path d="M13 4.5H7.5a2.5 2.5 0 0 0-2.5 2.5v10a2.5 2.5 0 0 0 2.5 2.5H13M10.5 12H20.5M16.5 8l4 4-4 4"/></>,
+  file: <><path d="M13.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9zM13.5 3.5V9H19"/></>,
+  right: <><path d="M5 12h14M13 6l6 6-6 6"/></>,
+}
+
+export function Icon({ name, size = 20 }: { name: keyof typeof paths; size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
+  )
+}
+
+export function Logo({ size = 40 }: { size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 48 48">
+      <rect width="48" height="48" rx="15" fill="var(--accent)" />
+      <path d="M14 14v10a10 10 0 0 0 20 0v-3" fill="none" stroke="var(--on-accent)" strokeWidth="6" strokeLinecap="round" />
+      <circle cx="34" cy="13.5" r="3.6" fill="var(--on-accent)" />
+    </svg>
+  )
+}

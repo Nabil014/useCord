@@ -59,6 +59,7 @@ try {
   await ana.waitForFunction(() => [...document.querySelectorAll('audio')].some((a) => a.srcObject && !a.paused))
   step('voz y cámaras en los dos sentidos')
 
+  await ana.getByRole('button', { name: 'Miembros' }).click() // The list starts closed during a call.
   await ana.getByRole('button', { name: 'Expulsar a Caro' }).click({ force: true })
   await caro.getByRole('button', { name: 'Entrar', exact: true }).waitFor()
   await ana.getByText('2 en la sala').waitFor()
