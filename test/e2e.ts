@@ -24,6 +24,44 @@ try {
   await ana.getByText('notas.txt').waitFor()
   step('chat y archivos en vivo')
 
+  const box = beto.getByLabel('Mensaje', { exact: true })
+  const attach = (name: string) => beto.locator('input[type=file]').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from('x') })
+  // Holds Beto's next message until the returned function lets it through or makes it fail.
+  const hold = async () => {
+    let release!: (ok: boolean) => void
+    const released = new Promise<boolean>((r) => { release = r })
+    await beto.route('**/api/channels/*/messages', async (route) => {
+      if (await released) await route.continue()
+      else await route.fulfill({ status: 500, json: { error: 'Fallo de prueba.' } })
+    }, { times: 1 })
+    return release
+  }
+  let release = await hold()
+  await attach('primero.txt')
+  await write(beto, 'Primer mensaje')
+  await beto.getByRole('progressbar', { name: 'Enviando primero.txt' }).waitFor()
+  await box.fill('Segundo mensaje')
+  await attach('segundo.txt')
+  release(true)
+  await ana.getByText('primero.txt').waitFor()
+  await beto.getByRole('progressbar').waitFor({ state: 'detached' })
+  assert.equal(await box.inputValue(), 'Segundo mensaje')
+  await beto.getByRole('button', { name: 'Enviar' }).click()
+  await ana.getByText('segundo.txt').waitFor()
+  await ana.getByText('Segundo mensaje').waitFor()
+
+  release = await hold()
+  await attach('tercero.txt')
+  await write(beto, 'Tercer mensaje')
+  await beto.getByRole('progressbar').waitFor()
+  await box.fill('y algo más')
+  release(false)
+  await beto.getByText('Fallo de prueba.').waitFor()
+  assert.equal(await box.inputValue(), 'Tercer mensaje\ny algo más')
+  await beto.getByRole('button', { name: 'Enviar' }).click()
+  await ana.getByText('tercero.txt').waitFor()
+  step('escribir y adjuntar mientras se envía otro mensaje')
+
   const create = async (name: string, type: string) => {
     await ana.getByRole('button', { name: 'Crear canal sin categoría' }).click()
     await ana.getByLabel('Nombre del canal').fill(name)
@@ -343,7 +381,8 @@ try {
   // Tapping a message shows what you can do with it.
   await mobile.getByText('desde el teléfono').tap()
   await mobile.locator('article', { hasText: 'desde el teléfono' }).getByRole('button', { name: 'Responder' }).waitFor()
-  await mobile.waitForFunction(() => getComputedStyle(document.querySelector('article:focus .on-message')!).opacity === '1')
+  await mobile.waitForFunction(() => { const el = document.querySelector('article:focus-within .on-message'); return !!el && getComputedStyle(el).opacity === '1' })
+    .catch(async (e) => { console.log('FOCO:', await mobile.evaluate(() => document.activeElement?.outerHTML.slice(0, 300))); throw e })
   await check('mensaje')
   await mobile.getByRole('button', { name: 'Canales', exact: true }).tap()
   await check('canales')
