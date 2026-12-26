@@ -24,6 +24,22 @@ export const migrations: string[] = [
      user_id TEXT NOT NULL REFERENCES users(id), text TEXT NOT NULL,
      file_id TEXT UNIQUE REFERENCES files(id), created INTEGER NOT NULL);
    CREATE INDEX IF NOT EXISTS messages_by_channel ON messages(channel_id, id);`,
+  // 2. Categories, teams (roles), private channels, room limits and temporary rooms.
+  `CREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT NOT NULL, position INTEGER NOT NULL);
+   ALTER TABLE channels ADD COLUMN category_id TEXT REFERENCES categories(id) ON DELETE SET NULL;
+   ALTER TABLE channels ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE channels ADD COLUMN private INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE channels ADD COLUMN max_people INTEGER NOT NULL DEFAULT 100;
+   ALTER TABLE channels ADD COLUMN max_screens INTEGER NOT NULL DEFAULT 3;
+   ALTER TABLE channels ADD COLUMN temporary INTEGER NOT NULL DEFAULT 0;
+   UPDATE channels SET position = (SELECT count(*) FROM channels c WHERE c.created < channels.created);
+   CREATE TABLE roles (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE);
+   CREATE TABLE user_roles (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     role_id TEXT NOT NULL REFERENCES roles(id) ON DELETE CASCADE, PRIMARY KEY (user_id, role_id));
+   CREATE TABLE channel_roles (
+     channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+     role_id TEXT NOT NULL REFERENCES roles(id) ON DELETE CASCADE, PRIMARY KEY (channel_id, role_id));`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

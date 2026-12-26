@@ -7,11 +7,11 @@ import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import express, { type ErrorRequestHandler, type Request, type RequestHandler, type Response } from 'express'
-import { AccessToken, RoomServiceClient } from 'livekit-server-sdk'
+import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk'
 import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
 import * as input from '../shared/schema.ts'
-import type { Channel, Message, Presence, ServerEvent, User } from '../shared/schema.ts'
+import type { Category, Channel, Member, Message, Presence, Role, ServerEvent, User } from '../shared/schema.ts'
 import { openDb } from './db.ts'
 
 const derive = promisify(scrypt)
@@ -32,7 +32,14 @@ export interface Options {
   maxUpload?: number
   secureCookie?: boolean
   trustProxy?: boolean
+  /** How often rooms are checked, and how long a temporary one may stay empty. */
+  sweepMs?: number
+  temporaryGraceMs?: number
 }
+const MAX_TEMPORARY = 20
+const BASE_SOURCES = [TrackSource.CAMERA, TrackSource.MICROPHONE]
+const SCREEN_SOURCES = [TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO]
+const permission = (sources: TrackSource[]) => ({ canSubscribe: true, canPublish: true, canPublishData: false, canPublishSources: sources })
 
 class HttpError extends Error {
   status: number
@@ -58,7 +65,8 @@ async function checkPassword(password: string, stored: string) {
 }
 
 export async function createApp(options: Options) {
-  const { dataDir, livekit, maxUpload = 200 * 1024 * 1024, secureCookie = false, trustProxy = false } = options
+  const { dataDir, livekit, maxUpload = 200 * 1024 * 1024, secureCookie = false, trustProxy = false,
+    sweepMs = 10_000, temporaryGraceMs = 60_000 } = options
   const filesDir = resolve(dataDir, 'files')
   mkdirSync(filesDir, { recursive: true })
   const db = openDb(join(dataDir, 'usecord.db'))
@@ -68,8 +76,9 @@ export async function createApp(options: Options) {
   const { one, all, run } = db
 
   if (!one('SELECT 1 FROM channels')) {
-    run('INSERT INTO channels VALUES (?,?,?,?)', randomUUID(), 'general', 'text', Date.now())
-    run('INSERT INTO channels VALUES (?,?,?,?)', randomUUID(), 'Sala principal', 'voice', Date.now() + 1)
+    const seed = 'INSERT INTO channels (id, name, type, created, position) VALUES (?,?,?,?,?)'
+    run(seed, randomUUID(), 'general', 'text', Date.now(), 0)
+    run(seed, randomUUID(), 'Sala principal', 'voice', Date.now(), 1)
   }
   // The first account needs an invite too, so a fresh public server can't be claimed by a stranger.
   let firstInvite: string | null = null
@@ -79,8 +88,39 @@ export async function createApp(options: Options) {
     run('INSERT INTO invites VALUES (?,1,?,1)', firstInvite, Date.now() + 7 * DAY)
   }
 
-  const channels = () => all<Channel>('SELECT id, name, type FROM channels ORDER BY created')
-  const members = () => all<User>('SELECT id, name, admin FROM users WHERE disabled = 0 ORDER BY name')
+  // ---- who sees what. Every route and event about a channel goes through these. ----
+  const SEES = `(EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND u.disabled = 0 AND (u.admin = 1 OR c.private = 0 OR EXISTS
+    (SELECT 1 FROM channel_roles cr JOIN user_roles ur ON ur.role_id = cr.role_id WHERE cr.channel_id = c.id AND ur.user_id = u.id))))`
+  const CHANNEL = `SELECT c.id, c.name, c.type, c.category_id categoryId, c.private, c.temporary,
+    c.max_people maxPeople, c.max_screens maxScreens FROM channels c`
+  const channelFor = (userId: string, id: string) => one<Channel>(`${CHANNEL} WHERE c.id = ? AND ${SEES}`, id, userId)
+  function visible(userId: string, id: string, type?: Channel['type']) {
+    const channel = channelFor(userId, id)
+    need(channel && (!type || channel.type === type), 404, 'Ese canal ya no existe.') // Same answer as a missing one.
+    return channel
+  }
+  const channelsFor = (userId: string) => {
+    const list = all<Channel>(`${CHANNEL} WHERE ${SEES} ORDER BY c.position, c.created`, userId)
+    if (one('SELECT 1 FROM users WHERE id = ? AND admin = 1', userId)) {
+      const links = all<{ channel: string; role: string }>('SELECT channel_id channel, role_id role FROM channel_roles')
+      for (const c of list) c.roles = links.filter((l) => l.channel === c.id).map((l) => l.role)
+    }
+    return list
+  }
+  /** Others only get the categories that hold something they can see: a name can give a secret away. */
+  const layoutFor = (userId: string) => {
+    const channels = channelsFor(userId)
+    const isAdmin = !!one('SELECT 1 FROM users WHERE id = ? AND admin = 1', userId)
+    const categories = all<Category>('SELECT id, name FROM categories ORDER BY position')
+      .filter((g) => isAdmin || channels.some((c) => c.categoryId === g.id))
+    return { channels, categories }
+  }
+  const roles = () => all<Role>('SELECT id, name FROM roles ORDER BY name')
+  const members = (): Member[] => {
+    const links = all<{ user: string; role: string }>('SELECT user_id user, role_id role FROM user_roles')
+    return all<User>('SELECT id, name, admin FROM users WHERE disabled = 0 ORDER BY name')
+      .map((m) => ({ ...m, roles: links.filter((l) => l.user === m.id).map((l) => l.role) }))
+  }
   const MESSAGE = `SELECT m.id, m.channel_id channelId, m.user_id userId, u.name author, m.text, m.created,
     f.id fileId, f.name fileName, f.mime fileMime, f.size fileSize
     FROM messages m JOIN users u ON u.id = m.user_id LEFT JOIN files f ON f.id = m.file_id`
@@ -88,18 +128,45 @@ export async function createApp(options: Options) {
   // ---- realtime ----
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 })
   const clients = () => wss.clients as Set<Client>
-  const broadcast = (event: ServerEvent) => {
-    const data = JSON.stringify(event)
-    for (const ws of clients()) if (ws.readyState === WebSocket.OPEN) ws.send(data)
+  const send = (ws: Client, event: ServerEvent) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(event)) }
+  const broadcast = (event: ServerEvent, channelId?: string) => {
+    for (const ws of clients()) if (!channelId || channelFor(ws.userId, channelId)) send(ws, event)
   }
-  const presence = (): Presence => {
+  const presenceFor = (userId: string): Presence => {
     const online = new Set<string>(), voice: Record<string, string> = {}
     for (const ws of clients()) {
       if (ws.readyState !== 1) continue
       online.add(ws.userId)
-      if (ws.voice) voice[ws.userId] = ws.voice
+      if (ws.voice && channelFor(userId, ws.voice)) voice[ws.userId] = ws.voice
     }
     return { t: 'presence', online: [...online], voice }
+  }
+  const sendPresence = () => { for (const ws of clients()) send(ws, presenceFor(ws.userId)) }
+  const sendLayout = () => { for (const ws of clients()) send(ws, { t: 'channels', ...layoutFor(ws.userId) }) }
+
+  // ---- calls ----
+  const participants = (room: string) => rooms.listParticipants(room).catch(() => []) // Nobody has opened it.
+  /** Takes out of the rooms whoever lost access. A token already handed out could let them back in, so this repeats. */
+  const enforceRooms = async () => {
+    for (const room of await rooms.listRooms().catch(() => [])) {
+      for (const p of await participants(room.name)) {
+        if (!one('SELECT 1 FROM users WHERE id = ?', p.identity)) continue // Not one of ours: load tests.
+        if (!channelFor(p.identity, room.name)) await rooms.removeParticipant(room.name, p.identity).catch(() => {})
+      }
+    }
+  }
+  const accessChanged = async () => {
+    for (const ws of clients()) if (ws.voice && !channelFor(ws.userId, ws.voice)) ws.voice = null
+    sendLayout()
+    sendPresence()
+    await enforceRooms()
+  }
+  // Screen slots are handed out one at a time, so two people can't take the last one together.
+  let queue: Promise<unknown> = Promise.resolve()
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = queue.then(work)
+    queue = next.catch(() => {})
+    return next
   }
 
   // ---- sessions ----
@@ -178,7 +245,7 @@ export async function createApp(options: Options) {
   })
   api.get('/me', (req, res) => {
     const { id, name, admin } = req.user
-    res.json({ user: { id, name, admin }, channels: channels(), members: members(), maxUpload })
+    res.json({ user: { id, name, admin }, ...layoutFor(id), roles: roles(), members: members(), maxUpload })
   })
 
   api.post('/invites', admin, json, (req, res) => {
@@ -194,20 +261,115 @@ export async function createApp(options: Options) {
     await rm(join(filesDir, id), { force: true })
   }
 
-  api.post('/channels', admin, json, (req, res) => {
-    const { name, type } = parse(input.newChannel, req.body)
-    const channel = { id: randomUUID(), name, type }
-    run('INSERT INTO channels VALUES (?,?,?,?)', channel.id, name, type, Date.now())
-    broadcast({ t: 'channels', channels: channels() })
-    res.status(201).json(channel)
-  })
-  api.delete('/channels/:id', admin, async (req, res) => {
-    const { id } = parse(input.byId, req.params)
+  const emptySince = new Map<string, number>()
+  const deleteChannel = async (id: string) => {
     const files = all<{ id: string }>('SELECT file_id id FROM messages WHERE channel_id = ? AND file_id IS NOT NULL', id)
     run('DELETE FROM channels WHERE id = ?', id)
-    broadcast({ t: 'channels', channels: channels() })
+    emptySince.delete(id)
+    sendLayout()
     for (const f of files) await removeFile(f.id)
     await rooms.deleteRoom(id).catch(() => {}) // Nobody was in it.
+  }
+  const setChannelRoles = (channelId: string, ids: string[]) => {
+    for (const role of ids) need(one('SELECT 1 FROM roles WHERE id = ?', role), 400, 'Ese equipo ya no existe.')
+    run('DELETE FROM channel_roles WHERE channel_id = ?', channelId)
+    for (const role of new Set(ids)) run('INSERT INTO channel_roles VALUES (?,?)', channelId, role)
+  }
+  const nextPosition = (table: 'channels' | 'categories') => one<{ n: number }>(`SELECT coalesce(max(position), -1) + 1 n FROM ${table}`)!.n
+
+  api.post('/channels', json, (req, res) => {
+    const data = parse(input.newChannel, req.body)
+    if (data.temporary) { // Anyone can open one: a public voice room that goes away when it empties.
+      need(data.type === 'voice' && !data.private, 400, 'Las salas temporales son de voz y públicas.')
+      need(one<{ n: number }>('SELECT count(*) n FROM channels WHERE temporary = 1')!.n < MAX_TEMPORARY, 409, 'Ya hay demasiadas salas temporales.')
+    } else need(req.user.admin, 403, 'Solo para administradores.')
+    if (data.categoryId) need(one('SELECT 1 FROM categories WHERE id = ?', data.categoryId), 400, 'Esa categoría ya no existe.')
+    for (const role of data.roles) need(one('SELECT 1 FROM roles WHERE id = ?', role), 400, 'Ese equipo ya no existe.')
+    const id = randomUUID()
+    run('INSERT INTO channels (id, name, type, created, position, category_id, private, temporary) VALUES (?,?,?,?,?,?,?,?)',
+      id, data.name, data.type, Date.now(), nextPosition('channels'), data.categoryId, Number(data.private), Number(data.temporary))
+    if (data.private) setChannelRoles(id, data.roles)
+    if (data.temporary) emptySince.set(id, Date.now())
+    sendLayout()
+    res.status(201).json(channelFor(req.user.id, id))
+  })
+  api.patch('/channels/:id', admin, json, async (req, res) => {
+    const { id } = parse(input.byId, req.params)
+    const changes = parse(input.channelChanges, req.body)
+    const channel = visible(req.user.id, id)
+    if (changes.roles) setChannelRoles(id, changes.roles)
+    run('UPDATE channels SET name = ?, private = ?, max_people = ?, max_screens = ? WHERE id = ?',
+      changes.name ?? channel.name, Number(changes.private ?? channel.private),
+      changes.maxPeople ?? channel.maxPeople, changes.maxScreens ?? channel.maxScreens, id)
+    await accessChanged()
+    res.json(channelFor(req.user.id, id))
+  })
+  api.delete('/channels/:id', admin, async (req, res) => {
+    await deleteChannel(parse(input.byId, req.params).id)
+    res.json({ ok: true })
+  })
+
+  api.post('/categories', admin, json, (req, res) => {
+    const { name } = parse(input.named, req.body)
+    const id = randomUUID()
+    run('INSERT INTO categories VALUES (?,?,?)', id, name, nextPosition('categories'))
+    sendLayout()
+    res.status(201).json({ id, name })
+  })
+  api.patch('/categories/:id', admin, json, (req, res) => {
+    const { id } = parse(input.byId, req.params)
+    need(run('UPDATE categories SET name = ? WHERE id = ?', parse(input.named, req.body).name, id).changes, 404, 'Esa categoría ya no existe.')
+    sendLayout()
+    res.json({ ok: true })
+  })
+  api.delete('/categories/:id', admin, (req, res) => {
+    run('DELETE FROM categories WHERE id = ?', parse(input.byId, req.params).id) // Its channels stay, without a category.
+    sendLayout()
+    res.json({ ok: true })
+  })
+  api.put('/layout', admin, json, (req, res) => {
+    const { categories, channels } = parse(input.layout, req.body)
+    for (const c of channels) need(!c.categoryId || one('SELECT 1 FROM categories WHERE id = ?', c.categoryId), 400, 'Esa categoría ya no existe.')
+    categories.forEach((id, i) => run('UPDATE categories SET position = ? WHERE id = ?', i, id))
+    channels.forEach((c, i) => run('UPDATE channels SET position = ?, category_id = ? WHERE id = ?', i, c.categoryId, c.id))
+    sendLayout()
+    res.json({ ok: true })
+  })
+
+  const roleName = (name: string, except = '') =>
+    need(!one('SELECT 1 FROM roles WHERE name = ? AND id != ?', name, except), 409, 'Ya hay un equipo con ese nombre.')
+  api.post('/roles', admin, json, (req, res) => {
+    const { name } = parse(input.named, req.body)
+    roleName(name)
+    const id = randomUUID()
+    run('INSERT INTO roles VALUES (?,?)', id, name)
+    broadcast({ t: 'roles', roles: roles() })
+    res.status(201).json({ id, name })
+  })
+  api.patch('/roles/:id', admin, json, (req, res) => {
+    const { id } = parse(input.byId, req.params)
+    const { name } = parse(input.named, req.body)
+    roleName(name, id)
+    need(run('UPDATE roles SET name = ? WHERE id = ?', name, id).changes, 404, 'Ese equipo ya no existe.')
+    broadcast({ t: 'roles', roles: roles() })
+    res.json({ ok: true })
+  })
+  api.delete('/roles/:id', admin, async (req, res) => {
+    run('DELETE FROM roles WHERE id = ?', parse(input.byId, req.params).id)
+    broadcast({ t: 'roles', roles: roles() })
+    broadcast({ t: 'members', members: members() })
+    await accessChanged()
+    res.json({ ok: true })
+  })
+  api.put('/members/:id/roles', admin, json, async (req, res) => {
+    const { id } = parse(input.byId, req.params)
+    const { roles: ids } = parse(input.memberRoles, req.body)
+    need(one('SELECT 1 FROM users WHERE id = ? AND disabled = 0', id), 404, 'Esa persona ya no está.')
+    for (const role of ids) need(one('SELECT 1 FROM roles WHERE id = ?', role), 400, 'Ese equipo ya no existe.')
+    run('DELETE FROM user_roles WHERE user_id = ?', id)
+    for (const role of new Set(ids)) run('INSERT INTO user_roles VALUES (?,?)', id, role)
+    broadcast({ t: 'members', members: members() })
+    await accessChanged()
     res.json({ ok: true })
   })
 
@@ -217,22 +379,21 @@ export async function createApp(options: Options) {
     run('UPDATE users SET disabled = 1 WHERE id = ?', id)
     run('DELETE FROM sessions WHERE user_id = ?', id)
     for (const ws of clients()) if (ws.userId === id) ws.close(4001)
-    for (const c of channels()) {
-      if (c.type === 'voice') await rooms.removeParticipant(c.id, id).catch(() => {}) // Not in this room.
-    }
+    await enforceRooms() // A disabled account sees no channel.
     broadcast({ t: 'members', members: members() })
     res.json({ ok: true })
   })
 
   api.get('/channels/:id/messages', (req, res) => {
     const { id } = parse(input.byId, req.params)
+    visible(req.user.id, id)
     const before = parse(input.history, req.query).before ?? Number.MAX_SAFE_INTEGER
     res.json(all<Message>(`${MESSAGE} WHERE m.channel_id = ? AND m.id < ? ORDER BY m.id DESC LIMIT 50`, id, before).reverse())
   })
   api.post('/channels/:id/messages', json, (req, res) => {
     const channel = parse(input.byId, req.params).id
     const { text, fileId = null } = parse(input.newMessage, req.body)
-    need(one("SELECT 1 FROM channels WHERE id = ? AND type = 'text'", channel), 404, 'Ese canal ya no existe.')
+    visible(req.user.id, channel, 'text')
     if (fileId) {
       need(one('SELECT 1 FROM files WHERE id = ? AND user_id = ?', fileId, req.user.id) &&
         !one('SELECT 1 FROM messages WHERE file_id = ?', fileId), 400, 'Archivo no válido.')
@@ -240,17 +401,17 @@ export async function createApp(options: Options) {
     const { lastInsertRowid } = run('INSERT INTO messages (channel_id, user_id, text, file_id, created) VALUES (?,?,?,?,?)',
       channel, req.user.id, text, fileId, Date.now())
     const message = one<Message>(`${MESSAGE} WHERE m.id = ?`, lastInsertRowid)!
-    broadcast({ t: 'message', message })
+    broadcast({ t: 'message', message }, channel)
     res.status(201).json(message)
   })
   api.delete('/messages/:id', async (req, res) => {
     const { id } = parse(input.byMessage, req.params)
     const m = one<{ id: number; user_id: string; file_id: string | null; channel_id: string }>('SELECT * FROM messages WHERE id = ?', id)
-    need(m, 404, 'Ese mensaje ya no existe.')
+    need(m && channelFor(req.user.id, m.channel_id), 404, 'Ese mensaje ya no existe.')
     need(m.user_id === req.user.id || req.user.admin, 403, 'No puedes borrar ese mensaje.')
     run('DELETE FROM messages WHERE id = ?', m.id)
     await removeFile(m.file_id)
-    broadcast({ t: 'message-deleted', id: m.id, channelId: m.channel_id })
+    broadcast({ t: 'message-deleted', id: m.id, channelId: m.channel_id }, m.channel_id)
     res.json({ ok: true })
   })
 
@@ -274,8 +435,10 @@ export async function createApp(options: Options) {
     res.status(201).json({ id, name, size })
   })
   api.get('/files/:id', (req, res) => {
-    const f = one<{ id: string; name: string; mime: string }>('SELECT * FROM files WHERE id = ?', parse(input.byId, req.params).id)
-    need(f, 404, 'Ese archivo ya no existe.')
+    const f = one<{ id: string; name: string; mime: string; user_id: string; channel: string | null }>(
+      'SELECT f.*, m.channel_id channel FROM files f LEFT JOIN messages m ON m.file_id = f.id WHERE f.id = ?', parse(input.byId, req.params).id)
+    // Sent files follow their channel; one not sent yet belongs to whoever uploaded it.
+    need(f && (f.channel ? channelFor(req.user.id, f.channel) : f.user_id === req.user.id), 404, 'Ese archivo ya no existe.')
     const inline = INLINE.has(f.mime) // Anything else (HTML, SVG…) could run scripts on our origin.
     res.attachment(f.name)
     if (inline) res.set('Content-Disposition', 'inline')
@@ -285,11 +448,30 @@ export async function createApp(options: Options) {
   })
 
   api.post('/voice/:id/token', async (req, res) => {
-    const room = parse(input.byId, req.params).id
-    need(one("SELECT 1 FROM channels WHERE id = ? AND type = 'voice'", room), 404, 'Ese canal ya no existe.')
-    const token = new AccessToken(livekit.key, livekit.secret, { identity: req.user.id, name: req.user.name, ttl: '10m' })
-    token.addGrant({ roomJoin: true, room, canPublish: true, canSubscribe: true, canPublishData: false })
+    const channel = visible(req.user.id, parse(input.byId, req.params).id, 'voice')
+    const inside = await participants(channel.id)
+    need(inside.length < channel.maxPeople || inside.some((p) => p.identity === req.user.id), 409, 'La sala está llena.')
+    const token = new AccessToken(livekit.key, livekit.secret, { identity: req.user.id, name: req.user.name, ttl: '1m' })
+    // No screen yet: POST /voice/:id/screen grants it while there is a free slot.
+    token.addGrant({ roomJoin: true, room: channel.id, ...permission(BASE_SOURCES) })
     res.json({ url: livekit.url, token: await token.toJwt() })
+  })
+  api.post('/voice/:id/screen', async (req, res) => {
+    const channel = visible(req.user.id, parse(input.byId, req.params).id, 'voice')
+    await inTurn(async () => {
+      const inside = await participants(channel.id)
+      need(inside.some((p) => p.identity === req.user.id), 409, 'Primero entra en la sala.')
+      const sharing = inside.filter((p) => p.identity !== req.user.id && p.permission?.canPublishSources.includes(TrackSource.SCREEN_SHARE))
+      need(sharing.length < channel.maxScreens, 409,
+        channel.maxScreens ? `Ya hay ${sharing.length} pantallas compartidas, el máximo de esta sala.` : 'En esta sala no se comparte pantalla.')
+      await rooms.updateParticipant(channel.id, req.user.id, { permission: permission([...BASE_SOURCES, ...SCREEN_SOURCES]) })
+    })
+    res.json({ ok: true })
+  })
+  api.delete('/voice/:id/screen', async (req, res) => {
+    const channel = visible(req.user.id, parse(input.byId, req.params).id, 'voice')
+    await rooms.updateParticipant(channel.id, req.user.id, { permission: permission(BASE_SOURCES) }).catch(() => {}) // Already gone.
+    res.json({ ok: true })
   })
 
   api.use((_req, _res, next) => next(new HttpError(404, 'No existe.')))
@@ -317,18 +499,18 @@ export async function createApp(options: Options) {
       const ws = Object.assign(socket, { userId: user.id, session: user.session, voice: null as string | null, alive: true })
       ws.on('pong', () => { ws.alive = true })
       ws.on('error', () => ws.terminate())
-      ws.on('close', () => broadcast(presence()))
+      ws.on('close', sendPresence)
       ws.on('message', (raw) => {
         let data: unknown
         try { data = JSON.parse(String(raw)) } catch { return }
         const event = input.clientEvent.safeParse(data)
         if (!event.success) return
         const { channelId } = event.data
-        const ok = channelId && one("SELECT 1 FROM channels WHERE id = ? AND type = 'voice'", channelId)
+        const ok = channelId && channelFor(ws.userId, channelId)?.type === 'voice'
         ws.voice = ok ? channelId : null
-        broadcast(presence())
+        sendPresence()
       })
-      broadcast(presence())
+      sendPresence()
     })
   })
   const heartbeat = setInterval(() => {
@@ -339,8 +521,28 @@ export async function createApp(options: Options) {
     }
   }, 30_000)
 
+  let sweeping = false
+  const sweep = setInterval(async () => {
+    if (sweeping) return
+    sweeping = true
+    try {
+      await enforceRooms()
+      for (const { id } of all<{ id: string }>('SELECT id FROM channels WHERE temporary = 1')) {
+        if ([...clients()].some((ws) => ws.voice === id)) { emptySince.delete(id); continue }
+        const since = emptySince.get(id) ?? Date.now() // After a restart the wait starts again.
+        emptySince.set(id, since)
+        if (Date.now() - since >= temporaryGraceMs) await deleteChannel(id)
+      }
+    } catch (e) {
+      console.error(e)
+    } finally {
+      sweeping = false
+    }
+  }, sweepMs)
+
   const close = async () => {
     clearInterval(heartbeat)
+    clearInterval(sweep)
     for (const ws of clients()) ws.terminate()
     server.closeAllConnections()
     await new Promise<unknown>((done) => server.close(done))

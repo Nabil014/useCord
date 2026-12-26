@@ -11,9 +11,26 @@ export const credentials = z.object({
 export const registration = credentials.extend({ invite: z.string('Falta la invitación.').trim().max(64) })
 export const login = z.object({ name: z.string().trim().max(64), password: z.string().max(200) })
 export const newInvite = z.object({ uses: z.int().min(1).max(100).default(1) }).default({ uses: 1 })
+const title = z.string().trim().min(1, 'El nombre debe tener entre 1 y 40 caracteres.').max(40, 'El nombre debe tener entre 1 y 40 caracteres.')
+const roleIds = z.array(id).max(50)
+const maxPeople = z.int().min(2, 'El límite de personas va de 2 a 100.').max(100, 'El límite de personas va de 2 a 100.')
+const maxScreens = z.int().min(0, 'El límite de pantallas va de 0 a 10.').max(10, 'El límite de pantallas va de 0 a 10.')
 export const newChannel = z.object({
-  name: z.string().trim().min(1, 'El nombre debe tener entre 1 y 40 caracteres.').max(40, 'El nombre debe tener entre 1 y 40 caracteres.'),
+  name: title,
   type: channelType,
+  categoryId: id.nullable().default(null),
+  private: z.boolean().default(false),
+  roles: roleIds.default([]),
+  temporary: z.boolean().default(false),
+})
+export const channelChanges = z.object({
+  name: title, private: z.boolean(), roles: roleIds, maxPeople, maxScreens,
+}).partial()
+export const named = z.object({ name: title })
+export const memberRoles = z.object({ roles: roleIds })
+export const layout = z.object({
+  categories: z.array(id).max(100),
+  channels: z.array(z.object({ id, categoryId: id.nullable() })).max(500),
 })
 export const newMessage = z.object({
   text: z.string().trim().max(4000, 'El mensaje supera los 4000 caracteres.').default(''),
@@ -28,16 +45,25 @@ export const clientEvent = z.object({ t: z.literal('voice'), channelId: id.nulla
 export type ChannelType = z.infer<typeof channelType>
 export type ClientEvent = z.infer<typeof clientEvent>
 export interface User { id: string; name: string; admin: number }
-export interface Channel { id: string; name: string; type: ChannelType }
+export interface Member extends User { roles: string[] }
+export interface Role { id: string; name: string }
+export interface Category { id: string; name: string }
+export interface Channel {
+  id: string; name: string; type: ChannelType; categoryId: string | null
+  private: number; temporary: number; maxPeople: number; maxScreens: number
+  /** Teams that can see a private channel. Only sent to administrators. */
+  roles?: string[]
+}
 export interface Message {
   id: number; channelId: string; userId: string; author: string; text: string; created: number
   fileId: string | null; fileName: string | null; fileMime: string | null; fileSize: number | null
 }
-export interface Me { user: User; channels: Channel[]; members: User[]; maxUpload: number }
+export interface Me { user: User; channels: Channel[]; categories: Category[]; roles: Role[]; members: Member[]; maxUpload: number }
 export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string> }
 export type ServerEvent =
   | Presence
-  | { t: 'channels'; channels: Channel[] }
-  | { t: 'members'; members: User[] }
+  | { t: 'channels'; channels: Channel[]; categories: Category[] }
+  | { t: 'members'; members: Member[] }
+  | { t: 'roles'; roles: Role[] }
   | { t: 'message'; message: Message }
   | { t: 'message-deleted'; id: number; channelId: string }

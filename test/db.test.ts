@@ -12,6 +12,7 @@ test('a database from before migrations keeps its data', () => {
   migrate(db)
   assert.equal(version(db), migrations.length)
   assert.equal(db.prepare('SELECT count(*) n FROM channels').get()!.n, 1)
+  assert.equal(db.prepare('SELECT private FROM channels').get()!.private, 0)
 })
 
 test('each step runs once, and a failing one changes nothing', () => {
