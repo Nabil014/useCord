@@ -1,27 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
-import type { Channel, Message, User } from '../shared/schema.ts'
+import type { Channel, Member, Message, User } from '../shared/schema.ts'
 import { api, messageOf, size, upload } from './api.ts'
 import type { Subscribe } from './App.tsx'
 import { Icon } from './Icon.tsx'
-import { Avatar, personStyle } from './Person.tsx'
+import { MessageView } from './Message.tsx'
 
-const time = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
-
-function Text({ children }: { children: string }) {
-  return children.split(/(https?:\/\/[^\s<]+)/).map((part, i) =>
-    i % 2 ? <a key={i} href={part} target="_blank" rel="noreferrer noopener">{part}</a> : part)
+interface Props {
+  channel: Channel; user: User; members: Member[]; maxUpload: number; subscribe: Subscribe
+  /** A message to show, from a search result. */
+  focus?: number | undefined
 }
 
-function Attachment({ m }: { m: Message }) {
-  const url = '/api/files/' + m.fileId
-  if (/^image\/(png|jpeg|gif|webp)$/.test(m.fileMime ?? '')) {
-    return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={m.fileName ?? ''} loading="lazy" /></a>
-  }
-  if (/^video\/(mp4|webm)$/.test(m.fileMime ?? '')) return <video src={url} controls preload="metadata" />
-  return <a className="file" href={url} download={m.fileName ?? true}><Icon name="file" /><span>{m.fileName}</span> <small>{size(m.fileSize ?? 0)}</small></a>
-}
-
-export function Chat({ channel, user, maxUpload, subscribe }: { channel: Channel; user: User; maxUpload: number; subscribe: Subscribe }) {
+export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Props) {
+  const [replying, setReplying] = useState<Message | null>(null)
+  const [focused, setFocused] = useState<number | undefined>(focus)
+  const [people, setPeople] = useState<string[]>([])
+  const [caret, setCaret] = useState(0)
+  const [pick, setPick] = useState(0)
+  const [dismissed, setDismissed] = useState(-1)
+  const area = useRef<HTMLTextAreaElement>(null)
   const [messages, setMessages] = useState<Message[] | null>(null)
   const [more, setMore] = useState(false)
   const [text, setText] = useState('')
@@ -30,12 +27,46 @@ export function Chat({ channel, user, maxUpload, subscribe }: { channel: Channel
   const [error, setError] = useState('')
   const box = useRef<HTMLDivElement>(null), atEnd = useRef(true), keep = useRef<number | null>(null), picker = useRef<HTMLInputElement>(null)
 
+  const path = `/channels/${channel.id}/messages`
+  /** The latest ones, or a given message with what came before and after it. */
+  const fetchFrom = async (id?: number) => {
+    if (!id) return api<Message[]>(path).then((list) => ({ list, more: list.length === 50 }))
+    const [before, since] = await Promise.all([api<Message[]>(`${path}?before=${id}`), api<Message[]>(`${path}?since=${id}`)])
+    return { list: [...before, ...since], more: before.length === 50 }
+  }
+  const show = (id: number) => { atEnd.current = false; setFocused(id) }
+  const jump = async (id: number) => {
+    if (messages?.some((m) => m.id === id)) return show(id)
+    try {
+      const got = await fetchFrom(id)
+      show(id)
+      setMessages(got.list)
+      setMore(got.more)
+    } catch (e) { setError(messageOf(e)) }
+  }
+  useEffect(() => { if (focus) jump(focus) }, [focus])
+  useEffect(() => {
+    if (focused) document.getElementById('m' + focused)?.scrollIntoView({ block: 'center' })
+  }, [focused, messages === null])
+
+  useEffect(() => { api<string[]>(`/channels/${channel.id}/people`).then(setPeople, () => {}) }, [channel.id, members])
+
+  // Seen on screen is read, also for your other devices.
+  const last = messages?.at(-1)?.id
+  useEffect(() => {
+    const read = () => { if (last && !document.hidden) api(`/channels/${channel.id}/read`, { method: 'POST', body: { id: last } }).catch(() => {}) }
+    read()
+    document.addEventListener('visibilitychange', read)
+    return () => document.removeEventListener('visibilitychange', read)
+  }, [channel.id, last])
+
   useEffect(() => {
     let gone = false
-    const load = () => api<Message[]>(`/channels/${channel.id}/messages`).then((list) => {
+    const load = () => fetchFrom(focus).then((got) => {
       if (gone) return
-      setMessages(list)
-      setMore(list.length === 50)
+      if (focus) atEnd.current = false
+      setMessages(got.list)
+      setMore(got.more)
     }, (e) => !gone && setError(messageOf(e)))
     load()
     const off = subscribe((e) => {
@@ -43,6 +74,7 @@ export function Chat({ channel, user, maxUpload, subscribe }: { channel: Channel
       if (e.t === 'message' && e.message.channelId === channel.id) {
         setMessages((l) => (!l || l.some((m) => m.id === e.message.id) ? l : [...l, e.message]))
       }
+      if (e.t === 'message-updated') setMessages((l) => l?.map((m) => (m.id === e.message.id ? e.message : m)) ?? l)
       if (e.t === 'message-deleted') setMessages((l) => l?.filter((m) => m.id !== e.id) ?? l)
     })
     return () => { gone = true; off() }
@@ -75,12 +107,27 @@ export function Chat({ channel, user, maxUpload, subscribe }: { channel: Channel
     setProgress(0)
     try {
       const fileId = file ? (await upload(file, setProgress)).id : undefined
-      await api(`/channels/${channel.id}/messages`, { method: 'POST', body: { text, fileId } })
+      await api(`/channels/${channel.id}/messages`, { method: 'POST', body: { text, fileId, replyTo: replying?.id } })
+      setReplying(null)
       atEnd.current = true
       setText('')
       setFile(null)
     } catch (err) { setError(messageOf(err)) }
     setProgress(null)
+  }
+
+  const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? ''
+  // "@" and what follows it, right before the cursor.
+  const typed = /(?:^|\s)@([\p{L}\p{N}_.-]*)$/u.exec(text.slice(0, caret))
+  const options = typed && dismissed !== typed.index ? [...people.filter((id) => id !== user.id).map(nameOf), 'todos']
+    .filter((n) => n.toLowerCase().startsWith(typed[1]!.toLowerCase())).slice(0, 6) : []
+  const chosenOption = Math.min(pick, options.length - 1)
+  const mention = (name: string) => {
+    const head = text.slice(0, caret - typed![1]!.length) + name + ' '
+    setText(head + text.slice(caret))
+    setCaret(head.length)
+    setPick(0)
+    requestAnimationFrame(() => { area.current?.focus(); area.current?.setSelectionRange(head.length, head.length) })
   }
 
   return (
@@ -93,20 +140,19 @@ export function Chat({ channel, user, maxUpload, subscribe }: { channel: Channel
         {messages?.length === 0 && <p className="empty">Aún no hay mensajes. Escribe el primero.</p>}
         {messages?.map((m, i) => {
           const prev = messages[i - 1]
-          const same = prev?.userId === m.userId && m.created - prev.created < 300_000
-          return (
-            <article key={m.id} className={same ? 'same' : ''} style={personStyle(m.userId)}>
-              {!same && <Avatar id={m.userId} name={m.author} />}
-              {!same && <h3>{m.author} <time>{time.format(m.created)}</time></h3>}
-              {m.text && <p><Text>{m.text}</Text></p>}
-              {m.fileId && <Attachment m={m} />}
-              {(m.userId === user.id || !!user.admin) && <button className="icon remove" aria-label="Borrar mensaje" onClick={() => {
-                if (confirm('¿Borrar este mensaje?')) api('/messages/' + m.id, { method: 'DELETE' }).catch((e) => setError(messageOf(e)))
-              }}><Icon name="close" size={16} /></button>}
-            </article>
-          )
+          return <MessageView key={m.id} m={m} same={prev?.userId === m.userId && m.created - prev.created < 300_000} user={user}
+            canDelete={m.userId === user.id || (!!user.admin && !channel.direct)} focused={focused === m.id} nameOf={nameOf}
+            onReply={() => { setReplying(m); area.current?.focus() }} onJump={jump} onError={(e) => setError(messageOf(e))} />
         })}
       </div>
+      {replying && <p className="attached"><Icon name="reply" /><span>Respondiendo a <b>{replying.author}</b>: {(replying.text || replying.fileName || '').slice(0, 80)}</span>
+        <button className="icon" aria-label="Cancelar respuesta" onClick={() => setReplying(null)}><Icon name="close" size={16} /></button>
+      </p>}
+      {!!options.length && <ul className="suggestions" role="listbox" aria-label="Personas para mencionar">{options.map((n, i) => (
+        <li key={n} role="option" aria-selected={i === chosenOption}>
+          <button type="button" onMouseDown={(e) => { e.preventDefault(); mention(n) }}>@{n}</button>
+        </li>
+      ))}</ul>}
       {error && <p className="error" role="alert">{error}</p>}
       {file && <p className="attached"><Icon name="file" /><span>{file.name} · {size(file.size)}</span>
         {progress === null ? <button className="icon" aria-label="Quitar archivo" onClick={() => setFile(null)}><Icon name="close" size={16} /></button> : <progress value={progress} />}
@@ -114,10 +160,22 @@ export function Chat({ channel, user, maxUpload, subscribe }: { channel: Channel
       <form className="composer" onSubmit={send}>
         <button type="button" className="square" aria-label="Adjuntar archivo" title="Adjuntar archivo" onClick={() => picker.current?.click()}><Icon name="plus" /></button>
         <input type="file" hidden ref={picker} onChange={(e) => { choose(e.target.files?.[0]); e.target.value = '' }} />
-        <textarea value={text} rows={1} maxLength={4000} aria-label="Mensaje" placeholder={`Mensaje en ${channel.name}`}
-          onChange={(e) => setText(e.target.value)}
+        <textarea ref={area} value={text} rows={1} maxLength={4000} aria-label="Mensaje" placeholder={`Mensaje ${channel.direct ? 'a' : 'en'} ${channel.name}`}
+          onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setDismissed(-1) }}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onPaste={(e) => { if (e.clipboardData.files[0]) { e.preventDefault(); choose(e.clipboardData.files[0]) } }}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e) }} />
+          onKeyDown={(e) => {
+            if (options.length) {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault()
+                return setPick((chosenOption + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length)
+              }
+              if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); return mention(options[chosenOption]!) }
+              if (e.key === 'Escape') return setDismissed(typed!.index)
+            }
+            if (e.key === 'Escape') setReplying(null)
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e)
+          }} />
         <button className="primary square" aria-label="Enviar" title="Enviar" disabled={progress !== null || (!text.trim() && !file)}><Icon name="send" size={22} /></button>
       </form>
     </div>

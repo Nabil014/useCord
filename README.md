@@ -6,8 +6,8 @@ Esta guía es para personas y para agentes de IA que continúen el desarrollo.
 
 ## Estado (26 dic 2026)
 
-- **Funciona:** cuentas por invitación, chat en vivo, archivos (200 MB), expulsar miembros, no leídos, voz, cámara, pantalla compartida y, desde la etapa 2, categorías, equipos, canales privados, límites por sala y salas temporales.
-- **Sigue:** etapa 3, chat (tareas 15 a 18).
+- **Funciona:** cuentas por invitación, chat en vivo, archivos (200 MB), expulsar miembros, no leídos, voz, cámara, pantalla compartida categorías, equipos, canales privados, límites por sala, salas temporales y, desde la etapa 3, edición, respuestas, reacciones, menciones, búsqueda y mensajes privados.
+- **Sigue:** etapa 4, llamadas (tareas 19 a 23).
 - **Sin probar:** pantalla real a 60 fps, Edge, Firefox, Safari, uso por internet y el modo `dev`.
 
 Lista completa de tareas y resultados de las pruebas: [PLAN.md](PLAN.md). El seguimiento diario está en la base «📋 Tareas» de la página useCord en Notion. No se sincronizan solos: al terminar una tarea, actualiza los dos.
@@ -62,7 +62,9 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/App.tsx` | Estructura, miembros y conexión en vivo |
 | `src/Sidebar.tsx` | Categorías, canales y orden arrastrando |
 | `src/Admin.tsx` | Diálogos de canales, categorías y equipos |
-| `src/Chat.tsx` | Mensajes y archivos |
+| `src/Chat.tsx` | Conversación y escritura |
+| `src/Message.tsx` | Un mensaje y sus acciones |
+| `src/Search.tsx` | Buscador |
 | `src/Call.tsx` | Llamada, cámaras y pantalla compartida |
 | `src/layout.ts` | Qué cámaras se ven y en qué orden |
 | `test/` | Pruebas; `harness.ts` es la base de las de navegador |
@@ -89,7 +91,9 @@ SQLite, incluido en Node. Para cambiar el esquema, añade un paso **al final** d
 
 Un canal privado lo ven los administradores y los miembros de sus equipos. Todo pasa por `visible` y `channelFor` en `server/app.ts`: la lista, los mensajes, los archivos, los eventos en vivo, la presencia y las llamadas. Lo que no puedes ver responde 404, igual que si no existiera.
 
-**Si añades una ruta o un evento sobre un canal** (búsqueda, reacciones, menciones…), pásalo por esas funciones y añade el intento sin permiso en `test/permissions.test.ts`.
+Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, **ni siquiera los administradores**.
+
+**Si añades una ruta o un evento sobre un canal**, pásalo por esas funciones y añade el intento sin permiso en `test/permissions.test.ts`.
 
 - Al perder el acceso se saca a la persona de la llamada. Como un token ya entregado sigue valiendo un rato, una revisión cada 10 segundos la vuelve a sacar si regresa.
 - Compartir pantalla necesita permiso del servidor (`POST /api/voice/:id/screen`), que respeta el límite de la sala.

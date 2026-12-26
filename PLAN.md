@@ -64,10 +64,10 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 **Listo cuando:** la estructura de useTeam está replicada y nadie ve un canal ajeno.
 
 ## Etapa 3. Chat
-- [ ] 15. Editar mensajes, respuestas y reacciones
-- [ ] 16. Menciones y notificaciones
-- [ ] 17. Búsqueda, respetando los permisos
-- [ ] 18. Mensajes privados
+- [x] 15. Editar mensajes, respuestas y reacciones
+- [x] 16. Menciones y notificaciones
+- [x] 17. Búsqueda, respetando los permisos
+- [x] 18. Mensajes privados
 
 ## Etapa 4. Llamadas
 - [ ] 19. Elegir micrófono, cámara y altavoz

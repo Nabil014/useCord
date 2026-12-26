@@ -1,0 +1,79 @@
+// One message: its text, quote, attachment, reactions and what you can do with it.
+import { useState, type ReactNode } from 'react'
+import { REACTIONS } from '../shared/schema.ts'
+import type { Message, User } from '../shared/schema.ts'
+import { api, size } from './api.ts'
+import { Icon } from './Icon.tsx'
+import { Avatar, personStyle } from './Person.tsx'
+
+export const time = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Links become links, and the people a message mentions stand out. */
+function Text({ text, mentioned }: { text: string; mentioned: string[] }): ReactNode {
+  const names = mentioned.length ? [...mentioned, 'todos'].sort((a, b) => b.length - a.length).map(escape).join('|') : null
+  const parts = text.split(new RegExp(`(https?://[^\\s<]+${names ? `|@(?:${names})(?![\\p{L}\\p{N}_])` : ''})`, 'iu'))
+  return parts.map((part, i) => !(i % 2) ? part
+    : part.startsWith('@') ? <b key={i} className="mention">{part}</b>
+      : <a key={i} href={part} target="_blank" rel="noreferrer noopener">{part}</a>)
+}
+
+function Attachment({ m }: { m: Message }) {
+  const url = '/api/files/' + m.fileId
+  if (/^image\/(png|jpeg|gif|webp)$/.test(m.fileMime ?? '')) {
+    return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={m.fileName ?? ''} loading="lazy" /></a>
+  }
+  if (/^video\/(mp4|webm)$/.test(m.fileMime ?? '')) return <video src={url} controls preload="metadata" />
+  return <a className="file" href={url} download={m.fileName ?? true}><Icon name="file" /><span>{m.fileName}</span> <small>{size(m.fileSize ?? 0)}</small></a>
+}
+
+interface Props {
+  m: Message; same: boolean; user: User; canDelete: boolean; focused: boolean; nameOf: (id: string) => string
+  onReply: () => void; onJump: (id: number) => void; onError: (e: unknown) => void
+}
+
+export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply, onJump, onError }: Props) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
+  const react = (emoji: string) => { setPicking(false); api(`/messages/${m.id}/reactions`, { method: 'POST', body: { emoji } }).catch(onError) }
+  const save = () => api('/messages/' + m.id, { method: 'PATCH', body: { text: draft } }).then(() => setDraft(null), onError)
+  const full = !same || !!m.replyTo
+  return (
+    <article id={'m' + m.id} className={(full ? '' : 'same') + (m.mentions.includes(user.id) ? ' for-me' : '') + (focused ? ' focused' : '')} style={personStyle(m.userId)}>
+      {m.replyTo && (m.replyAuthor
+        ? <button className="quote" onClick={() => onJump(m.replyTo!)}><b>{m.replyAuthor}</b> {m.replyText}</button>
+        : <p className="quote">Respuesta a un mensaje borrado</p>)}
+      {full && <Avatar id={m.userId} name={m.author} />}
+      {full && <h3>{m.author} <time>{time.format(m.created)}</time></h3>}
+      {draft === null ? (m.text && <p><Text text={m.text} mentioned={m.mentions.map(nameOf).filter(Boolean)} />
+        {m.edited && <small title={time.format(m.edited)}> (editado)</small>}</p>) : (
+        <div className="edit">
+          <textarea value={draft} autoFocus maxLength={4000} aria-label="Editar mensaje" onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setDraft(null)
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); save() }
+            }} />
+          <button className="primary" onClick={save}>Guardar</button>
+          <button onClick={() => setDraft(null)}>Cancelar</button>
+        </div>
+      )}
+      {m.fileId && <Attachment m={m} />}
+      {!!m.reactions.length && <div className="reactions">{m.reactions.map((r) => (
+        <button key={r.emoji} aria-pressed={r.users.includes(user.id)} title={r.users.map(nameOf).filter(Boolean).join(', ')}
+          aria-label={`${r.emoji} ${r.users.length}`} onClick={() => react(r.emoji)}>{r.emoji} {r.users.length}</button>
+      ))}</div>}
+      <div className={'on-message' + (picking ? ' open' : '')}>
+        {picking ? REACTIONS.map((emoji) => <button key={emoji} className="icon" aria-label={`Reaccionar con ${emoji}`} onClick={() => react(emoji)}>{emoji}</button>)
+          : <>
+            <button className="icon" aria-label="Reaccionar" title="Reaccionar" onClick={() => setPicking(true)}><Icon name="smile" size={16} /></button>
+            <button className="icon" aria-label="Responder" title="Responder" onClick={onReply}><Icon name="reply" size={16} /></button>
+            {m.userId === user.id && <button className="icon" aria-label="Editar mensaje" title="Editar" onClick={() => setDraft(m.text)}><Icon name="edit" size={16} /></button>}
+            {canDelete && <button className="icon" aria-label="Borrar mensaje" title="Borrar" onClick={() => {
+              if (confirm('¿Borrar este mensaje?')) api('/messages/' + m.id, { method: 'DELETE' }).catch(onError)
+            }}><Icon name="close" size={16} /></button>}
+          </>}
+        {picking && <button className="icon" aria-label="Cerrar reacciones" onClick={() => setPicking(false)}><Icon name="close" size={16} /></button>}
+      </div>
+    </article>
+  )
+}

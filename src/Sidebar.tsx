@@ -1,6 +1,6 @@
 // The channel list: collapsible categories that mix text and voice, which administrators reorder by dragging.
 import { useState, type DragEvent } from 'react'
-import type { Category, Channel, Member } from '../shared/schema.ts'
+import type { Category, Channel, Member, Unread } from '../shared/schema.ts'
 import { Icon } from './Icon.tsx'
 import { Stack } from './Person.tsx'
 
@@ -22,7 +22,7 @@ export function moveCategory(categories: Category[], channels: Channel[], id: st
 
 interface Props {
   categories: Category[]; channels: Channel[]; admin: boolean; current: string | undefined; callId: string | null
-  unread: Record<string, number>; inside: (channelId: string) => Member[]
+  unread: Record<string, Unread>; inside: (channelId: string) => Member[]
   onOpen: (c: Channel) => void; onEdit: (c: Channel) => void; onAdd: (categoryId: string | null) => void
   onEditCategory: (g: Category) => void; onLayout: (layout: Layout) => void
 }
@@ -63,7 +63,7 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
             }}>
             <Icon name={c.private ? 'lock' : c.type === 'text' ? 'hash' : 'voice'} size={18} />
             <span className="name">{c.name}{!!c.private && <span className="sr"> (privado)</span>}</span>
-            {!!unread[c.id] && <b className="badge">{unread[c.id]}</b>}
+            {!!unread[c.id]?.count && <b className="badge">{!!unread[c.id]!.mentions && '@ '}{unread[c.id]!.count}</b>}
             {!!here.length && <>
               <span className="count">{here.length} dentro</span>
               <Stack people={here} />
@@ -88,7 +88,7 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
         const all = channels.filter((c) => c.categoryId === g.id)
         const open = !closed.includes(g.id)
         // Collapsed still shows where you are, what is unread and who is talking.
-        const shown = open ? all : all.filter((c) => c.id === current || c.id === callId || unread[c.id] || inside(c.id).length)
+        const shown = open ? all : all.filter((c) => c.id === current || c.id === callId || unread[c.id]?.count || inside(c.id).length)
         return (
           <section key={g.id} aria-label={g.name} {...drop((id, category) => {
             if (id) onLayout(moveChannel(categories, channels, id, g.id))
