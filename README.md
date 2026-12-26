@@ -6,8 +6,8 @@ Esta guía es para personas y para agentes de IA que continúen el desarrollo.
 
 ## Estado (26 dic 2026)
 
-- **Funciona:** cuentas por invitación, chat en vivo, archivos (200 MB), expulsar miembros, no leídos, voz, cámara, pantalla compartida categorías, equipos, canales privados, límites por sala, salas temporales y, desde la etapa 3, edición, respuestas, reacciones, menciones, búsqueda y mensajes privados.
-- **Sigue:** etapa 4, llamadas (tareas 19 a 23).
+- **Funciona:** cuentas por invitación, chat en vivo, archivos (200 MB), expulsar miembros, no leídos, voz, cámara, pantalla compartida categorías, equipos, canales privados, límites por sala, salas temporales y, desde la etapa 3, edición, respuestas, reacciones, menciones, búsqueda y mensajes privados. Desde la etapa 4, elegir dispositivos, volumen por persona, pulsar para hablar, moderación y llamadas privadas.
+- **Sigue:** etapa 5, cuentas y acabado (tareas 24 a 28).
 - **Sin probar:** pantalla real a 60 fps, Edge, Firefox, Safari, uso por internet y el modo `dev`.
 
 Lista completa de tareas y resultados de las pruebas: [PLAN.md](PLAN.md). El seguimiento diario está en la base «📋 Tareas» de la página useCord en Notion. No se sincronizan solos: al terminar una tarea, actualiza los dos.
@@ -66,6 +66,8 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/Message.tsx` | Un mensaje y sus acciones |
 | `src/Search.tsx` | Buscador |
 | `src/Call.tsx` | Llamada, cámaras y pantalla compartida |
+| `src/CallDialogs.tsx` | Dispositivos, volumen y moderación |
+| `src/usePushToTalk.ts` | Pulsar para hablar |
 | `src/layout.ts` | Qué cámaras se ven y en qué orden |
 | `test/` | Pruebas; `harness.ts` es la base de las de navegador |
 | `deploy/livekit.yaml`, `compose.yml` | LiveKit local, solo accesible desde tu máquina |
@@ -97,6 +99,8 @@ Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, *
 
 - Al perder el acceso se saca a la persona de la llamada. Como un token ya entregado sigue valiendo un rato, una revisión cada 10 segundos la vuelve a sacar si regresa.
 - Compartir pantalla necesita permiso del servidor (`POST /api/voice/:id/screen`), que respeta el límite de la sala.
+- Silenciar, mover y sacar es de administradores. No es un veto: la persona puede volver a activar el micrófono o entrar.
+- Las llamadas privadas usan la conversación `direct` como sala. No tienen moderador.
 - Cualquier miembro puede abrir una sala temporal (pública); se borra tras un minuto vacía.
 
 ## Trabajo en equipo

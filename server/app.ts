@@ -67,6 +67,7 @@ async function checkPassword(password: string, stored: string) {
 export async function createApp(options: Options) {
   const { dataDir, livekit, maxUpload = 200 * 1024 * 1024, secureCookie = false, trustProxy = false,
     sweepMs = 10_000, temporaryGraceMs = 60_000 } = options
+  const moveMs = 3000
   const filesDir = resolve(dataDir, 'files')
   mkdirSync(filesDir, { recursive: true })
   const db = openDb(join(dataDir, 'usecord.db'))
@@ -193,6 +194,16 @@ export async function createApp(options: Options) {
   const sendLayout = () => { for (const ws of clients()) send(ws, { t: 'channels', ...layoutFor(ws.userId) }) }
 
   // ---- calls ----
+  /** A voice channel, or a private conversation, that this person can see. */
+  const callable = (userId: string, id: string) => {
+    const channel = channelFor(userId, id)
+    return channel && (channel.type === 'voice' || channel.direct) ? channel : undefined
+  }
+  const room = (userId: string, id: string) => {
+    const channel = callable(userId, id)
+    need(channel, 404, 'Ese canal ya no existe.')
+    return channel
+  }
   const participants = (room: string) => rooms.listParticipants(room).catch(() => []) // Nobody has opened it.
   /** Takes out of the rooms whoever lost access. A token already handed out could let them back in, so this repeats. */
   const enforceRooms = async () => {
@@ -570,7 +581,7 @@ export async function createApp(options: Options) {
   })
 
   api.post('/voice/:id/token', async (req, res) => {
-    const channel = visible(req.user.id, parse(input.byId, req.params).id, 'voice')
+    const channel = room(req.user.id, parse(input.byId, req.params).id)
     const inside = await participants(channel.id)
     need(inside.length < channel.maxPeople || inside.some((p) => p.identity === req.user.id), 409, 'La sala está llena.')
     const token = new AccessToken(livekit.key, livekit.secret, { identity: req.user.id, name: req.user.name, ttl: '1m' })
@@ -579,7 +590,7 @@ export async function createApp(options: Options) {
     res.json({ url: livekit.url, token: await token.toJwt() })
   })
   api.post('/voice/:id/screen', async (req, res) => {
-    const channel = visible(req.user.id, parse(input.byId, req.params).id, 'voice')
+    const channel = room(req.user.id, parse(input.byId, req.params).id)
     await inTurn(async () => {
       const inside = await participants(channel.id)
       need(inside.some((p) => p.identity === req.user.id), 409, 'Primero entra en la sala.')
@@ -591,8 +602,41 @@ export async function createApp(options: Options) {
     res.json({ ok: true })
   })
   api.delete('/voice/:id/screen', async (req, res) => {
-    const channel = visible(req.user.id, parse(input.byId, req.params).id, 'voice')
+    const channel = room(req.user.id, parse(input.byId, req.params).id)
     await rooms.updateParticipant(channel.id, req.user.id, { permission: permission(BASE_SOURCES) }).catch(() => {}) // Already gone.
+    res.json({ ok: true })
+  })
+
+  // ---- moderation. Private calls have no moderator. ----
+  const moderated = async (req: Request) => {
+    const { id, user } = parse(input.participant, req.params)
+    const channel = room(req.user.id, id)
+    need(!channel.direct, 404, 'Ese canal ya no existe.')
+    const target = (await participants(id)).find((p) => p.identity === user)
+    need(target, 404, 'Esa persona ya no está en la sala.')
+    return { channel, target }
+  }
+  const tell = (userId: string, event: ServerEvent) => { for (const ws of clients()) if (ws.userId === userId) send(ws, event) }
+  api.post('/voice/:id/participants/:user/mute', admin, async (req, res) => {
+    const { channel, target } = await moderated(req)
+    for (const t of target.tracks) {
+      if (t.source === TrackSource.MICROPHONE && !t.muted) await rooms.mutePublishedTrack(channel.id, target.identity, t.sid, true)
+    }
+    tell(target.identity, { t: 'muted', channelId: channel.id })
+    res.json({ ok: true })
+  })
+  api.delete('/voice/:id/participants/:user', admin, async (req, res) => {
+    const { channel, target } = await moderated(req)
+    await rooms.removeParticipant(channel.id, target.identity)
+    res.json({ ok: true })
+  })
+  api.post('/voice/:id/participants/:user/move', admin, json, async (req, res) => {
+    const { channel, target } = await moderated(req)
+    const to = callable(target.identity, parse(input.move, req.body).to)
+    need(to && !to.direct && to.id !== channel.id, 400, 'Esa persona no puede entrar en esa sala.')
+    tell(target.identity, { t: 'move', from: channel.id, channelId: to.id })
+    // Their app changes rooms by itself; if it doesn't, they are taken out of this one.
+    setTimeout(() => { rooms.removeParticipant(channel.id, target.identity).catch(() => {}) }, moveMs).unref()
     res.json({ ok: true })
   })
 
@@ -628,7 +672,7 @@ export async function createApp(options: Options) {
         const event = input.clientEvent.safeParse(data)
         if (!event.success) return
         const { channelId } = event.data
-        const ok = channelId && channelFor(ws.userId, channelId)?.type === 'voice'
+        const ok = channelId && callable(ws.userId, channelId)
         ws.voice = ok ? channelId : null
         sendPresence()
       })

@@ -40,6 +40,8 @@ export const newMessage = z.object({
   fileId: id.optional(),
   replyTo: messageId.optional(),
 }).refine((m) => m.text || m.fileId, 'El mensaje está vacío.')
+export const participant = z.object({ id, user: id })
+export const move = z.object({ to: id })
 export const editMessage = z.object({ text })
 export const reaction = z.object({ emoji: z.enum(REACTIONS, 'Reacción no válida.') })
 export const read = z.object({ id: messageId })
@@ -89,3 +91,6 @@ export type ServerEvent =
   | { t: 'message'; message: Message }
   | { t: 'message-updated'; message: Message }
   | { t: 'message-deleted'; id: number; channelId: string }
+  /** What a moderator did to you in a call. */
+  | { t: 'muted'; channelId: string }
+  | { t: 'move'; from: string; channelId: string }

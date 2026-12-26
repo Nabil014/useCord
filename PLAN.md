@@ -70,11 +70,11 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 - [x] 18. Mensajes privados
 
 ## Etapa 4. Llamadas
-- [ ] 19. Elegir micrófono, cámara y altavoz
-- [ ] 20. Volumen por persona
-- [ ] 21. Pulsar para hablar (con la pestaña activa)
-- [ ] 22. Silenciar, mover o sacar a otros
-- [ ] 23. Llamadas privadas
+- [x] 19. Elegir micrófono, cámara y altavoz
+- [x] 20. Volumen por persona
+- [x] 21. Pulsar para hablar (con la pestaña activa)
+- [x] 22. Silenciar, mover o sacar a otros
+- [x] 23. Llamadas privadas
 
 ## Etapa 5. Cuentas y acabado
 - [ ] 24. Perfil: foto, nombre y estado

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import type { Category, Channel, Member, Role } from '../shared/schema.ts'
 import { api, messageOf } from './api.ts'
 
-function Dialog({ title, onClose, onSave, danger, children }: {
+export function Dialog({ title, onClose, onSave, danger, children }: {
   title: string; onClose: () => void; onSave?: ((data: FormData) => Promise<unknown>) | undefined
   danger?: { label: string; confirm: string; run: () => Promise<unknown> } | undefined; children: ReactNode
 }) {

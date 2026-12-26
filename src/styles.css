@@ -219,6 +219,16 @@ figcaption { left: 10px; top: 10px; max-width: calc(100% - 20px); display: flex;
 .docked .controls .off { background: #57221c; color: #ffc4bc; }
 .docked .controls .danger { background: #fff; color: #8c1d10; }
 .share { display: flex; }
+.person { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 0; }
+.person strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+dialog label.volume { display: flex; align-items: center; gap: 8px; }
+dialog .volume input { width: 130px; accent-color: var(--accent); border: 0; padding: 0; }
+.volume small { width: 38px; text-align: right; }
+.moderate { display: flex; gap: 6px; width: 100%; justify-content: flex-end; }
+.moderate button, .moderate select { padding: 6px 10px; font-size: 13px; width: auto; }
+.incoming { position: fixed; z-index: 10; top: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: var(--high); border-radius: 18px; padding: 12px 14px; box-shadow: 0 12px 48px #000c; }
+/* A private call leaves the conversation in view below it. */
+.home > main > .call:not(.docked) ~ .chat, .home > main > .chat ~ .call:not(.docked) { flex: 1 1 0; }
 .share button { border-radius: 17px 0 0 17px; }
 .share select { height: 52px; max-width: 270px; background: var(--high); border-left: 2px solid var(--raised); border-radius: 0 17px 17px 0; }
 
@@ -244,7 +254,7 @@ figcaption { left: 10px; top: 10px; max-width: calc(100% - 20px); display: flex;
   .view.sharing { flex-direction: column; }
   .grid.strip { flex: 0 0 84px; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
   .strip figcaption { left: 4px; top: 4px; max-width: calc(100% - 8px); padding: 1px 6px; font-size: 11px; }
-  .controls { flex-wrap: nowrap; gap: 6px; }
+  .controls { gap: 6px; }
   .call:not(.docked) .controls button { width: 50px; }
   .call:not(.docked) .controls .danger { width: 58px; }
   .share select { width: 92px; padding: 0 8px; }
@@ -252,3 +262,5 @@ figcaption { left: 10px; top: 10px; max-width: calc(100% - 20px); display: flex;
   .back { min-width: 0; text-align: left; }
 }
 @media (prefers-reduced-motion: no-preference) { button, .channel { transition: background-color .15s, filter .15s; } }
+.home > main > .top, .home > main > .notice { order: -2; }
+.home > main > .chat ~ .call:not(.docked) { order: -1; }

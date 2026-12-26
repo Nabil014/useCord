@@ -3,10 +3,13 @@ import {
   type LocalTrack, type Participant, type RemoteTrack,
 } from 'livekit-client'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import type { Channel } from '../shared/schema.ts'
 import { api, messageOf } from './api.ts'
+import { applyVolume, DevicesDialog, keyName, PeopleDialog, type PushToTalk } from './CallDialogs.tsx'
 import { Icon } from './Icon.tsx'
 import { columns, keepOrder, promote } from './layout.ts'
 import { personStyle } from './Person.tsx'
+import { publishMuted, usePushToTalk } from './usePushToTalk.ts'
 
 const { Camera, Microphone, ScreenShare, ScreenShareAudio } = Track.Source
 const M = 1_000_000
@@ -89,15 +92,25 @@ function Stats({ track }: { track: LocalTrack | RemoteTrack }) {
   return text && <span className="quality">{text}</span>
 }
 
-interface CallProps { channelId: string; name: string; visible: boolean; onShow: () => void; onLeave: (message?: string) => void }
+interface CallProps {
+  channelId: string; name: string; visible: boolean; onShow: () => void; onLeave: (message?: string) => void
+  /** Administrators moderate, except in private calls. */
+  moderate: boolean
+  /** Where a moderator can move people. */
+  rooms: Channel[]
+}
 
-export function Call({ channelId, name, visible, onShow, onLeave }: CallProps) {
+const saved = (kind: MediaDeviceKind): string | undefined => localStorage[kind] || undefined
+const savedPtt = (): PushToTalk => ({ enabled: localStorage.ptt === '1', key: localStorage.pttKey || 'Space' })
+
+export function Call({ channelId, name, visible, onShow, onLeave, moderate, rooms }: CallProps) {
   // Dynacast stops sending the sizes nobody watches; adaptiveStream asks for the size each tile needs.
   const room = useMemo(() => new Room({
     adaptiveStream: { pixelDensity: 'screen' },
     dynacast: true,
-    audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
+    audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(saved('audioinput') && { deviceId: saved('audioinput')! }) },
+    videoCaptureDefaults: { resolution: VideoPresets.h720.resolution, ...(saved('videoinput') && { deviceId: saved('videoinput')! }) },
+    ...(saved('audiooutput') && { audioOutput: { deviceId: saved('audiooutput')! } }),
     publishDefaults: { videoEncoding: VideoPresets.h720.encoding, videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360] },
   }), [])
   const [, refresh] = useState(0)
@@ -112,6 +125,15 @@ export function Call({ channelId, name, visible, onShow, onLeave }: CallProps) {
   const grid = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null)
   const lastSpoke = useRef<Record<string, number>>({})
   const firstPage = useRef(perPage)
+  const [ptt, setPtt] = useState(savedPtt)
+  const [dialog, setDialog] = useState<'devices' | 'people' | null>(null)
+  const [joined, setJoined] = useState(false)
+  const talk = usePushToTalk(room, ptt.enabled && joined, ptt.key)
+  const changePtt = (next: PushToTalk) => {
+    localStorage.ptt = next.enabled ? '1' : '0'
+    localStorage.pttKey = next.key
+    setPtt(next)
+  }
 
   useEffect(() => {
     let stopped = false, queued = false
@@ -155,7 +177,11 @@ export function Call({ channelId, name, visible, onShow, onLeave }: CallProps) {
         if (!stopped) onLeave(`No se pudo entrar a la sala: ${messageOf(e)}`)
         return
       }
-      try { await room.localParticipant.setMicrophoneEnabled(true) } catch (e) {
+      try {
+        if (savedPtt().enabled) await publishMuted(room, room.options.audioCaptureDefaults!)
+        else await room.localParticipant.setMicrophoneEnabled(true)
+        if (!stopped) setJoined(true)
+      } catch (e) {
         if (!stopped) setError(e instanceof Error && e.name === 'NotAllowedError' ? 'Sin permiso para el micrófono: puedes escuchar, pero no hablar.' : `No se pudo usar el micrófono: ${messageOf(e)}`)
       }
       update()
@@ -172,6 +198,8 @@ export function Call({ channelId, name, visible, onShow, onLeave }: CallProps) {
   const pages = Math.max(1, Math.ceil(everyone.length / tiles))
   const at = Math.min(page, pages - 1)
   const onPage = everyone.slice(at * tiles, (at + 1) * tiles)
+
+  useEffect(() => { for (const p of room.remoteParticipants.values()) applyVolume(p) })
 
   // Everyone's microphone, the cameras on this page, and the one screen being watched.
   useEffect(() => {
@@ -238,9 +266,14 @@ export function Call({ channelId, name, visible, onShow, onLeave }: CallProps) {
   const audio = [...room.remoteParticipants.values()].flatMap((p) => [...p.trackPublications.values()]).filter((t) => t.kind === 'audio' && t.track)
   const controls = (
     <div className="controls">
-      <button className={me.isMicrophoneEnabled ? '' : 'off'} {...named(me.isMicrophoneEnabled ? 'Silenciar' : 'Activar micro')} disabled={busy} onClick={() => act(() => me.setMicrophoneEnabled(!me.isMicrophoneEnabled), 'el micrófono')}>
-        <Icon name={me.isMicrophoneEnabled ? 'mic' : 'micOff'} size={23} />
-      </button>
+      {ptt.enabled
+        ? <button className={me.isMicrophoneEnabled ? 'on' : 'off'} {...named(`Mantén para hablar (${keyName(ptt.key)})`)} aria-pressed={me.isMicrophoneEnabled}
+          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); talk(true) }} onPointerUp={() => talk(false)} onPointerCancel={() => talk(false)}>
+          <Icon name={me.isMicrophoneEnabled ? 'mic' : 'micOff'} size={23} />
+        </button>
+        : <button className={me.isMicrophoneEnabled ? '' : 'off'} {...named(me.isMicrophoneEnabled ? 'Silenciar' : 'Activar micro')} disabled={busy} onClick={() => act(() => me.setMicrophoneEnabled(!me.isMicrophoneEnabled), 'el micrófono')}>
+          <Icon name={me.isMicrophoneEnabled ? 'mic' : 'micOff'} size={23} />
+        </button>}
       {visible && <>
         <button className={me.isCameraEnabled ? 'on' : ''} {...named(me.isCameraEnabled ? 'Apagar cámara' : 'Encender cámara')} disabled={busy} onClick={() => act(() => me.setCameraEnabled(!me.isCameraEnabled), 'la cámara')}>
           <Icon name="cam" size={23} />
@@ -251,6 +284,10 @@ export function Call({ channelId, name, visible, onShow, onLeave }: CallProps) {
             {Object.entries(SCREEN).map(([id, q]) => <option key={id} value={id}>{q.label}</option>)}
           </select>
         </span>
+      </>}
+      {visible && <>
+        <button {...named('Personas en la sala')} onClick={() => setDialog('people')}><Icon name="users" size={23} /></button>
+        <button {...named('Dispositivos')} onClick={() => setDialog('devices')}><Icon name="settings" size={23} /></button>
       </>}
       <button className="danger" {...named('Salir')} onClick={() => onLeave()}><Icon name="leave" size={23} /></button>
     </div>
@@ -290,6 +327,8 @@ export function Call({ channelId, name, visible, onShow, onLeave }: CallProps) {
         </select></label>
       </div>}
       {controls}
+      {visible && dialog === 'devices' && <DevicesDialog room={room} ptt={ptt} onPtt={changePtt} onClose={() => setDialog(null)} />}
+      {visible && dialog === 'people' && <PeopleDialog people={everyone} me={me} channelId={channelId} moderate={moderate} rooms={rooms} onClose={() => setDialog(null)} />}
     </div>
   )
 }

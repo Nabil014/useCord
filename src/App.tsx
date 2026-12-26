@@ -4,6 +4,7 @@ import { CategoryDialog, ChannelDialog, MemberDialog, TeamsDialog } from './Admi
 import { api, ApiError, messageOf } from './api.ts'
 import { Call } from './Call.tsx'
 import { Chat } from './Chat.tsx'
+import { IncomingCall } from './IncomingCall.tsx'
 import { Icon, Logo } from './Icon.tsx'
 import { Login } from './Login.tsx'
 import { assignColors, Avatar, personStyle } from './Person.tsx'
@@ -92,6 +93,12 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         const e = JSON.parse(data) as ServerEvent
         if (e.t === 'channels') { updateChannels(e.channels); setCategories(e.categories) }
         if (e.t === 'roles') setRoles(e.roles)
+        if (e.t === 'muted' && e.channelId === live.current.callId) setNotice('Un administrador te ha silenciado.')
+        if (e.t === 'move' && e.from === live.current.callId) {
+          setCallId(e.channelId)
+          setCurrent(e.channelId)
+          setNotice('Un administrador te ha movido de sala.')
+        }
         if (e.t === 'members') setMembers(e.members)
         if (e.t === 'presence') setPresence(e)
         if (e.t === 'message' && (e.message.channelId !== live.current.current || document.hidden) && e.message.userId !== user.id) {
@@ -148,6 +155,17 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
     if (narrow()) setPeople({ text: false, voice: false })
     if (c.type === 'voice') { setNotice(''); setCallId(c.id) }
   }
+  const startCall = (c: Channel) => { open(c); setNotice(''); setCallId(c.id) }
+  // A private conversation where the other person is waiting.
+  const [ignored, setIgnored] = useState<string[]>([])
+  const ringing = channels.find((c) => c.direct && c.id !== callId && presence.voice[c.peer!] === c.id && !ignored.includes(c.id))
+  useEffect(() => { setIgnored((list) => list.filter((id) => channels.some((c) => c.id === id && presence.voice[c.peer!] === id))) }, [presence])
+  useEffect(() => {
+    if (!ringing || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return
+    const note = new Notification(`${ringing.name} te está llamando`, { tag: 'call' + ringing.id })
+    note.onclick = () => { window.focus(); note.close() }
+    return () => note.close()
+  }, [ringing?.id])
   const attempt = async (work: () => Promise<unknown>) => { try { await work() } catch (e) { setNotice(messageOf(e)) } }
 
   const [invite, setInvite] = useState<string | null>(null)
@@ -205,17 +223,19 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           <button className="square menu" aria-label="Canales" onClick={() => setMenu(!menu)} aria-expanded={menu}><Icon name={menu ? 'close' : 'menu'} /></button>
           <h2>{channel?.name ?? 'Sin canales'}</h2>
           {!connected && <span className="status" role="status">Reconectando…</span>}
+          {!!channel?.direct && callId !== channel.id && <button className="square" aria-label="Llamar" title="Llamar" onClick={() => startCall(channel)}><Icon name="phone" /></button>}
           <button className="square" aria-label="Miembros" title="Miembros" aria-expanded={people[kind]}
             onClick={() => { setMenu(false); setPeople((p) => ({ ...p, [kind]: !p[kind] })) }}><Icon name="users" /></button>
         </div>
         {notice && <p className="notice" role="alert">{notice}<button className="icon" aria-label="Cerrar aviso" onClick={() => setNotice('')}><Icon name="close" size={16} /></button></p>}
-        {channel?.type === 'text' && <Chat key={channel.id} channel={channel} user={user} members={members} maxUpload={maxUpload} subscribe={subscribe}
+        {channel?.type === 'text' && <Chat key={'chat' + channel.id} channel={channel} user={user} members={members} maxUpload={maxUpload} subscribe={subscribe}
           focus={focus?.channel === channel.id ? focus.message : undefined} />}
         {channel?.type === 'voice' && callId !== channel.id && (
           <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
         )}
-        {callId && <Call key={callId} channelId={callId} name={call?.name ?? ''} visible={channel?.id === callId}
-          onShow={() => setCurrent(callId)} onLeave={leave} />}
+        {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} visible={channel?.id === callId}
+          onShow={() => setCurrent(callId)} onLeave={leave} moderate={!!user.admin && !call?.direct}
+          rooms={shared.filter((c) => c.type === 'voice' && c.id !== callId)} />}
       </main>
       {people[kind] && <aside aria-label="Miembros">
         {kind === 'text' && !!busiest?.here.length && (
@@ -248,7 +268,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
                 <Avatar id={m.id} name={m.name} online={online.has(m.id)} />
                 <span><strong>{m.name}</strong>{!!m.admin && <em>Admin</em>}
                   {roles.filter((r) => m.roles.includes(r.id)).map((r) => <em key={r.id}>{r.name}</em>)}
-                  <small>{room ? `En ${room.name}` : online.has(m.id) ? 'En línea' : 'Sin conexión'}</small></span>
+                  <small>{room ? (room.direct ? 'En llamada' : `En ${room.name}`) : online.has(m.id) ? 'En línea' : 'Sin conexión'}</small></span>
                 {m.id !== user.id && <button className="icon remove" aria-label={`Mensaje a ${m.name}`} title="Mensaje privado" onClick={() => message(m)}><Icon name="send" size={16} /></button>}
                 {!!user.admin && <button className="icon remove" aria-label={`Equipos de ${m.name}`} onClick={() => setEditing({ kind: 'member', member: m })}><Icon name="edit" size={16} /></button>}
                 {!!user.admin && m.id !== user.id && <button className="icon remove" aria-label={`Expulsar a ${m.name}`} onClick={() => {
@@ -259,6 +279,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           })}</ul>
         </section>
       </aside>}
+      {ringing && <IncomingCall from={ringing} onAnswer={() => startCall(ringing)} onIgnore={() => setIgnored((list) => [...list, ringing.id])} />}
       {searching && <Search channels={channels} onClose={() => setSearching(false)}
         onPick={(m) => { setSearching(false); setMenu(false); setCurrent(m.channelId); setFocus({ channel: m.channelId, message: m.id }) }} />}
       {editing?.kind === 'channel' && <ChannelDialog channel={editing.channel} categoryId={editing.categoryId} categories={categories} roles={roles}

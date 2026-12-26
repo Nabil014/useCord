@@ -107,10 +107,17 @@ test('private messages belong to two people, not even to administrators', async 
     ['PATCH', `/api/messages/${sent.id}`, { text: 'x' }], ['DELETE', `/api/messages/${sent.id}`],
     ['POST', `/api/messages/${sent.id}/reactions`, { emoji: '👍' }], ['GET', `/api/files/${file}`],
     ['PATCH', `/api/channels/${talk.id}`, { private: false }], ['DELETE', `/api/channels/${talk.id}`],
-    ['POST', `/api/voice/${talk.id}/token`],
+    ['POST', `/api/voice/${talk.id}/token`], ['POST', `/api/voice/${talk.id}/screen`],
   ] as const
   for (const [method, path, body] of tries) assert.equal((await api.call(admin, method, path, body)).status, 404, `${method} ${path}`)
   assert.equal((await api.call(caro, 'GET', `/api/files/${file}`)).status, 200)
+  // A private call: only the two, seen only by the two, with no moderator.
+  assert.ok((await api.call(beto, 'POST', `/api/voice/${talk.id}/token`)).data.token)
+  const [mine, hers] = [await api.socket(beto), await api.socket(caro)]
+  mine.send(JSON.stringify({ t: 'voice', channelId: talk.id }))
+  await until(() => hers.events.some((e) => e.t === 'presence' && e.voice[ids.beto!] === talk.id))
+  assert.equal((await api.call(admin, 'DELETE', `/api/voice/${talk.id}/participants/${ids.beto}`)).status, 404)
+  mine.close(); hers.close()
   assert.deepEqual(await search(admin, 'entre nosotros'), [])
   await api.call(admin, 'PUT', '/api/layout', { categories: [], channels: [{ id: talk.id, categoryId: null }] })
   await say(ana, general, 'fin')

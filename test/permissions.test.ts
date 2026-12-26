@@ -101,6 +101,15 @@ test('only administrators manage channels, categories and teams', async () => {
   }
 })
 
+test('moderating a call is for administrators who can see the room', async () => {
+  const room = (await me(admin)).channels.find((c) => c.name === 'Sala principal')!.id
+  for (const [method, path] of [['POST', 'mute'], ['DELETE', ''], ['POST', 'move']] as const) {
+    const url = `/api/voice/${room}/participants/${insideId}${path && '/' + path}`
+    assert.equal((await api.call(outside, method, url, { to: room })).status, 403, url)
+    assert.equal((await api.call(admin, method, url, { to: room })).status, 404, url) // Nobody is there.
+  }
+})
+
 test('order, names and categories', async () => {
   const { channels } = await me(admin)
   const reversed = [...channels].reverse().map((c) => ({ id: c.id, categoryId: category }))
