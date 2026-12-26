@@ -7,7 +7,7 @@ Esta guía es para personas y para agentes de IA que continúen el desarrollo.
 ## Estado (26 dic 2026)
 
 - **Funciona:** cuentas por invitación, chat en vivo, archivos (200 MB), expulsar miembros, no leídos, voz, cámara, pantalla compartida categorías, equipos, canales privados, límites por sala, salas temporales y, desde la etapa 3, edición, respuestas, reacciones, menciones, búsqueda y mensajes privados. Desde la etapa 4, elegir dispositivos, volumen por persona, pulsar para hablar, moderación y llamadas privadas. Desde la etapa 5, perfil con foto y estado, cambio y recuperación de contraseña, verificación en dos pasos, registro de administración y diseño para teléfono.
-- **Sigue:** etapa 6, publicar (tareas 29 a 32).
+- **Etapa 6, publicar:** preparada y probada en local ([deploy/README.md](deploy/README.md)). **Todavía no está instalada en ningún servidor**; faltan servidor, dominios y la [beta](deploy/BETA.md).
 - **Sin probar:** pantalla real a 60 fps, Edge, Firefox, Safari, teléfonos reales, lectores de pantalla, micrófonos y altavoces reales, una aplicación de autenticación real, uso por internet y el modo `dev`.
 
 Lista completa de tareas y resultados de las pruebas: [PLAN.md](PLAN.md). El seguimiento diario está en la base «📋 Tareas» de la página useCord en Notion. No se sincronizan solos: al terminar una tarea, actualiza los dos.
@@ -37,6 +37,7 @@ Cada persona tiene su propia base de datos en `data/` y su propio `.env`. Ningun
 | `npm run typecheck` | Tipos de TypeScript | Nada |
 | `npm test` | Servidor, migraciones y distribución de cámaras | Nada |
 | `npm run build && npm run test:e2e` | Funciones completas en Chrome | LiveKit, `.env` |
+| `npm run test:deploy` | La configuración de producción completa | Docker, puertos 443 y 8443 |
 | `npm run test:load -- crowd` | 100 personas en una sala | LiveKit, Docker |
 | `npm run test:load -- quality` | Resolución y fps reales de la pantalla | LiveKit |
 | `npm run test:load -- screens` | 1 y 3 pantallas, hasta 96 espectadores | LiveKit, Docker |
@@ -73,6 +74,8 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/layout.ts` | Qué cámaras se ven y en qué orden |
 | `test/` | Pruebas; `harness.ts` es la base de las de navegador |
 | `deploy/livekit.yaml`, `compose.yml` | LiveKit local, solo accesible desde tu máquina |
+| `compose.prod.yml`, `Dockerfile`, `deploy/` | Producción |
+| `ops/` | Copias, restauración y alertas |
 
 Variables del servidor: `PORT`, `HOST` (por defecto `127.0.0.1`), `DATA_DIR`, `MAX_UPLOAD_MB`, `PUBLIC_HTTPS=1` (cookie segura detrás de un proxy) y las `LIVEKIT_*` que genera `npm run setup`.
 
@@ -133,4 +136,4 @@ Pendiente de montar: revisión automática con GitHub Actions y datos de ejemplo
 
 ## Lo que viene después
 
-Publicación (servidor dedicado, HTTPS, TURN, copias de seguridad) y app de escritorio con Tauri 2. Todavía no hay `Dockerfile` de la app ni configuración de producción: **no expongas `compose.yml` a internet**.
+Instalar en el servidor y hacer la beta; luego, app de escritorio con Tauri 2. Para producción usa `compose.prod.yml`: **no expongas `compose.yml` a internet**.

@@ -48,6 +48,12 @@ before(async () => {
 })
 after(async () => { await app.close(); await rm(dir, { recursive: true }) })
 
+test('health check answers without a session and says nothing else', async () => {
+  const res = await fetch(base + '/api/health')
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { ok: true })
+})
+
 test('accounts and permissions', async () => {
   assert.equal((await call(null, 'GET', '/api/me')).status, 401)
   assert.equal((await call(null, 'POST', '/api/login', { name: 'beto', password: 'nope' })).status, 401)

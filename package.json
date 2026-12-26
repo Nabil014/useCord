@@ -16,6 +16,7 @@
     "test": "node --test test/*.test.ts",
     "test:e2e": "node --env-file=.env test/e2e.ts",
     "typecheck": "tsc --noEmit",
+    "test:deploy": "node test/deploy.ts",
     "test:load": "node --env-file=.env test/load.ts"
   },
   "dependencies": {

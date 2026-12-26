@@ -1,0 +1,19 @@
+# Runs compose.prod.yml on a developer machine (Docker Desktop has no real host network):
+# the services share one container's network instead. Used by `npm run test:deploy`.
+services:
+  net:
+    image: caddy:2.11-alpine
+    command: sleep infinity
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports:
+      - "127.0.0.1:8443:443/tcp"
+      - "127.0.0.1:443:443/tcp" # TURN over TLS
+      - "127.0.0.1:443:443/udp"
+      - "127.0.0.1:17881:17881"
+      - "127.0.0.1:50000-50020:50000-50020/udp"
+  app: { network_mode: "service:net" }
+  backup: { network_mode: "service:net" }
+  monitor: { network_mode: "service:net" }
+  caddy: { network_mode: "service:net" }
+  haproxy: { network_mode: "service:net" }
+  livekit: { network_mode: "service:net" }

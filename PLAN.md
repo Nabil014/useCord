@@ -86,10 +86,10 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 **Etapas 3 a 5 listas cuando:** un equipo puede trabajar un día entero sin Discord.
 
 ## Etapa 6. Publicar
-- [ ] 29. Servidor, dominio, HTTPS, TURN y firewall
-- [ ] 30. Copias de seguridad y prueba de restauración
-- [ ] 31. Alertas de caídas, disco y ancho de banda
-- [ ] 32. Beta con un equipo, luego 30 personas y después toda la empresa
+- [~] 29. Servidor, dominio, HTTPS, TURN y firewall: preparado y probado en local; falta instalarlo en un servidor real
+- [~] 30. Copias de seguridad y prueba de restauración: automático y probado en local; falta en el servidor y sacar las copias fuera
+- [~] 31. Alertas de caídas, disco y ancho de banda: probado en local; falta el webhook y la revisión externa
+- [ ] 32. Beta con un equipo, luego 30 personas y después toda la empresa (ver `deploy/BETA.md`)
 
 ## Después: escritorio
 Tauri 2 con atajos globales, bandeja del sistema y notificaciones nativas. Queda por probar si comparte pantalla en Mac; si falla, esa parte se hace en Rust con el SDK de LiveKit. La firma va al final.

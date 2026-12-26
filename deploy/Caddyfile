@@ -1,0 +1,33 @@
+{
+	# Port 443 belongs to haproxy, which passes everything but TURN here.
+	https_port 8443
+	servers :8443 {
+		listener_wrappers {
+			proxy_protocol {
+				allow 127.0.0.1/32
+			}
+			tls
+		}
+		# No HTTP/3: UDP 443 is for TURN.
+		protocols h1 h2
+	}
+}
+
+{$DOMAIN} {
+	{$TLS_DIRECTIVE}
+	header Strict-Transport-Security "max-age=31536000"
+
+	# LiveKit signaling. Its admin API (/twirp) stays on the server.
+	handle /rtc* {
+		reverse_proxy 127.0.0.1:7880
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+}
+
+# Only here so that Caddy gets and renews the certificate that TURN uses.
+{$TURN_DOMAIN} {
+	{$TLS_DIRECTIVE}
+	respond "TURN" 200
+}

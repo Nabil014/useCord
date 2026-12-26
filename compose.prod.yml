@@ -1,0 +1,110 @@
+# Production, on a Linux server. Everything shares the server's network, so the firewall
+# (deploy/firewall.sh) is what decides what is reachable. See deploy/README.md.
+name: usecord-prod
+
+x-app: &app
+  image: usecord-app
+  build: .
+  network_mode: host
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  app:
+    <<: *app
+    environment:
+      HOST: 127.0.0.1
+      PORT: 3000
+      PUBLIC_HTTPS: "1"
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-200}
+      LIVEKIT_URL: wss://${DOMAIN:?falta DOMAIN en .env}${PUBLIC_PORT_SUFFIX:-}
+      LIVEKIT_INTERNAL_URL: http://127.0.0.1:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?falta en .env}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?falta en .env}
+    volumes: [data:/app/data]
+
+  backup:
+    <<: *app
+    command: node ops/backup.ts --every 24
+    volumes: [data:/app/data, backups:/app/backups]
+    environment:
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+
+  monitor:
+    <<: *app
+    command: node ops/monitor.ts
+    volumes: [data:/app/data:ro, backups:/app/backups:ro]
+    environment:
+      DOMAIN: ${DOMAIN}
+      TURN_DOMAIN: ${TURN_DOMAIN}
+      ALERT_WEBHOOK: ${ALERT_WEBHOOK:-}
+      DISK_ALERT_PERCENT: ${DISK_ALERT_PERCENT:-80}
+      BANDWIDTH_ALERT_MBPS: ${BANDWIDTH_ALERT_MBPS:-700}
+      MONITOR_SECONDS: ${MONITOR_SECONDS:-60}
+
+  caddy:
+    image: caddy:2.11-alpine
+    network_mode: host
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      DOMAIN: ${DOMAIN}
+      TURN_DOMAIN: ${TURN_DOMAIN:?falta TURN_DOMAIN en .env}
+      TLS_DIRECTIVE: ${TLS_DIRECTIVE:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    healthcheck:
+      # LiveKit reads the TURN certificate at start, so it waits for Caddy to have it.
+      test: ["CMD-SHELL", "test -s /data/caddy/certificates/${CERT_ISSUER:-acme-v02.api.letsencrypt.org-directory}/${TURN_DOMAIN}/${TURN_DOMAIN}.key"]
+      interval: 3s
+      retries: 100
+
+  haproxy:
+    image: haproxy:3.2-alpine
+    network_mode: host
+    restart: unless-stopped
+    logging: *logging
+    user: root # To listen on 443.
+    environment:
+      TURN_DOMAIN: ${TURN_DOMAIN}
+    volumes: [./deploy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro]
+
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    network_mode: host
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      caddy: { condition: service_healthy }
+    volumes: [caddy_data:/caddy:ro]
+    command: ${LIVEKIT_EXTRA_ARGS:-}
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+      LIVEKIT_CONFIG: |
+        port: 7880
+        bind_addresses: ["127.0.0.1"]
+        rtc:
+          tcp_port: ${RTC_TCP_PORT:-7881}
+          port_range_start: ${RTC_PORT_START:-50000}
+          port_range_end: ${RTC_PORT_END:-60000}
+          use_external_ip: ${USE_EXTERNAL_IP:-true}
+          enable_loopback_candidate: ${LOOPBACK_CANDIDATE:-false} # Only for the local test.
+        room:
+          max_participants: 100
+          empty_timeout: 60
+        turn:
+          enabled: true
+          domain: ${TURN_DOMAIN}
+          udp_port: ${TURN_UDP_PORT:-443}
+          tls_port: ${TURN_TLS_PORT:-5349}
+          cert_file: /caddy/caddy/certificates/${CERT_ISSUER:-acme-v02.api.letsencrypt.org-directory}/${TURN_DOMAIN}/${TURN_DOMAIN}.crt
+          key_file: /caddy/caddy/certificates/${CERT_ISSUER:-acme-v02.api.letsencrypt.org-directory}/${TURN_DOMAIN}/${TURN_DOMAIN}.key
+          allow_restricted_peer_cidrs: [${TURN_ALLOW_CIDRS:-}]
+
+volumes:
+  data:
+  backups:
+  caddy_data:

@@ -276,6 +276,9 @@ export async function createApp(options: Options) {
   app.use('/api', api)
   const json = express.json({ limit: '64kb' })
 
+  // For the reverse proxy and the monitor: no session, nothing private.
+  api.get('/health', (_req, res) => { one('SELECT 1'); res.json({ ok: true }) })
+
   api.post('/register', limit, json, async (req, res) => {
     const { name, password, invite: code } = parse(input.registration, req.body)
     const hash = await hashPassword(password)
