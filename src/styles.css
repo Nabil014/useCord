@@ -80,6 +80,9 @@ dialog form { display: grid; gap: 14px; }
 dialog h2 { font-size: 22px; overflow-wrap: anywhere; }
 dialog label { display: grid; gap: 6px; font-weight: 600; }
 dialog input, dialog select { width: 100%; }
+dialog .row.team select { margin-left: auto; width: auto; }
+dialog .row.position { flex-wrap: wrap; }
+dialog h3 { font-size: 15px; }
 dialog label.check { display: flex; align-items: center; gap: 10px; min-height: 32px; }
 dialog .check input { width: 18px; height: 18px; accent-color: var(--accent); }
 fieldset { border: 0; padding: 0; display: grid; gap: 4px; }
@@ -311,3 +314,4 @@ main:focus { outline: 0; }
 @media (max-width: 760px) {
   .home > main, nav { padding-bottom: env(safe-area-inset-bottom); }
 }
+.member em { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }

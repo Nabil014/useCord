@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Category, Channel, Me, Member, Presence, ServerEvent, Unread } from '../shared/schema.ts'
 import { AccountDialog, LogDialog } from './Account.tsx'
-import { CategoryDialog, ChannelDialog, MemberDialog, TeamsDialog } from './Admin.tsx'
+import { leads, TeamMemberDialog, CategoryDialog, ChannelDialog, MemberDialog, TeamsDialog } from './Admin.tsx'
 import { api, ApiError, messageOf } from './api.ts'
 import { Call } from './Call.tsx'
 import { Chat } from './Chat.tsx'
@@ -46,10 +46,11 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const [channels, setChannels] = useState(initial.channels)
   const [categories, setCategories] = useState(initial.categories)
   const [roles, setRoles] = useState(initial.roles)
+  const [positions, setPositions] = useState(initial.positions)
   const [members, setMembers] = useState(initial.members)
   // Your own name and photo change like anyone's.
   const user = members.find((m) => m.id === initial.user.id)
-    ?? { ...initial.user, roles: [], status: '', avatar: 0 }
+    ?? { ...initial.user, roles: [], positions: {}, status: '', avatar: 0 }
   const [editing, setEditing] = useState<Editing | null>(null)
   const known = useRef(initial.channels)
   const [presence, setPresence] = useState<Pick<Presence, 'online' | 'voice'>>({ online: [], voice: {} })
@@ -92,7 +93,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         setConnected(true)
         ws.send(JSON.stringify({ t: 'voice', channelId: live.current.callId }))
         if (opened) {
-          api<Me>('/me').then((m) => { updateChannels(m.channels); setCategories(m.categories); setRoles(m.roles); setMembers(m.members); setUnread(m.unread) }).catch(() => {})
+          api<Me>('/me').then((m) => { updateChannels(m.channels); setCategories(m.categories); setRoles(m.roles); setPositions(m.positions); setMembers(m.members); setUnread(m.unread) }).catch(() => {})
           for (const f of listeners.current) f({ t: 'reconnected' })
         }
         opened = true
@@ -101,6 +102,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         const e = JSON.parse(data) as ServerEvent
         if (e.t === 'channels') { updateChannels(e.channels); setCategories(e.categories) }
         if (e.t === 'roles') setRoles(e.roles)
+        if (e.t === 'positions') setPositions(e.positions)
         if (e.t === 'muted' && e.channelId === live.current.callId) setNotice('Un administrador te ha silenciado.')
         if (e.t === 'move' && e.from === live.current.callId) {
           setCallId(e.channelId)
@@ -139,6 +141,9 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   }, [callId])
 
   const shared = channels.filter((c) => !c.direct)
+  /** The teams you run. */
+  const led = user.roles.filter((t) => leads(user, t, positions))
+  const asLeader = user.admin ? undefined : led
   const direct = channels.filter((c) => c.direct)
   const channel = channels.find((c) => c.id === current) ?? shared.find((c) => c.type === 'text')
   const chatOpen = channel?.type === 'voice' && roomChat === channel.id
@@ -226,6 +231,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           <button onClick={() => setSearching(true)}><Icon name="search" size={16} />Buscar</button>
           <button onClick={temporaryRoom}><Icon name="voice" size={16} />Sala temporal</button>
           {!!user.admin && <button onClick={() => setEditing({ kind: 'category' })}><Icon name="plus" size={16} />Categoría</button>}
+          {!user.admin && !!led.length && <button onClick={() => setEditing({ kind: 'channel', categoryId: null })}><Icon name="plus" size={16} />Canal de equipo</button>}
         </div>
         <Sidebar categories={categories} channels={shared} admin={!!user.admin} current={channel?.id} callId={callId}
           unread={unread} inside={inside} onOpen={open} onChat={showChat} onLayout={reorder}
@@ -272,8 +278,8 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
         )}
         {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} visible={channel?.id === callId && !(chatOpen && narrow())} // On a phone the chat takes the screen.
-          onShow={() => { setCurrent(callId); setRoomChat(null) }} onLeave={leave} moderate={!!user.admin && !call?.direct}
-          rooms={shared.filter((c) => c.type === 'voice' && c.id !== callId)} />}
+          onShow={() => { setCurrent(callId); setRoomChat(null) }} onLeave={leave} moderate={!!call?.manage}
+          rooms={shared.filter((c) => c.type === 'voice' && c.id !== callId && (user.admin || c.manage))} />}
       </main>
       {people[kind] && <aside aria-label="Miembros">
         {kind === 'text' && !!busiest?.here.length && (
@@ -306,11 +312,14 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
               <li key={m.id} className={'member' + (online.has(m.id) ? ' online' : '')}>
                 <Avatar id={m.id} name={m.name} online={online.has(m.id)} />
                 <span><strong>{m.name}</strong>{!!m.admin && <em>Admin</em>}
-                  {roles.filter((r) => m.roles.includes(r.id)).map((r) => <em key={r.id}>{r.name}</em>)}
+                  {roles.filter((r) => m.roles.includes(r.id)).map((r) => {
+                    const position = positions.find((p) => p.id === m.positions[r.id])
+                    return <em key={r.id}>{r.name}{position && ` · ${position.name}`}</em>
+                  })}
                   <small>{room ? (room.direct ? 'En llamada' : `En ${room.name}`) : online.has(m.id) ? 'En línea' : 'Sin conexión'}</small>
                   {m.status && <small className="says">{m.status}</small>}</span>
                 {m.id !== user.id && <button className="icon remove" aria-label={`Mensaje a ${m.name}`} title="Mensaje privado" onClick={() => message(m)}><Icon name="send" size={16} /></button>}
-                {!!user.admin && <button className="icon remove" aria-label={`Gestionar a ${m.name}`} onClick={() => setEditing({ kind: 'member', member: m })}><Icon name="edit" size={16} /></button>}
+                {(!!user.admin || !!led.length) && <button className="icon remove" aria-label={`Gestionar a ${m.name}`} onClick={() => setEditing({ kind: 'member', member: m })}><Icon name="edit" size={16} /></button>}
                 {!!user.admin && m.id !== user.id && <button className="icon remove" aria-label={`Expulsar a ${m.name}`} onClick={() => {
                   if (confirm(`¿Expulsar a ${m.name}? No podrá volver a entrar con esa cuenta.`)) attempt(() => api('/members/' + m.id, { method: 'DELETE' }))
                 }}><Icon name="close" size={16} /></button>}
@@ -322,14 +331,16 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
       {ringing && <IncomingCall from={ringing} onAnswer={() => startCall(ringing)} onIgnore={() => setIgnored((list) => [...list, ringing.id])} />}
       {searching && <Search channels={channels} onClose={() => setSearching(false)}
         onPick={(m) => { setSearching(false); setMenu(false); setCurrent(m.channelId); setRoomChat(m.channelId); setFocus({ channel: m.channelId, message: m.id }) }} />}
-      {editing?.kind === 'channel' && <ChannelDialog channel={editing.channel} categoryId={editing.categoryId} categories={categories} roles={roles}
+      {editing?.kind === 'channel' && <ChannelDialog channel={editing.channel} categoryId={editing.categoryId} categories={categories} roles={roles} led={asLeader}
         onMove={(id, categoryId) => api('/layout', { method: 'PUT', body: moveChannel(categories, known.current.filter((c) => !c.direct), id, categoryId) })}
         onClose={() => setEditing(null)} />}
       {editing?.kind === 'category' && <CategoryDialog category={editing.category} onClose={() => setEditing(null)} />}
       {editing?.kind === 'account' && <AccountDialog me={user} onClose={() => setEditing(null)} />}
       {editing?.kind === 'log' && <LogDialog onClose={() => setEditing(null)} />}
-      {editing?.kind === 'teams' && <TeamsDialog roles={roles} onClose={() => setEditing(null)} />}
-      {editing?.kind === 'member' && <MemberDialog member={members.find((m) => m.id === editing.member.id) ?? editing.member} self={editing.member.id === user.id} roles={roles} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'teams' && <TeamsDialog roles={roles} positions={positions} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'member' && (user.admin
+        ? <MemberDialog member={members.find((m) => m.id === editing.member.id) ?? editing.member} self={editing.member.id === user.id} roles={roles} positions={positions} onClose={() => setEditing(null)} />
+        : <TeamMemberDialog member={members.find((m) => m.id === editing.member.id) ?? editing.member} roles={roles.filter((r) => led.includes(r.id))} positions={positions} onClose={() => setEditing(null)} />)}
     </div>
   )
 }

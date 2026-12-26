@@ -33,7 +33,10 @@ export const channelChanges = z.object({
   name: title, private: z.boolean(), roles: roleIds, maxPeople, maxScreens,
 }).partial()
 export const named = z.object({ name: title })
-export const memberRoles = z.object({ roles: roleIds })
+/** `positions`: the role inside each team. Teams left out keep the one they had. */
+export const memberRoles = z.object({ roles: roleIds, positions: z.record(id, id.nullable()).optional() })
+export const newPosition = z.object({ name: title, manages: z.boolean().default(false) })
+export const positionChanges = z.object({ name: title, manages: z.boolean() }).partial()
 export const layout = z.object({
   categories: z.array(id).max(100),
   channels: z.array(z.object({ id, categoryId: id.nullable() })).max(500),
@@ -66,17 +69,21 @@ export type ChannelType = z.infer<typeof channelType>
 export type ClientEvent = z.infer<typeof clientEvent>
 export interface User { id: string; name: string; admin: number }
 /** `avatar` counts photo changes, 0 is no photo. */
-export interface Member extends User { roles: string[]; status: string; avatar: number; twoStep: number }
+export interface Member extends User { positions: Record<string, string>; roles: string[]; status: string; avatar: number; twoStep: number }
 export interface LogEntry { id: number; actor: string; action: string; target: string; created: number }
 export interface Role { id: string; name: string }
+/** A role inside a team, such as "Team Leader". With `manages`, it runs that team's members, rooms and private channels. */
+export interface Position { id: string; name: string; manages: number }
 export interface Category { id: string; name: string }
 export interface Channel {
   id: string; name: string; type: ChannelType; categoryId: string | null
   private: number; temporary: number; maxPeople: number; maxScreens: number
   /** A private conversation between two people; `name` and `peer` are the other one. */
   direct: number; peer?: string
-  /** Teams that can see a private channel. Only sent to administrators. */
+  /** Teams that can see a private channel. Only sent to those who can edit it. */
   roles?: string[]
+  /** Whether you can edit and moderate it. */
+  manage?: boolean
 }
 export interface Message {
   id: number; channelId: string; userId: string; author: string; text: string; created: number
@@ -89,13 +96,14 @@ export interface Message {
 }
 export interface Unread { count: number; mentions: number }
 export type SearchResult = Message
-export interface Me { user: User & { twoStep: number }; channels: Channel[]; categories: Category[]; roles: Role[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
+export interface Me { user: User & { twoStep: number }; channels: Channel[]; categories: Category[]; roles: Role[]; positions: Position[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
 export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string> }
 export type ServerEvent =
   | Presence
   | { t: 'channels'; channels: Channel[]; categories: Category[] }
   | { t: 'members'; members: Member[] }
   | { t: 'roles'; roles: Role[] }
+  | { t: 'positions'; positions: Position[] }
   | { t: 'message'; message: Message }
   | { t: 'message-updated'; message: Message }
   | { t: 'message-deleted'; id: number; channelId: string }

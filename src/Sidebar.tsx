@@ -71,7 +71,7 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
             </>}
           </button>
           {c.type === 'voice' && <button className="icon remove peek" aria-label={`Abrir chat de ${c.name}`} title="Abrir chat" onClick={() => onChat(c)}><Icon name="chat" size={16} /></button>}
-          {admin && <button className="icon remove" aria-label={`Editar ${c.name}`} onClick={() => onEdit(c)}><Icon name="edit" size={16} /></button>}
+          {(admin || c.manage) && <button className="icon remove" aria-label={`Editar ${c.name}`} onClick={() => onEdit(c)}><Icon name="edit" size={16} /></button>}
         </div>
       </li>
     )
