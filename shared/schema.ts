@@ -4,12 +4,18 @@ import { z } from 'zod'
 const id = z.uuid('Identificador no válido.')
 export const channelType = z.enum(['text', 'voice'], 'Tipo de canal no válido.')
 
-export const credentials = z.object({
-  name: z.string().trim().regex(/^[\p{L}\p{N}_. -]{2,32}$/u, 'El nombre debe tener entre 2 y 32 letras o números.'),
-  password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.').max(200, 'La contraseña es demasiado larga.'),
-})
+const name = z.string().trim().regex(/^[\p{L}\p{N}_. -]{2,32}$/u, 'El nombre debe tener entre 2 y 32 letras o números.')
+const password = z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.').max(200, 'La contraseña es demasiado larga.')
+export const credentials = z.object({ name, password })
 export const registration = credentials.extend({ invite: z.string('Falta la invitación.').trim().max(64) })
-export const login = z.object({ name: z.string().trim().max(64), password: z.string().max(200) })
+const secondStep = z.string().trim().max(32)
+export const login = z.object({ name: z.string().trim().max(64), password: z.string().max(200), code: secondStep.optional() })
+export const profile = z.object({ name, status: z.string().trim().max(80, 'El estado admite hasta 80 caracteres.') })
+export const passwordChange = z.object({ current: z.string().max(200), next: password })
+export const reset = z.object({ code: z.string().max(64), password })
+export const confirmation = z.object({ password: z.string().max(200) })
+export const totpCode = z.object({ code: secondStep })
+export const logPage = z.object({ before: z.coerce.number().int().positive().optional() })
 export const newInvite = z.object({ uses: z.int().min(1).max(100).default(1) }).default({ uses: 1 })
 const title = z.string().trim().min(1, 'El nombre debe tener entre 1 y 40 caracteres.').max(40, 'El nombre debe tener entre 1 y 40 caracteres.')
 const roleIds = z.array(id).max(50)
@@ -59,7 +65,9 @@ export const clientEvent = z.object({ t: z.literal('voice'), channelId: id.nulla
 export type ChannelType = z.infer<typeof channelType>
 export type ClientEvent = z.infer<typeof clientEvent>
 export interface User { id: string; name: string; admin: number }
-export interface Member extends User { roles: string[] }
+/** `avatar` counts photo changes, 0 is no photo. */
+export interface Member extends User { roles: string[]; status: string; avatar: number; twoStep: number }
+export interface LogEntry { id: number; actor: string; action: string; target: string; created: number }
 export interface Role { id: string; name: string }
 export interface Category { id: string; name: string }
 export interface Channel {
@@ -81,7 +89,7 @@ export interface Message {
 }
 export interface Unread { count: number; mentions: number }
 export type SearchResult = Message
-export interface Me { user: User; channels: Channel[]; categories: Category[]; roles: Role[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
+export interface Me { user: User & { twoStep: number }; channels: Channel[]; categories: Category[]; roles: Role[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
 export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string> }
 export type ServerEvent =
   | Presence

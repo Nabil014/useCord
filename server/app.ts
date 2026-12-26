@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
+import { rm, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage } from 'node:http'
 import { join, resolve } from 'node:path'
 import { Transform } from 'node:stream'
@@ -11,8 +11,9 @@ import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk'
 import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
 import * as input from '../shared/schema.ts'
-import type { Category, Channel, Member, Message, Presence, Role, ServerEvent, Unread, User } from '../shared/schema.ts'
+import type { Category, Channel, LogEntry, Member, Message, Presence, Role, ServerEvent, Unread, User } from '../shared/schema.ts'
 import { openDb } from './db.ts'
+import { newSecret, verify } from './totp.ts'
 
 const derive = promisify(scrypt)
 const DAY = 86_400_000
@@ -43,7 +44,15 @@ const permission = (sources: TrackSource[]) => ({ canSubscribe: true, canPublish
 
 class HttpError extends Error {
   status: number
-  constructor(status: number, message: string) { super(message); this.status = status }
+  extra: object | undefined
+  constructor(status: number, message: string, extra?: object) { super(message); this.status = status; this.extra = extra }
+}
+/** What the file really is, not what the browser says. */
+function imageType(data: Buffer) {
+  if (data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png'
+  if (data.subarray(0, 3).equals(Buffer.from([255, 216, 255]))) return 'image/jpeg'
+  if (data.subarray(0, 4).toString() === 'RIFF' && data.subarray(8, 12).toString() === 'WEBP') return 'image/webp'
+  return null
 }
 function need(ok: unknown, status: number, message: string): asserts ok {
   if (!ok) throw new HttpError(status, message)
@@ -70,6 +79,8 @@ export async function createApp(options: Options) {
   const moveMs = 3000
   const filesDir = resolve(dataDir, 'files')
   mkdirSync(filesDir, { recursive: true })
+  const avatarDir = resolve(dataDir, 'avatars')
+  mkdirSync(avatarDir, { recursive: true })
   const db = openDb(join(dataDir, 'usecord.db'))
   const rooms = new RoomServiceClient(livekit.internalUrl, livekit.key, livekit.secret)
   const dummyHash = await hashPassword(randomUUID())
@@ -126,7 +137,7 @@ export async function createApp(options: Options) {
   const roles = () => all<Role>('SELECT id, name FROM roles ORDER BY name')
   const members = (): Member[] => {
     const links = all<{ user: string; role: string }>('SELECT user_id user, role_id role FROM user_roles')
-    return all<User>('SELECT id, name, admin FROM users WHERE disabled = 0 ORDER BY name')
+    return all<Member>('SELECT id, name, admin, status, avatar, totp IS NOT NULL twoStep FROM users WHERE disabled = 0 ORDER BY name')
       .map((m) => ({ ...m, roles: links.filter((l) => l.user === m.id).map((l) => l.role) }))
   }
   const MESSAGE = `SELECT m.id, m.channel_id channelId, m.user_id userId, u.name author, m.text, m.created, m.edited,
@@ -272,20 +283,58 @@ export async function createApp(options: Options) {
     need(invite, 403, 'La invitación no es válida o ha caducado.')
     need(!one('SELECT 1 FROM users WHERE name = ?', name), 409, 'Ese nombre ya está en uso.')
     const id = randomUUID()
-    run('INSERT INTO users VALUES (?,?,?,?,0,?)', id, name, hash, invite.admin, Date.now())
+    run('INSERT INTO users (id, name, password, admin, created) VALUES (?,?,?,?,?)', id, name, hash, invite.admin, Date.now())
     run('UPDATE invites SET uses_left = uses_left - 1 WHERE code = ?', code)
     startSession(res, id)
     broadcast({ t: 'members', members: members() })
     res.status(201).json({ ok: true })
   })
 
+  // Guessing codes is limited per account too, not only per address.
+  const wrongCodes = new Map<string, number[]>()
+  const secondStep = (userId: string, secret: string, used: number, code: string) => {
+    const now = Date.now()
+    const recent = (wrongCodes.get(userId) ?? []).filter((t) => t > now - 600_000)
+    need(recent.length < 10, 429, 'Demasiados códigos equivocados. Espera unos minutos.')
+    const step = verify(secret, code, used)
+    if (step !== null) run('UPDATE users SET totp_used = ? WHERE id = ?', step, userId)
+    // Or one of the backup codes, which works once.
+    else if (!run('DELETE FROM backup_codes WHERE user_id = ? AND hash = ?', userId, sha(code.toLowerCase())).changes) {
+      wrongCodes.set(userId, [...recent, now])
+      throw new HttpError(401, 'El código no es válido.', { needCode: true })
+    }
+    wrongCodes.delete(userId)
+  }
+
   api.post('/login', limit, json, async (req, res) => {
-    const { name, password } = parse(input.login, req.body)
-    const user = one<{ id: string; password: string }>('SELECT id, password FROM users WHERE name = ? AND disabled = 0', name)
+    const { name, password, code } = parse(input.login, req.body)
+    const user = one<{ id: string; password: string; totp: string | null; totp_used: number }>(
+      'SELECT id, password, totp, totp_used FROM users WHERE name = ? AND disabled = 0', name)
     const ok = await checkPassword(password, user?.password ?? dummyHash)
     need(user && ok, 401, 'Nombre o contraseña incorrectos.')
+    if (user.totp) {
+      if (!code) throw new HttpError(401, 'Escribe el código de tu aplicación de autenticación.', { needCode: true })
+      secondStep(user.id, user.totp, user.totp_used, code)
+    }
     startSession(res, user.id)
     res.json({ ok: true })
+  })
+
+  const endSessions = (userId: string, except = '') => {
+    run('DELETE FROM sessions WHERE user_id = ? AND hash != ?', userId, except)
+    for (const ws of clients()) if (ws.userId === userId && ws.session !== except) ws.close(4001)
+  }
+  // A recovery link from an administrator. Two-step verification still applies afterwards.
+  api.post('/reset', limit, json, async (req, res) => {
+    const { code, password } = parse(input.reset, req.body)
+    const hash = await hashPassword(password)
+    const found = one<{ user_id: string }>(`SELECT r.user_id FROM resets r JOIN users u ON u.id = r.user_id
+      WHERE r.hash = ? AND r.expires > ? AND u.disabled = 0`, sha(code), Date.now())
+    need(found, 403, 'El enlace no es válido o ha caducado.')
+    run('DELETE FROM resets WHERE user_id = ?', found.user_id)
+    run('UPDATE users SET password = ? WHERE id = ?', hash, found.user_id)
+    endSessions(found.user_id)
+    res.json({ name: one<{ name: string }>('SELECT name FROM users WHERE id = ?', found.user_id)!.name })
   })
 
   // Everything below needs an account.
@@ -304,13 +353,116 @@ export async function createApp(options: Options) {
   })
   api.get('/me', (req, res) => {
     const { id, name, admin } = req.user
-    res.json({ user: { id, name, admin }, ...layoutFor(id), roles: roles(), members: members(), unread: unreadFor(id), maxUpload })
+    const twoStep = one<{ on: number }>('SELECT totp IS NOT NULL "on" FROM users WHERE id = ?', id)!.on
+    res.json({ user: { id, name, admin, twoStep }, ...layoutFor(id), roles: roles(), members: members(), unread: unreadFor(id), maxUpload })
+  })
+
+  const log = (req: Request, action: string, target = '') =>
+    run('INSERT INTO audit (actor_id, action, target, created) VALUES (?,?,?,?)', req.user.id, action, target, Date.now())
+  const nameOf = (table: 'users' | 'channels' | 'categories' | 'roles', id: string) =>
+    one<{ name: string }>(`SELECT name FROM ${table} WHERE id = ?`, id)?.name ?? ''
+  const membersChanged = () => broadcast({ t: 'members', members: members() })
+  const passwordIsRight = async (req: Request, password: string) => {
+    const { password: stored } = one<{ password: string }>('SELECT password FROM users WHERE id = ?', req.user.id)!
+    need(await checkPassword(password, stored), 403, 'La contraseña no es correcta.')
+  }
+
+  api.patch('/me', json, (req, res) => {
+    const { name, status } = parse(input.profile, req.body)
+    need(!one('SELECT 1 FROM users WHERE name = ? AND id != ?', name, req.user.id), 409, 'Ese nombre ya está en uso.')
+    run('UPDATE users SET name = ?, status = ? WHERE id = ?', name, status, req.user.id)
+    membersChanged()
+    sendLayout() // Private conversations are named after the other person.
+    res.json({ ok: true })
+  })
+  api.put('/me/avatar', express.raw({ type: () => true, limit: '1mb' }), async (req, res) => {
+    need(Buffer.isBuffer(req.body) && imageType(req.body), 400, 'La foto tiene que ser PNG, JPEG o WebP.')
+    await writeFile(join(avatarDir, req.user.id), req.body)
+    run('UPDATE users SET avatar = avatar + 1 WHERE id = ?', req.user.id)
+    membersChanged()
+    res.json({ ok: true })
+  })
+  api.delete('/me/avatar', async (req, res) => {
+    run('UPDATE users SET avatar = 0 WHERE id = ?', req.user.id)
+    await rm(join(avatarDir, req.user.id), { force: true })
+    membersChanged()
+    res.json({ ok: true })
+  })
+  api.get('/avatars/:id', (req, res, next) => {
+    const { id } = parse(input.byId, req.params)
+    res.set({ 'Cache-Control': 'private, max-age=60', 'Content-Type': 'application/octet-stream' })
+    res.sendFile(id, { root: avatarDir }, (err) => err && next(new HttpError(404, 'No hay foto.')))
+  })
+  api.post('/me/password', json, async (req, res) => {
+    const { current, next } = parse(input.passwordChange, req.body)
+    await passwordIsRight(req, current)
+    run('UPDATE users SET password = ? WHERE id = ?', await hashPassword(next), req.user.id)
+    run('DELETE FROM resets WHERE user_id = ?', req.user.id)
+    endSessions(req.user.id, req.user.session) // Other devices have to sign in again.
+    res.json({ ok: true })
+  })
+
+  // Two steps: ask for a secret, then prove the app has it by sending a code.
+  api.post('/me/2fa/setup', json, async (req, res) => {
+    await passwordIsRight(req, parse(input.confirmation, req.body).password)
+    need(!one('SELECT 1 FROM users WHERE id = ? AND totp IS NOT NULL', req.user.id), 409, 'Ya tienes la verificación en dos pasos.')
+    const secret = newSecret()
+    run('UPDATE users SET totp_pending = ? WHERE id = ?', secret, req.user.id)
+    res.json({ secret, uri: `otpauth://totp/useCord:${encodeURIComponent(req.user.name)}?secret=${secret}&issuer=useCord` })
+  })
+  api.post('/me/2fa/enable', json, (req, res) => {
+    const { code } = parse(input.totpCode, req.body)
+    const { totp_pending: secret } = one<{ totp_pending: string | null }>('SELECT totp_pending FROM users WHERE id = ?', req.user.id)!
+    need(secret, 409, 'Empieza de nuevo la configuración.')
+    const step = verify(secret, code, 0)
+    need(step !== null, 400, 'El código no coincide. Revisa la hora de tu teléfono.')
+    run('UPDATE users SET totp = ?, totp_pending = NULL, totp_used = ? WHERE id = ?', secret, step, req.user.id)
+    const codes = Array.from({ length: 8 }, () => randomBytes(5).toString('hex'))
+    run('DELETE FROM backup_codes WHERE user_id = ?', req.user.id)
+    for (const c of codes) run('INSERT INTO backup_codes VALUES (?,?)', req.user.id, sha(c))
+    endSessions(req.user.id, req.user.session)
+    membersChanged()
+    res.json({ codes }) // Shown once; only their hashes are kept.
+  })
+  const removeSecondStep = (userId: string) => {
+    run('UPDATE users SET totp = NULL, totp_pending = NULL, totp_used = 0 WHERE id = ?', userId)
+    run('DELETE FROM backup_codes WHERE user_id = ?', userId)
+    membersChanged()
+  }
+  api.post('/me/2fa/disable', json, async (req, res) => {
+    await passwordIsRight(req, parse(input.confirmation, req.body).password)
+    removeSecondStep(req.user.id)
+    res.json({ ok: true })
+  })
+
+  // What an administrator can do to someone else's account is always written down.
+  api.post('/members/:id/reset', admin, (req, res) => {
+    const { id } = parse(input.byId, req.params)
+    need(id !== req.user.id, 400, 'Cambia tu contraseña desde «Mi cuenta».')
+    need(one('SELECT 1 FROM users WHERE id = ? AND disabled = 0', id), 404, 'Esa persona ya no está.')
+    const code = randomBytes(24).toString('base64url')
+    run('DELETE FROM resets WHERE user_id = ? OR expires < ?', id, Date.now())
+    run('INSERT INTO resets VALUES (?,?,?)', sha(code), id, Date.now() + DAY)
+    log(req, 'Creó un enlace de recuperación', nameOf('users', id))
+    res.status(201).json({ code })
+  })
+  api.delete('/members/:id/2fa', admin, (req, res) => {
+    const { id } = parse(input.byId, req.params)
+    removeSecondStep(id)
+    log(req, 'Quitó la verificación en dos pasos', nameOf('users', id))
+    res.json({ ok: true })
+  })
+  api.get('/audit', admin, (req, res) => {
+    const before = parse(input.logPage, req.query).before ?? Number.MAX_SAFE_INTEGER
+    res.json(all<LogEntry>(`SELECT a.id, u.name actor, a.action, a.target, a.created FROM audit a
+      JOIN users u ON u.id = a.actor_id WHERE a.id < ? ORDER BY a.id DESC LIMIT 100`, before))
   })
 
   api.post('/invites', admin, json, (req, res) => {
     const { uses } = parse(input.newInvite, req.body)
     const code = randomBytes(9).toString('base64url')
     run('INSERT INTO invites VALUES (?,?,?,0)', code, uses, Date.now() + 7 * DAY)
+    log(req, 'Creó una invitación', `${uses} usos`)
     res.status(201).json({ code, uses })
   })
 
@@ -349,6 +501,7 @@ export async function createApp(options: Options) {
       id, data.name, data.type, Date.now(), nextPosition('channels'), data.categoryId, Number(data.private), Number(data.temporary))
     if (data.private) setChannelRoles(id, data.roles)
     if (data.temporary) emptySince.set(id, Date.now())
+    else log(req, data.private ? 'Creó un canal privado' : 'Creó un canal', data.name)
     sendLayout()
     res.status(201).json(channelFor(req.user.id, id))
   })
@@ -361,13 +514,16 @@ export async function createApp(options: Options) {
     run('UPDATE channels SET name = ?, private = ?, max_people = ?, max_screens = ? WHERE id = ?',
       changes.name ?? channel.name, Number(changes.private ?? channel.private),
       changes.maxPeople ?? channel.maxPeople, changes.maxScreens ?? channel.maxScreens, id)
+    log(req, 'Editó un canal', changes.name && changes.name !== channel.name ? `${channel.name} → ${changes.name}` : channel.name)
     await accessChanged()
     res.json(channelFor(req.user.id, id))
   })
   api.delete('/channels/:id', admin, async (req, res) => {
     const { id } = parse(input.byId, req.params)
     need(!one('SELECT 1 FROM channels WHERE id = ? AND direct = 1', id), 404, 'Ese canal ya no existe.')
+    const name = nameOf('channels', id)
     await deleteChannel(id)
+    if (name) log(req, 'Borró un canal', name)
     res.json({ ok: true })
   })
 
@@ -375,17 +531,21 @@ export async function createApp(options: Options) {
     const { name } = parse(input.named, req.body)
     const id = randomUUID()
     run('INSERT INTO categories VALUES (?,?,?)', id, name, nextPosition('categories'))
+    log(req, 'Creó una categoría', name)
     sendLayout()
     res.status(201).json({ id, name })
   })
   api.patch('/categories/:id', admin, json, (req, res) => {
     const { id } = parse(input.byId, req.params)
     need(run('UPDATE categories SET name = ? WHERE id = ?', parse(input.named, req.body).name, id).changes, 404, 'Esa categoría ya no existe.')
+    log(req, 'Renombró una categoría', nameOf('categories', id))
     sendLayout()
     res.json({ ok: true })
   })
   api.delete('/categories/:id', admin, (req, res) => {
-    run('DELETE FROM categories WHERE id = ?', parse(input.byId, req.params).id) // Its channels stay, without a category.
+    const { id } = parse(input.byId, req.params)
+    log(req, 'Borró una categoría', nameOf('categories', id))
+    run('DELETE FROM categories WHERE id = ?', id) // Its channels stay, without a category.
     sendLayout()
     res.json({ ok: true })
   })
@@ -405,6 +565,7 @@ export async function createApp(options: Options) {
     roleName(name)
     const id = randomUUID()
     run('INSERT INTO roles VALUES (?,?)', id, name)
+    log(req, 'Creó un equipo', name)
     broadcast({ t: 'roles', roles: roles() })
     res.status(201).json({ id, name })
   })
@@ -413,11 +574,14 @@ export async function createApp(options: Options) {
     const { name } = parse(input.named, req.body)
     roleName(name, id)
     need(run('UPDATE roles SET name = ? WHERE id = ?', name, id).changes, 404, 'Ese equipo ya no existe.')
+    log(req, 'Renombró un equipo', name)
     broadcast({ t: 'roles', roles: roles() })
     res.json({ ok: true })
   })
   api.delete('/roles/:id', admin, async (req, res) => {
-    run('DELETE FROM roles WHERE id = ?', parse(input.byId, req.params).id)
+    const { id } = parse(input.byId, req.params)
+    log(req, 'Borró un equipo', nameOf('roles', id))
+    run('DELETE FROM roles WHERE id = ?', id)
     broadcast({ t: 'roles', roles: roles() })
     broadcast({ t: 'members', members: members() })
     await accessChanged()
@@ -430,6 +594,7 @@ export async function createApp(options: Options) {
     for (const role of ids) need(one('SELECT 1 FROM roles WHERE id = ?', role), 400, 'Ese equipo ya no existe.')
     run('DELETE FROM user_roles WHERE user_id = ?', id)
     for (const role of new Set(ids)) run('INSERT INTO user_roles VALUES (?,?)', id, role)
+    log(req, 'Cambió los equipos de una persona', `${nameOf('users', id)}: ${ids.map((r) => nameOf('roles', r)).join(', ') || 'ninguno'}`)
     broadcast({ t: 'members', members: members() })
     await accessChanged()
     res.json({ ok: true })
@@ -441,6 +606,7 @@ export async function createApp(options: Options) {
     run('UPDATE users SET disabled = 1 WHERE id = ?', id)
     run('DELETE FROM sessions WHERE user_id = ?', id)
     for (const ws of clients()) if (ws.userId === id) ws.close(4001)
+    log(req, 'Expulsó a una persona', nameOf('users', id))
     await enforceRooms() // A disabled account sees no channel.
     broadcast({ t: 'members', members: members() })
     res.json({ ok: true })
@@ -503,6 +669,7 @@ export async function createApp(options: Options) {
     const m = seenMessage(req)
     const direct = one('SELECT 1 FROM channels WHERE id = ? AND direct = 1', m.channel_id)
     need(m.user_id === req.user.id || (req.user.admin && !direct), 403, 'No puedes borrar ese mensaje.')
+    if (m.user_id !== req.user.id) log(req, 'Borró un mensaje de otra persona', `${nameOf('users', m.user_id)} en ${nameOf('channels', m.channel_id)}`)
     const replies = all<Stored>('SELECT * FROM messages WHERE reply_to = ?', m.id)
     run('DELETE FROM messages WHERE id = ?', m.id)
     await removeFile(m.file_id)
@@ -623,11 +790,13 @@ export async function createApp(options: Options) {
       if (t.source === TrackSource.MICROPHONE && !t.muted) await rooms.mutePublishedTrack(channel.id, target.identity, t.sid, true)
     }
     tell(target.identity, { t: 'muted', channelId: channel.id })
+    log(req, 'Silenció a una persona', `${target.name} en ${channel.name}`)
     res.json({ ok: true })
   })
   api.delete('/voice/:id/participants/:user', admin, async (req, res) => {
     const { channel, target } = await moderated(req)
     await rooms.removeParticipant(channel.id, target.identity)
+    log(req, 'Sacó a una persona de una sala', `${target.name} de ${channel.name}`)
     res.json({ ok: true })
   })
   api.post('/voice/:id/participants/:user/move', admin, json, async (req, res) => {
@@ -635,6 +804,7 @@ export async function createApp(options: Options) {
     const to = callable(target.identity, parse(input.move, req.body).to)
     need(to && !to.direct && to.id !== channel.id, 400, 'Esa persona no puede entrar en esa sala.')
     tell(target.identity, { t: 'move', from: channel.id, channelId: to.id })
+    log(req, 'Movió a una persona', `${target.name}: ${channel.name} → ${to.name}`)
     // Their app changes rooms by itself; if it doesn't, they are taken out of this one.
     setTimeout(() => { rooms.removeParticipant(channel.id, target.identity).catch(() => {}) }, moveMs).unref()
     res.json({ ok: true })
@@ -650,7 +820,7 @@ export async function createApp(options: Options) {
     if (res.headersSent) return next(err)
     const status = err.status ?? 500
     if (status >= 500) console.error(err)
-    res.status(status).json({ error: status >= 500 ? 'Error del servidor.' : err.message })
+    res.status(status).json({ error: status >= 500 ? 'Error del servidor.' : err.message, ...(err instanceof HttpError && err.extra) })
   }
   app.use(failed)
 

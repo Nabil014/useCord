@@ -59,6 +59,16 @@ export const migrations: string[] = [
      last_id INTEGER NOT NULL, PRIMARY KEY (user_id, channel_id));
    -- What was there before counts as read.
    INSERT INTO reads SELECT u.id, m.channel_id, max(m.id) FROM users u, messages m GROUP BY u.id, m.channel_id;`,
+  // 4. Profiles, password recovery, two-step verification and the administrators' log.
+  `ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT '';
+   ALTER TABLE users ADD COLUMN avatar INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE users ADD COLUMN totp TEXT;
+   ALTER TABLE users ADD COLUMN totp_pending TEXT;
+   ALTER TABLE users ADD COLUMN totp_used INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE backup_codes (user_id TEXT NOT NULL REFERENCES users(id), hash TEXT NOT NULL, PRIMARY KEY (user_id, hash));
+   CREATE TABLE resets (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
+   CREATE TABLE audit (id INTEGER PRIMARY KEY AUTOINCREMENT, actor_id TEXT NOT NULL REFERENCES users(id),
+     action TEXT NOT NULL, target TEXT NOT NULL, created INTEGER NOT NULL);`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {
