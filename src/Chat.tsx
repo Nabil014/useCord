@@ -26,8 +26,11 @@ export function Chat({ channel, user, maxUpload, subscribe }: { channel: Channel
   const [more, setMore] = useState(false)
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
+  const [sending, setSending] = useState<File | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const chosen = useRef(file)
+  chosen.current = file
   const box = useRef<HTMLDivElement>(null), atEnd = useRef(true), keep = useRef<number | null>(null), picker = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -73,13 +76,21 @@ export function Chat({ channel, user, maxUpload, subscribe }: { channel: Channel
     if (progress !== null || (!text.trim() && !file)) return
     setError('')
     setProgress(0)
+    // Empty the box right away, so what is written or attached meanwhile belongs to the next message.
+    setText('')
+    setFile(null)
+    setSending(file)
     try {
       const fileId = file ? (await upload(file, setProgress)).id : undefined
       await api(`/channels/${channel.id}/messages`, { method: 'POST', body: { text, fileId } })
       atEnd.current = true
-      setText('')
-      setFile(null)
-    } catch (err) { setError(messageOf(err)) }
+    } catch (err) {
+      // Give it back. There is room for one file only, so a newer one stays and the old one is named.
+      setText((next) => [text, next].filter(Boolean).join('\n'))
+      setError(messageOf(err) + (file && chosen.current ? ` Vuelve a adjuntar ${file.name}.` : ''))
+      setFile((next) => next ?? file)
+    }
+    setSending(null)
     setProgress(null)
   }
 
@@ -108,8 +119,9 @@ export function Chat({ channel, user, maxUpload, subscribe }: { channel: Channel
         })}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
+      {sending && <p className="attached"><Icon name="file" /><span>{sending.name} · {size(sending.size)}</span><progress aria-label={`Enviando ${sending.name}`} value={progress ?? 0} /></p>}
       {file && <p className="attached"><Icon name="file" /><span>{file.name} · {size(file.size)}</span>
-        {progress === null ? <button className="icon" aria-label="Quitar archivo" onClick={() => setFile(null)}><Icon name="close" size={16} /></button> : <progress value={progress} />}
+        <button className="icon" aria-label="Quitar archivo" onClick={() => setFile(null)}><Icon name="close" size={16} /></button>
       </p>}
       <form className="composer" onSubmit={send}>
         <button type="button" className="square" aria-label="Adjuntar archivo" title="Adjuntar archivo" onClick={() => picker.current?.click()}><Icon name="plus" /></button>
