@@ -134,3 +134,15 @@ test('temporary rooms: anyone opens one and it goes away when empty', async () =
   assert.ok(!(await names(admin)).includes('Café'))
   ws.close()
 })
+
+test('a voice room has its own chat, only for those who can see the room', async () => {
+  const room = (await api.call(admin, 'POST', '/api/channels', { name: 'Sala con chat', type: 'voice', private: true, roles: [] })).data.id
+  const path = `/api/channels/${room}/messages`
+  assert.equal((await api.call(admin, 'POST', path, { text: 'solo para quien ve la sala' })).status, 201)
+  assert.equal((await api.call(outside, 'GET', path)).status, 404)
+  assert.equal((await api.call(outside, 'POST', path, { text: 'hola' })).status, 404)
+  assert.ok(!(room in (await me(outside)).unread))
+  await api.call(admin, 'PATCH', `/api/channels/${room}`, { private: false })
+  assert.equal((await api.call(outside, 'GET', path)).data[0].text, 'solo para quien ve la sala')
+  assert.equal((await api.call(outside, 'POST', path, { text: 'hola' })).status, 201)
+})

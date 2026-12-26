@@ -63,10 +63,11 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const [menu, setMenu] = useState(false)
   // A call needs the room, so the member list starts closed there and on small screens.
   const [people, setPeople] = useState(() => ({ text: !narrow(), voice: false }))
+  /** The voice room whose chat is open. */
+  const [roomChat, setRoomChat] = useState<string | null>(null)
   const socket = useRef<WebSocket | null>(null)
   const listeners = useRef(new Set<(e: AppEvent) => void>())
   const live = useRef<{ callId: string | null; current: string | undefined }>({ callId: null, current: undefined })
-  live.current = { callId, current }
   known.current = channels
 
   // Being in a room that disappears from your list means it was deleted or you lost access.
@@ -115,7 +116,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           const from = known.current.find((c) => c.id === channelId)
           if ((mentioned || from?.direct) && 'Notification' in window && Notification.permission === 'granted') {
             const note = new Notification(from?.direct ? author : `${author} en #${from?.name ?? ''}`, { body: (text || fileName || '').slice(0, 140), tag: channelId })
-            note.onclick = () => { window.focus(); setCurrent(channelId); note.close() }
+            note.onclick = () => { window.focus(); setCurrent(channelId); setRoomChat(channelId); note.close() }
           }
         }
         for (const f of listeners.current) f(e)
@@ -135,16 +136,27 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
     if (socket.current?.readyState === 1) socket.current.send(JSON.stringify({ t: 'voice', channelId: callId }))
   }, [callId])
 
-  useEffect(() => {
-    const seen = () => { if (!document.hidden) setUnread((u) => (current && u[current] ? { ...u, [current]: { count: 0, mentions: 0 } } : u)) }
-    seen()
-    document.addEventListener('visibilitychange', seen)
-    return () => document.removeEventListener('visibilitychange', seen)
-  }, [current])
-
   const shared = channels.filter((c) => !c.direct)
   const direct = channels.filter((c) => c.direct)
   const channel = channels.find((c) => c.id === current) ?? shared.find((c) => c.type === 'text')
+  const chatOpen = channel?.type === 'voice' && roomChat === channel.id
+  // The conversation on screen, if any: its messages are read, not counted.
+  const reading = channel?.type === 'text' || chatOpen ? channel?.id : undefined
+  live.current = { callId, current: reading }
+  useEffect(() => {
+    const seen = () => { if (!document.hidden) setUnread((u) => (reading && u[reading] ? { ...u, [reading]: { count: 0, mentions: 0 } } : u)) }
+    seen()
+    document.addEventListener('visibilitychange', seen)
+    return () => document.removeEventListener('visibilitychange', seen)
+  }, [reading])
+  /** Reading a room's chat doesn't need being in the call. */
+  const showChat = (c: Channel) => {
+    setFocus(null)
+    setCurrent(c.id)
+    setRoomChat(c.id)
+    setMenu(false)
+    if (narrow()) setPeople({ text: false, voice: false })
+  }
   // Mentions and private messages also show on the browser tab.
   const waiting = channels.reduce((n, c) => n + ((c.direct ? unread[c.id]?.count : unread[c.id]?.mentions) ?? 0), 0)
   useEffect(() => { document.title = waiting ? `(${waiting}) useCord` : 'useCord' }, [waiting])
@@ -214,7 +226,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           {!!user.admin && <button onClick={() => setEditing({ kind: 'category' })}><Icon name="plus" size={16} />Categoría</button>}
         </div>
         <Sidebar categories={categories} channels={shared} admin={!!user.admin} current={channel?.id} callId={callId}
-          unread={unread} inside={inside} onOpen={open} onLayout={reorder}
+          unread={unread} inside={inside} onOpen={open} onChat={showChat} onLayout={reorder}
           onEdit={(c) => setEditing({ kind: 'channel', channel: c, categoryId: c.categoryId })}
           onAdd={(categoryId) => setEditing({ kind: 'channel', categoryId })}
           onEditCategory={(category) => setEditing({ kind: 'category', category })} />
@@ -238,23 +250,27 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           </button>
           <button className="link" onClick={() => api('/logout', { method: 'POST' }).finally(onSignedOut)}>Salir</button></footer>
       </nav>
-      <main className="panel" id="content" tabIndex={-1}>
+      <main className={'panel' + (chatOpen && callId === channel?.id ? ' with-chat' : '')} id="content" tabIndex={-1}>
         <div className="top">
           <button className="square menu" aria-label="Canales" onClick={() => setMenu(!menu)} aria-expanded={menu}><Icon name={menu ? 'close' : 'menu'} /></button>
           <h2>{channel?.name ?? 'Sin canales'}</h2>
           {!connected && <span className="status" role="status">Reconectando…</span>}
+          {channel?.type === 'voice' && <button className="square room-chat" aria-label="Chat de la sala" title="Chat de la sala" aria-pressed={chatOpen}
+            onClick={() => setRoomChat(chatOpen ? null : channel.id)}>
+            <Icon name="chat" />{!!unread[channel.id]?.count && <b className="badge">{unread[channel.id]!.count}</b>}
+          </button>}
           {!!channel?.direct && callId !== channel.id && <button className="square" aria-label="Llamar" title="Llamar" onClick={() => startCall(channel)}><Icon name="phone" /></button>}
           <button className="square" aria-label="Miembros" title="Miembros" aria-expanded={people[kind]}
             onClick={() => { setMenu(false); setPeople((p) => ({ ...p, [kind]: !p[kind] })) }}><Icon name="users" /></button>
         </div>
         {notice && <p className="notice" role="alert">{notice}<button className="icon" aria-label="Cerrar aviso" onClick={() => setNotice('')}><Icon name="close" size={16} /></button></p>}
-        {channel?.type === 'text' && <Chat key={'chat' + channel.id} channel={channel} user={user} members={members} maxUpload={maxUpload} subscribe={subscribe}
+        {channel && (channel.type === 'text' || chatOpen) && <Chat key={'chat' + channel.id} channel={channel} user={user} members={members} maxUpload={maxUpload} subscribe={subscribe}
           focus={focus?.channel === channel.id ? focus.message : undefined} />}
         {channel?.type === 'voice' && callId !== channel.id && (
           <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
         )}
-        {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} visible={channel?.id === callId}
-          onShow={() => setCurrent(callId)} onLeave={leave} moderate={!!user.admin && !call?.direct}
+        {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} visible={channel?.id === callId && !(chatOpen && narrow())} // On a phone the chat takes the screen.
+          onShow={() => { setCurrent(callId); setRoomChat(null) }} onLeave={leave} moderate={!!user.admin && !call?.direct}
           rooms={shared.filter((c) => c.type === 'voice' && c.id !== callId)} />}
       </main>
       {people[kind] && <aside aria-label="Miembros">
@@ -303,7 +319,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
       </aside>}
       {ringing && <IncomingCall from={ringing} onAnswer={() => startCall(ringing)} onIgnore={() => setIgnored((list) => [...list, ringing.id])} />}
       {searching && <Search channels={channels} onClose={() => setSearching(false)}
-        onPick={(m) => { setSearching(false); setMenu(false); setCurrent(m.channelId); setFocus({ channel: m.channelId, message: m.id }) }} />}
+        onPick={(m) => { setSearching(false); setMenu(false); setCurrent(m.channelId); setRoomChat(m.channelId); setFocus({ channel: m.channelId, message: m.id }) }} />}
       {editing?.kind === 'channel' && <ChannelDialog channel={editing.channel} categoryId={editing.categoryId} categories={categories} roles={roles}
         onMove={(id, categoryId) => api('/layout', { method: 'PUT', body: moveChannel(categories, known.current.filter((c) => !c.direct), id, categoryId) })}
         onClose={() => setEditing(null)} />}

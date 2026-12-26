@@ -110,6 +110,7 @@ nav footer strong, nav footer small { overflow: hidden; text-overflow: ellipsis;
 .live .go { grid-column: 1 / -1; background: var(--on-accent); color: #fff; border-radius: 12px; padding: 9px; text-align: center; font-weight: 700; }
 .live .remove { position: absolute; right: 8px; top: 8px; color: var(--on-accent); background: var(--accent); }
 .remove { opacity: 0; }
+.live .peek:has(+ .remove) { right: 46px; }
 :is(.channel, .member):hover .remove, .remove:focus-visible { opacity: 1; }
 @media (hover: none) { .remove { opacity: 1; } }
 
@@ -229,6 +230,17 @@ dialog .volume input { width: 130px; accent-color: var(--accent); border: 0; pad
 .moderate { display: flex; gap: 6px; width: 100%; justify-content: flex-end; }
 .moderate button, .moderate select { padding: 6px 10px; font-size: 13px; width: auto; }
 .incoming { position: fixed; z-index: 10; top: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: var(--high); border-radius: 18px; padding: 12px 14px; box-shadow: 0 12px 48px #000c; }
+/* A voice room's own chat: beside the call on a wide screen, below it otherwise. */
+.home > main > .chat ~ .empty { order: -1; margin: 0 16px; grid-auto-flow: column; justify-content: center; align-items: center; }
+.room-chat { position: relative; }
+.room-chat[aria-pressed=true] { background: var(--high); }
+.room-chat .badge { position: absolute; top: -4px; right: -4px; }
+@media (min-width: 1181px) {
+  .home > main.with-chat { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto auto minmax(0, 1fr); }
+  .home > main.with-chat > .top, .home > main.with-chat > .notice { grid-column: 1 / -1; }
+  .home > main.with-chat > .call { grid-column: 1; grid-row: 3; }
+  .home > main.with-chat > .chat { grid-column: 2; grid-row: 3; }
+}
 /* A private call leaves the conversation in view below it. */
 .home > main > .call:not(.docked) ~ .chat, .home > main > .chat ~ .call:not(.docked) { flex: 1 1 0; }
 .share button { border-radius: 17px 0 0 17px; }

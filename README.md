@@ -108,6 +108,10 @@ Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, *
 - Las llamadas privadas usan la conversación `direct` como sala. No tienen moderador.
 - Cualquier miembro puede abrir una sala temporal (pública); se borra tras un minuto vacía.
 
+## Chat de las salas
+
+Cada sala de voz tiene su propio chat, con los mismos permisos que la sala. Se abre con el botón de chat de arriba, o desde el menú para leerlo sin entrar. Una sala temporal borra su chat al borrarse.
+
 ## Cuentas
 
 - **Dos pasos:** códigos TOTP (`server/totp.ts`) y ocho códigos de respaldo de un solo uso. La clave se guarda sin cifrar en la base de datos, así que protege `data/` y sus copias.

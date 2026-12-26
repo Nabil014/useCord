@@ -23,11 +23,11 @@ export function moveCategory(categories: Category[], channels: Channel[], id: st
 interface Props {
   categories: Category[]; channels: Channel[]; admin: boolean; current: string | undefined; callId: string | null
   unread: Record<string, Unread>; inside: (channelId: string) => Member[]
-  onOpen: (c: Channel) => void; onEdit: (c: Channel) => void; onAdd: (categoryId: string | null) => void
+  onOpen: (c: Channel) => void; onChat: (c: Channel) => void; onEdit: (c: Channel) => void; onAdd: (categoryId: string | null) => void
   onEditCategory: (g: Category) => void; onLayout: (layout: Layout) => void
 }
 
-export function Sidebar({ categories, channels, admin, current, callId, unread, inside, onOpen, onEdit, onAdd, onEditCategory, onLayout }: Props) {
+export function Sidebar({ categories, channels, admin, current, callId, unread, inside, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
   const [closed, setClosed] = useState(closedBefore)
   const toggle = (id: string) => setClosed((list) => {
     const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
@@ -70,6 +70,7 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
               <span className="go">{callId === c.id ? 'Estás dentro' : 'Unirme'}</span>
             </>}
           </button>
+          {c.type === 'voice' && <button className="icon remove peek" aria-label={`Abrir chat de ${c.name}`} title="Abrir chat" onClick={() => onChat(c)}><Icon name="chat" size={16} /></button>}
           {admin && <button className="icon remove" aria-label={`Editar ${c.name}`} onClick={() => onEdit(c)}><Icon name="edit" size={16} /></button>}
         </div>
       </li>

@@ -626,7 +626,7 @@ export async function createApp(options: Options) {
   api.post('/channels/:id/messages', json, (req, res) => {
     const channel = parse(input.byId, req.params).id
     const { text, fileId = null, replyTo = null } = parse(input.newMessage, req.body)
-    if (visible(req.user.id, channel, 'text').direct) {
+    if (visible(req.user.id, channel).direct) { // Voice rooms have their own chat too.
       need(one('SELECT 1 FROM channel_members m JOIN users u ON u.id = m.user_id WHERE m.channel_id = ? AND u.id != ? AND u.disabled = 0',
         channel, req.user.id), 409, 'Esa persona ya no está en el equipo.')
     }
