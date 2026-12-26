@@ -6,10 +6,9 @@ Esta guía es para personas y para agentes de IA que continúen el desarrollo.
 
 ## Estado (26 dic 2026)
 
-- **Funciona:** cuentas por invitación, chat en vivo, archivos (200 MB), canales, expulsar miembros, no leídos, voz, cámara y pantalla compartida.
-- **Sigue:** etapa 2, canales y permisos (tareas 8 a 14).
+- **Funciona:** cuentas por invitación, chat en vivo, archivos (200 MB), expulsar miembros, no leídos, voz, cámara, pantalla compartida y, desde la etapa 2, categorías, equipos, canales privados, límites por sala y salas temporales.
+- **Sigue:** etapa 3, chat (tareas 15 a 18).
 - **Sin probar:** pantalla real a 60 fps, Edge, Firefox, Safari, uso por internet y el modo `dev`.
-- **En curso:** hay un rediseño de la interfaz (`src/Icon.tsx`, `src/Person.tsx`, `src/assets/`, estilos). Al escribir esta guía no estaba commiteado ni se había verificado. Coordina antes de tocar `src/`.
 
 Lista completa de tareas y resultados de las pruebas: [PLAN.md](PLAN.md). El seguimiento diario está en la base «📋 Tareas» de la página useCord en Notion. No se sincronizan solos: al terminar una tarea, actualiza los dos.
 
@@ -60,7 +59,9 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `server/app.ts` | API, WebSocket, sesiones, permisos y archivos |
 | `server/db.ts` | Conexión y migraciones |
 | `server/index.ts` | Arranque y variables de entorno |
-| `src/App.tsx` | Canales, miembros y conexión en vivo |
+| `src/App.tsx` | Estructura, miembros y conexión en vivo |
+| `src/Sidebar.tsx` | Categorías, canales y orden arrastrando |
+| `src/Admin.tsx` | Diálogos de canales, categorías y equipos |
 | `src/Chat.tsx` | Mensajes y archivos |
 | `src/Call.tsx` | Llamada, cámaras y pantalla compartida |
 | `src/layout.ts` | Qué cámaras se ven y en qué orden |
@@ -84,18 +85,15 @@ SQLite, incluido en Node. Para cambiar el esquema, añade un paso **al final** d
 
 ⚠️ Las migraciones se numeran por posición. Si dos ramas añaden una a la vez, una base local puede saltarse un cambio. Coordina quién añade migraciones hasta que se registren por nombre.
 
-## Antes de la etapa 2 (canales privados)
+## Permisos
 
-Hoy cualquier miembro con sesión puede ver todo. Para que un canal sea privado hay que filtrar **todos** estos puntos en el servidor:
+Un canal privado lo ven los administradores y los miembros de sus equipos. Todo pasa por `visible` y `channelFor` en `server/app.ts`: la lista, los mensajes, los archivos, los eventos en vivo, la presencia y las llamadas. Lo que no puedes ver responde 404, igual que si no existiera.
 
-1. Lista de canales (`GET /api/me` y el evento `channels`).
-2. Leer, enviar y borrar mensajes.
-3. El evento en vivo de mensajes: `broadcast` envía a todos.
-4. La presencia: indica quién está en cada sala.
-5. Descargar archivos: `GET /api/files/:id` solo exige sesión.
-6. El token de LiveKit (`POST /api/voice/:id/token`), y sacar de la sala a quien pierda el acceso.
+**Si añades una ruta o un evento sobre un canal** (búsqueda, reacciones, menciones…), pásalo por esas funciones y añade el intento sin permiso en `test/permissions.test.ts`.
 
-Añade pruebas que intenten acceder sin permiso a cada uno.
+- Al perder el acceso se saca a la persona de la llamada. Como un token ya entregado sigue valiendo un rato, una revisión cada 10 segundos la vuelve a sacar si regresa.
+- Compartir pantalla necesita permiso del servidor (`POST /api/voice/:id/screen`), que respeta el límite de la sala.
+- Cualquier miembro puede abrir una sala temporal (pública); se borra tras un minuto vacía.
 
 ## Trabajo en equipo
 

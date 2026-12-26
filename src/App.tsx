@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Channel, ChannelType, Me, Presence, ServerEvent } from '../shared/schema.ts'
+import type { Category, Channel, Me, Member, Presence, ServerEvent } from '../shared/schema.ts'
+import { CategoryDialog, ChannelDialog, MemberDialog, TeamsDialog } from './Admin.tsx'
 import { api, ApiError, messageOf } from './api.ts'
 import { Call } from './Call.tsx'
 import { Chat } from './Chat.tsx'
 import { Icon, Logo } from './Icon.tsx'
 import { Login } from './Login.tsx'
-import { assignColors, Avatar, personStyle, Stack } from './Person.tsx'
+import { assignColors, Avatar, personStyle } from './Person.tsx'
+import { moveChannel, Sidebar, type Layout } from './Sidebar.tsx'
+
+type Editing =
+  | { kind: 'channel'; channel?: Channel; categoryId: string | null }
+  | { kind: 'category'; category?: Category }
+  | { kind: 'teams' }
+  | { kind: 'member'; member: Member }
 
 /** What the chat listens to: server events, plus our own notice that the socket came back. */
 export type AppEvent = ServerEvent | { t: 'reconnected' }
@@ -30,7 +38,11 @@ const narrow = () => innerWidth <= 1180
 function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }) {
   const { user, maxUpload } = initial
   const [channels, setChannels] = useState(initial.channels)
+  const [categories, setCategories] = useState(initial.categories)
+  const [roles, setRoles] = useState(initial.roles)
   const [members, setMembers] = useState(initial.members)
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const known = useRef(initial.channels)
   const [presence, setPresence] = useState<Pick<Presence, 'online' | 'voice'>>({ online: [], voice: {} })
   const [current, setCurrent] = useState(initial.channels.find((c) => c.type === 'text')?.id)
   const [callId, setCallId] = useState<string | null>(null)
@@ -44,6 +56,18 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const listeners = useRef(new Set<(e: AppEvent) => void>())
   const live = useRef<{ callId: string | null; current: string | undefined }>({ callId: null, current: undefined })
   live.current = { callId, current }
+  known.current = channels
+
+  // Being in a room that disappears from your list means it was deleted or you lost access.
+  const updateChannels = (next: Channel[]) => {
+    const id = live.current.callId
+    if (id && known.current.some((c) => c.id === id) && !next.some((c) => c.id === id)) {
+      setCallId(null)
+      setNotice('La sala se ha borrado o ya no tienes acceso.')
+    }
+    known.current = next
+    setChannels(next)
+  }
 
   useEffect(() => {
     let stopped = false, retry = 0, timer: ReturnType<typeof setTimeout>, opened = false
@@ -55,14 +79,15 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         setConnected(true)
         ws.send(JSON.stringify({ t: 'voice', channelId: live.current.callId }))
         if (opened) {
-          api<Me>('/me').then((m) => { setChannels(m.channels); setMembers(m.members) }).catch(() => {})
+          api<Me>('/me').then((m) => { updateChannels(m.channels); setCategories(m.categories); setRoles(m.roles); setMembers(m.members) }).catch(() => {})
           for (const f of listeners.current) f({ t: 'reconnected' })
         }
         opened = true
       }
       ws.onmessage = ({ data }) => {
         const e = JSON.parse(data) as ServerEvent
-        if (e.t === 'channels') setChannels(e.channels)
+        if (e.t === 'channels') { updateChannels(e.channels); setCategories(e.categories) }
+        if (e.t === 'roles') setRoles(e.roles)
         if (e.t === 'members') setMembers(e.members)
         if (e.t === 'presence') setPresence(e)
         if (e.t === 'message' && (e.message.channelId !== live.current.current || document.hidden) && e.message.userId !== user.id) {
@@ -107,48 +132,17 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   }
   const attempt = async (work: () => Promise<unknown>) => { try { await work() } catch (e) { setNotice(messageOf(e)) } }
 
-  const [creating, setCreating] = useState<ChannelType | null>(null)
   const [invite, setInvite] = useState<string | null>(null)
   const inside = (id: string) => members.filter((m) => presence.voice[m.id] === id)
   const online = new Set(presence.online)
   useMemo(() => assignColors(members.map((m) => m.id)), [members])
 
-  const list = (type: ChannelType, title: string) => (
-    <section>
-      <header><h2>{title}</h2>
-        {!!user.admin && <button className="icon" aria-label={`Crear canal en ${title}`} onClick={() => setCreating(creating === type ? null : type)}><Icon name="plus" size={18} /></button>}
-      </header>
-      {creating === type && (
-        <form onSubmit={(e) => {
-          e.preventDefault()
-          const name = new FormData(e.currentTarget).get('name')
-          attempt(async () => { await api('/channels', { method: 'POST', body: { name, type } }); setCreating(null) })
-        }}><input name="name" placeholder="Nombre del canal" aria-label="Nombre del canal" maxLength={40} required autoFocus /></form>
-      )}
-      <ul>{channels.filter((c) => c.type === type).map((c) => {
-        const here = type === 'voice' ? inside(c.id) : []
-        return (
-          <li key={c.id}>
-            <div className={'channel' + (channel?.id === c.id ? ' active' : '') + (here.length ? ' live' : '')}>
-              <button onClick={() => open(c)} aria-current={channel?.id === c.id ? 'page' : undefined}>
-                <Icon name={type === 'text' ? 'hash' : 'voice'} size={18} />
-                <span className="name">{c.name}</span>
-                {!!unread[c.id] && <b className="badge">{unread[c.id]}</b>}
-                {!!here.length && <>
-                  <span className="count">{here.length} dentro</span>
-                  <Stack people={here} />
-                  <span className="go">{callId === c.id ? 'Estás dentro' : 'Unirme'}</span>
-                </>}
-              </button>
-              {!!user.admin && <button className="icon remove" aria-label={`Borrar ${c.name}`} onClick={() => {
-                if (confirm(`¿Borrar "${c.name}" con todo su contenido? No se puede deshacer.`)) attempt(() => api('/channels/' + c.id, { method: 'DELETE' }))
-              }}><Icon name="close" size={16} /></button>}
-            </div>
-          </li>
-        )
-      })}</ul>
-    </section>
-  )
+  const reorder = (layout: Layout) => attempt(() => api('/layout', { method: 'PUT', body: layout }))
+  const temporaryRoom = () => attempt(async () => {
+    const room = await api<Channel>('/channels', { method: 'POST', body: { name: `Sala de ${user.name}`.slice(0, 40), type: 'voice', temporary: true } })
+    updateChannels([...known.current.filter((c) => c.id !== room.id), room])
+    open(room)
+  })
 
   const kind = channel?.type ?? 'text'
   const busiest = channels.filter((c) => c.type === 'voice').map((c) => ({ c, here: inside(c.id) })).sort((a, b) => b.here.length - a.here.length)[0]
@@ -157,8 +151,15 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
     <div className={'home' + (menu ? ' menu-open' : '') + (people[kind] ? ' people-open' : '')}>
       <nav className="panel" aria-label="Canales">
         <div className="brand"><Logo size={36} /><h1>useCord</h1></div>
-        {list('voice', 'Voz y video')}
-        {list('text', 'Texto')}
+        <div className="tools">
+          <button onClick={temporaryRoom}><Icon name="voice" size={16} />Sala temporal</button>
+          {!!user.admin && <button onClick={() => setEditing({ kind: 'category' })}><Icon name="plus" size={16} />Categoría</button>}
+        </div>
+        <Sidebar categories={categories} channels={channels} admin={!!user.admin} current={channel?.id} callId={callId}
+          unread={unread} inside={inside} onOpen={open} onLayout={reorder}
+          onEdit={(c) => setEditing({ kind: 'channel', channel: c, categoryId: c.categoryId })}
+          onAdd={(categoryId) => setEditing({ kind: 'channel', categoryId })}
+          onEditCategory={(category) => setEditing({ kind: 'category', category })} />
         <footer><Avatar id={user.id} name={user.name} online={connected} /><strong>{user.name}</strong>
           <button className="link" onClick={() => api('/logout', { method: 'POST' }).finally(onSignedOut)}>Salir</button></footer>
       </nav>
@@ -189,7 +190,8 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           </section>
         )}
         <section className="panel grow">
-          <header><h2>Equipo · {members.length}</h2>
+          <header><h2>Miembros · {members.length}</h2>
+            {!!user.admin && <button className="add" onClick={() => setEditing({ kind: 'teams' })}>Equipos</button>}
             {!!user.admin && <button className="add" onClick={() => attempt(async () => {
               const { code } = await api<{ code: string }>('/invites', { method: 'POST', body: { uses: 25 } })
               setInvite(`${location.origin}/#invite=${code}`)
@@ -207,7 +209,9 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
               <li key={m.id} className={'member' + (online.has(m.id) ? ' online' : '')}>
                 <Avatar id={m.id} name={m.name} online={online.has(m.id)} />
                 <span><strong>{m.name}</strong>{!!m.admin && <em>Admin</em>}
+                  {roles.filter((r) => m.roles.includes(r.id)).map((r) => <em key={r.id}>{r.name}</em>)}
                   <small>{room ? `En ${room.name}` : online.has(m.id) ? 'En línea' : 'Sin conexión'}</small></span>
+                {!!user.admin && <button className="icon remove" aria-label={`Equipos de ${m.name}`} onClick={() => setEditing({ kind: 'member', member: m })}><Icon name="edit" size={16} /></button>}
                 {!!user.admin && m.id !== user.id && <button className="icon remove" aria-label={`Expulsar a ${m.name}`} onClick={() => {
                   if (confirm(`¿Expulsar a ${m.name}? No podrá volver a entrar con esa cuenta.`)) attempt(() => api('/members/' + m.id, { method: 'DELETE' }))
                 }}><Icon name="close" size={16} /></button>}
@@ -216,6 +220,12 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           })}</ul>
         </section>
       </aside>}
+      {editing?.kind === 'channel' && <ChannelDialog channel={editing.channel} categoryId={editing.categoryId} categories={categories} roles={roles}
+        onMove={(id, categoryId) => api('/layout', { method: 'PUT', body: moveChannel(categories, known.current, id, categoryId) })}
+        onClose={() => setEditing(null)} />}
+      {editing?.kind === 'category' && <CategoryDialog category={editing.category} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'teams' && <TeamsDialog roles={roles} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'member' && <MemberDialog member={editing.member} roles={roles} onClose={() => setEditing(null)} />}
     </div>
   )
 }

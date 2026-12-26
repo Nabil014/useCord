@@ -22,6 +22,16 @@ export const SCREEN = {
 type Preset = keyof typeof SCREEN
 const isPreset = (id: string): id is Preset => id in SCREEN
 
+const SCREEN_PERMISSION = 3 // LiveKit's protocol number for a shared screen.
+/** The server's permission reaches the room a moment after its answer reaches us. */
+async function screenAllowed(room: Room) {
+  for (let i = 0; i < 100; i++) {
+    if (room.localParticipant.permissions?.canPublishSources.includes(SCREEN_PERMISSION)) return
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  throw new Error('El servidor no dio permiso a tiempo.')
+}
+
 const REASONS: Partial<Record<DisconnectReason, string>> = {
   [DisconnectReason.DUPLICATE_IDENTITY]: 'Entraste a esta sala desde otra ventana.',
   [DisconnectReason.PARTICIPANT_REMOVED]: 'Te han sacado de la sala.',
@@ -120,6 +130,10 @@ export function Call({ channelId, name, visible, onShow, onLeave }: CallProps) {
     for (const e of [E.ParticipantConnected, E.ParticipantDisconnected, E.TrackPublished, E.TrackUnpublished, E.TrackSubscribed,
       E.TrackUnsubscribed, E.TrackMuted, E.TrackUnmuted, E.LocalTrackPublished, E.LocalTrackUnpublished,
       E.ConnectionStateChanged, E.AudioPlaybackStatusChanged] as const) room.on(e, update)
+    // Also covers the browser's own "stop sharing" button: the slot is freed for someone else.
+    room.on(E.LocalTrackUnpublished, (pub) => {
+      if (pub.source === ScreenShare) api(`/voice/${channelId}/screen`, { method: 'DELETE' }).catch(() => {})
+    })
     room.on(E.ActiveSpeakersChanged, (speakers) => {
       const ids = speakers.filter((p) => !p.isLocal).map((p) => p.identity)
       for (const id of ids) lastSpoke.current[id] = Date.now()
@@ -195,9 +209,12 @@ export function Call({ channelId, name, visible, onShow, onLeave }: CallProps) {
 
   const me = room.localParticipant
   const sharing = me.isScreenShareEnabled
-  const share = () => {
+  const share = async () => {
+    if (sharing) return me.setScreenShareEnabled(false)
     const q = SCREEN[preset]
-    return me.setScreenShareEnabled(!sharing, {
+    await api(`/voice/${channelId}/screen`, { method: 'POST' })
+    await screenAllowed(room)
+    const publish = () => me.setScreenShareEnabled(true, {
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       resolution: { width: q.width, height: q.height, frameRate: q.fps },
       contentHint: q.hint,
@@ -211,6 +228,10 @@ export function Call({ channelId, name, visible, onShow, onLeave }: CallProps) {
       degradationPreference: q.hint === 'motion' ? 'maintain-framerate' : 'maintain-resolution',
       audioPreset: { maxBitrate: 128_000 }, dtx: false, forceStereo: true,
     })
+    try { await publish() } catch (e) {
+      await api(`/voice/${channelId}/screen`, { method: 'DELETE' }).catch(() => {}) // The picker was closed.
+      throw e
+    }
   }
 
   const state = room.state

@@ -22,12 +22,15 @@ try {
   await ana.getByText('notas.txt').waitFor()
   step('chat y archivos en vivo')
 
-  for (const [section, name] of [['Texto', 'proyectos'], ['Voz y video', 'Reuniones']] as const) {
-    await ana.getByRole('button', { name: `Crear canal en ${section}` }).click()
+  const create = async (name: string, type: string) => {
+    await ana.getByRole('button', { name: 'Crear canal sin categoría' }).click()
     await ana.getByLabel('Nombre del canal').fill(name)
-    await ana.getByLabel('Nombre del canal').press('Enter')
+    await ana.getByRole('dialog').getByLabel('Tipo').selectOption(type)
+    await ana.getByRole('button', { name: 'Guardar' }).click()
     await beto.getByRole('button', { name: new RegExp(name) }).first().waitFor()
   }
+  await create('proyectos', 'text')
+  await create('Reuniones', 'voice')
   assert.equal(await beto.getByRole('button', { name: /Crear canal/ }).count(), 0)
   await ana.getByRole('button', { name: /proyectos/ }).first().click()
   await write(ana, 'Nuevo en proyectos')
@@ -48,7 +51,8 @@ try {
   await beto.getByText('Nuevo en proyectos').waitFor()
   step('historial anterior')
 
-  await ana.getByRole('button', { name: 'Borrar proyectos' }).click({ force: true })
+  await ana.getByRole('button', { name: 'Editar proyectos' }).click({ force: true })
+  await ana.getByRole('button', { name: 'Borrar canal' }).click()
   await beto.getByRole('button', { name: /proyectos/ }).first().waitFor({ state: 'detached' })
   step('borrar un canal')
 
@@ -70,11 +74,72 @@ try {
   if (shots) await ana.screenshot({ path: join(shots, 'screen.png') })
   step('pantalla compartida')
 
+  // Room for one screen only: the second person is told why, and gets it when the first stops.
+  const room = await t.roomId(ana)
+  await ana.request.patch(`${t.base}/api/channels/${room}`, { data: { maxScreens: 1 } })
+  await ana.getByRole('button', { name: 'Compartir pantalla' }).click()
+  await ana.getByText('Ya hay 1 pantallas compartidas').waitFor()
+  await beto.getByRole('button', { name: 'Dejar de compartir' }).click()
+  await ana.locator('.stage').waitFor({ state: 'detached' })
+  await ana.getByRole('button', { name: 'Compartir pantalla' }).click()
+  await playing(beto, '.stage video')
+  await ana.getByRole('button', { name: 'Dejar de compartir' }).click()
+  step('límite de pantallas por sala')
+
   await ana.getByRole('button', { name: /general/ }).first().click()
   await ana.getByText('En llamada: Sala principal').waitFor()
   await ana.getByRole('button', { name: 'Salir', exact: true }).last().click()
   await beto.getByText('1 en la sala').waitFor()
   step('chat durante la llamada y salir')
+  // Teams and private channels, as an administrator sets them up.
+  await ana.getByRole('button', { name: 'Categoría', exact: true }).click()
+  await ana.getByLabel('Nombre de la categoría').fill('Laburo')
+  await ana.getByRole('button', { name: 'Guardar' }).click()
+  await ana.getByRole('button', { name: 'Equipos', exact: true }).click()
+  await ana.getByLabel('Nuevo equipo').fill('Desarrollo')
+  await ana.getByRole('button', { name: 'Añadir' }).click()
+  await ana.getByLabel('Nombre del equipo Desarrollo').waitFor()
+  await ana.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await ana.getByRole('button', { name: 'Crear canal en Laburo' }).click()
+  await ana.getByLabel('Nombre del canal').fill('env')
+  await ana.getByLabel('Canal privado').check()
+  await ana.getByRole('dialog').getByLabel('Desarrollo').check()
+  await ana.getByRole('button', { name: 'Guardar' }).click()
+  await ana.getByRole('button', { name: /env \(privado\)/ }).waitFor()
+  assert.equal(await beto.getByRole('button', { name: /env/ }).count(), 0)
+  assert.equal(await beto.getByRole('button', { name: 'Laburo' }).count(), 0)
+  const access = async (on: boolean) => {
+    await ana.getByRole('button', { name: 'Equipos de Beto' }).click({ force: true })
+    await ana.getByRole('dialog').getByLabel('Desarrollo').setChecked(on)
+    await ana.getByRole('button', { name: 'Guardar' }).click()
+  }
+  await access(true)
+  await beto.getByRole('button', { name: /env/ }).click()
+  await write(beto, 'dentro')
+  await access(false)
+  await beto.getByRole('button', { name: /env/ }).waitFor({ state: 'detached' })
+  step('categorías, equipos y canales privados')
+
+  await ana.getByRole('button', { name: 'Laburo', exact: true }).click()
+  assert.equal(await ana.getByRole('button', { name: 'Laburo', exact: true }).getAttribute('aria-expanded'), 'false')
+  await ana.getByRole('button', { name: 'Laburo', exact: true }).click()
+  await ana.getByRole('button', { name: /general/ }).first().dragTo(ana.getByRole('button', { name: 'Laburo', exact: true }))
+  await ana.getByRole('region', { name: 'Laburo' }).getByRole('button', { name: /general/ }).first().waitFor()
+  step('plegar y ordenar arrastrando')
+
+  await beto.getByRole('button', { name: 'Sala temporal' }).click()
+  await beto.getByText('1 en la sala').waitFor()
+  await ana.getByRole('button', { name: /Sala de Beto/ }).first().waitFor()
+  await beto.getByRole('button', { name: 'Salir', exact: true }).last().click()
+  step('sala temporal')
+
+  // Losing access in the middle of a call.
+  await ana.request.patch(`${t.base}/api/channels/${room}`, { data: { private: false } })
+  await t.join(beto)
+  await ana.request.patch(`${t.base}/api/channels/${room}`, { data: { private: true, roles: [] } })
+  await beto.getByText('La sala se ha borrado o ya no tienes acceso.').or(beto.getByText('Te han sacado de la sala.')).first().waitFor()
+  step('quitar el acceso saca de la llamada')
+  if (shots) await ana.screenshot({ path: join(shots, 'channels.png') })
   assert.deepEqual(t.errors, [])
 } catch (e) {
   await t.dump()

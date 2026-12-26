@@ -1,0 +1,110 @@
+// The channel list: collapsible categories that mix text and voice, which administrators reorder by dragging.
+import { useState, type DragEvent } from 'react'
+import type { Category, Channel, Member } from '../shared/schema.ts'
+import { Icon } from './Icon.tsx'
+import { Stack } from './Person.tsx'
+
+const closedBefore = (): string[] => { try { return JSON.parse(localStorage.collapsed ?? '[]') } catch { return [] } }
+
+export interface Layout { categories: string[]; channels: { id: string; categoryId: string | null }[] }
+/** The whole order after putting one channel before another, or at the end of a category. */
+export function moveChannel(categories: Category[], channels: Channel[], id: string, categoryId: string | null, before?: string): Layout {
+  const rest = channels.filter((c) => c.id !== id).map((c) => ({ id: c.id, categoryId: c.categoryId }))
+  const at = before ? rest.findIndex((c) => c.id === before) : rest.length
+  rest.splice(at < 0 ? rest.length : at, 0, { id, categoryId })
+  return { categories: categories.map((g) => g.id), channels: rest }
+}
+export function moveCategory(categories: Category[], channels: Channel[], id: string, before: string): Layout {
+  const ids = categories.map((g) => g.id).filter((g) => g !== id)
+  ids.splice(ids.indexOf(before), 0, id)
+  return { categories: ids, channels: channels.map((c) => ({ id: c.id, categoryId: c.categoryId })) }
+}
+
+interface Props {
+  categories: Category[]; channels: Channel[]; admin: boolean; current: string | undefined; callId: string | null
+  unread: Record<string, number>; inside: (channelId: string) => Member[]
+  onOpen: (c: Channel) => void; onEdit: (c: Channel) => void; onAdd: (categoryId: string | null) => void
+  onEditCategory: (g: Category) => void; onLayout: (layout: Layout) => void
+}
+
+export function Sidebar({ categories, channels, admin, current, callId, unread, inside, onOpen, onEdit, onAdd, onEditCategory, onLayout }: Props) {
+  const [closed, setClosed] = useState(closedBefore)
+  const toggle = (id: string) => setClosed((list) => {
+    const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
+    localStorage.collapsed = JSON.stringify(next)
+    return next
+  })
+
+  const drag = (kind: 'channel' | 'category', id: string) => admin ? {
+    draggable: true,
+    onDragStart: (e: DragEvent) => { e.stopPropagation(); e.dataTransfer.setData('text/' + kind, id) },
+  } : {}
+  const drop = (onDrop: (channel: string, category: string) => void) => admin ? {
+    onDragOver: (e: DragEvent) => e.preventDefault(),
+    onDrop: (e: DragEvent) => {
+      e.preventDefault(); e.stopPropagation()
+      onDrop(e.dataTransfer.getData('text/channel'), e.dataTransfer.getData('text/category'))
+    },
+  } : {}
+
+  const row = (c: Channel, siblings: Channel[], i: number) => {
+    const here = c.type === 'voice' ? inside(c.id) : []
+    return (
+      <li key={c.id} {...drag('channel', c.id)} {...drop((id) => { if (id && id !== c.id) onLayout(moveChannel(categories, channels, id, c.categoryId, c.id)) })}>
+        <div className={'channel' + (current === c.id ? ' active' : '') + (here.length ? ' live' : '')}>
+          <button onClick={() => onOpen(c)} aria-current={current === c.id ? 'page' : undefined}
+            aria-keyshortcuts={admin ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+            onKeyDown={(e) => { // Reordering without a mouse.
+              if (!admin || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+              e.preventDefault()
+              const up = e.key === 'ArrowUp'
+              if (up ? i === 0 : i === siblings.length - 1) return
+              onLayout(moveChannel(categories, channels, c.id, c.categoryId, up ? siblings[i - 1]!.id : siblings[i + 2]?.id))
+            }}>
+            <Icon name={c.private ? 'lock' : c.type === 'text' ? 'hash' : 'voice'} size={18} />
+            <span className="name">{c.name}{!!c.private && <span className="sr"> (privado)</span>}</span>
+            {!!unread[c.id] && <b className="badge">{unread[c.id]}</b>}
+            {!!here.length && <>
+              <span className="count">{here.length} dentro</span>
+              <Stack people={here} />
+              <span className="go">{callId === c.id ? 'Estás dentro' : 'Unirme'}</span>
+            </>}
+          </button>
+          {admin && <button className="icon remove" aria-label={`Editar ${c.name}`} onClick={() => onEdit(c)}><Icon name="edit" size={16} /></button>}
+        </div>
+      </li>
+    )
+  }
+
+  const loose = channels.filter((c) => !categories.some((g) => g.id === c.categoryId))
+  return (
+    <>
+      {!!(loose.length || admin) && <section {...drop((id) => { if (id) onLayout(moveChannel(categories, channels, id, null)) })}>
+        {admin && <header><h2>Sin categoría</h2>
+          <button className="icon" aria-label="Crear canal sin categoría" onClick={() => onAdd(null)}><Icon name="plus" size={18} /></button></header>}
+        <ul>{loose.map((c, i) => row(c, loose, i))}</ul>
+      </section>}
+      {categories.map((g) => {
+        const all = channels.filter((c) => c.categoryId === g.id)
+        const open = !closed.includes(g.id)
+        // Collapsed still shows where you are, what is unread and who is talking.
+        const shown = open ? all : all.filter((c) => c.id === current || c.id === callId || unread[c.id] || inside(c.id).length)
+        return (
+          <section key={g.id} aria-label={g.name} {...drop((id, category) => {
+            if (id) onLayout(moveChannel(categories, channels, id, g.id))
+            else if (category && category !== g.id) onLayout(moveCategory(categories, channels, category, g.id))
+          })}>
+            <header {...drag('category', g.id)}>
+              <h2><button className="fold" aria-expanded={open} onClick={() => toggle(g.id)}><Icon name="down" size={14} />{g.name}</button></h2>
+              {admin && <span>
+                <button className="icon" aria-label={`Editar categoría ${g.name}`} onClick={() => onEditCategory(g)}><Icon name="edit" size={16} /></button>
+                <button className="icon" aria-label={`Crear canal en ${g.name}`} onClick={() => onAdd(g.id)}><Icon name="plus" size={18} /></button>
+              </span>}
+            </header>
+            <ul>{shown.map((c, i) => row(c, shown, i))}</ul>
+          </section>
+        )
+      })}
+    </>
+  )
+}

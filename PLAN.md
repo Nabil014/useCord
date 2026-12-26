@@ -53,13 +53,13 @@ SQLite basta para una empresa en un solo servidor. Se pasaría a PostgreSQL solo
 Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Docker y `npm run livekit`).
 
 ## Etapa 2. Canales y permisos
-- [ ] 8. Categorías plegables con texto y voz mezclados
-- [ ] 9. Cambiar nombres y ordenar arrastrando
-- [ ] 10. Roles por equipo
-- [ ] 11. Canales privados, protegidos en mensajes, archivos, avisos, presencia y llamadas
-- [ ] 12. Pruebas automáticas de acceso a canales ajenos
-- [ ] 13. Límite de personas y de pantallas por sala
-- [ ] 14. Salas temporales
+- [x] 8. Categorías plegables con texto y voz mezclados
+- [x] 9. Cambiar nombres y ordenar arrastrando
+- [x] 10. Roles por equipo
+- [x] 11. Canales privados, protegidos en mensajes, archivos, avisos, presencia y llamadas
+- [x] 12. Pruebas automáticas de acceso a canales ajenos
+- [x] 13. Límite de personas y de pantallas por sala
+- [x] 14. Salas temporales
 
 **Listo cuando:** la estructura de useTeam está replicada y nadie ve un canal ajeno.
 

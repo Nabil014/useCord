@@ -15,6 +15,9 @@ const paths = {
   leave: <><path d="M13 4.5H7.5a2.5 2.5 0 0 0-2.5 2.5v10a2.5 2.5 0 0 0 2.5 2.5H13M10.5 12H20.5M16.5 8l4 4-4 4"/></>,
   file: <><path d="M13.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9zM13.5 3.5V9H19"/></>,
   right: <><path d="M5 12h14M13 6l6 6-6 6"/></>,
+  down: <><path d="m6 9 6 6 6-6"/></>,
+  lock: <><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></>,
+  edit: <><path d="M4 20l1-4L16 5a2.1 2.1 0 0 1 3 3L8 19zM14 7l3 3"/></>,
 }
 
 export function Icon({ name, size = 20 }: { name: keyof typeof paths; size?: number }) {
