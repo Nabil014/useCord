@@ -199,7 +199,7 @@ export function Call({ channelId, name, visible, onShow, onLeave }: CallProps) {
       systemAudio: 'include',
       surfaceSwitching: 'include',
     }, {
-      videoCodec: 'h264', // Encoded by the graphics hardware on most computers, which 60 fps needs.
+      videoCodec: 'h264', // Can use the graphics hardware; check the encoder on each platform (see test/load.ts).
       screenShareEncoding: { maxBitrate: q.rate, maxFramerate: q.fps },
       // A lighter copy for people on slow connections.
       screenShareSimulcastLayers: [new VideoPreset(1280, 720, 1.5 * M, Math.min(30, q.fps))],

@@ -8,7 +8,7 @@ Primero la web. El escritorio (Tauri 2) viene después y reutiliza la misma inte
 
 | Parte | Tecnología | Estado |
 |---|---|---|
-| Lenguaje | TypeScript | Migrar desde JavaScript |
+| Lenguaje | TypeScript | En uso |
 | Interfaz | React + Vite, CSS propio | En uso |
 | Arrastrar y ordenar | dnd-kit | Añadir |
 | Menús y diálogos accesibles | Radix UI | Añadir |
@@ -17,7 +17,7 @@ Primero la web. El escritorio (Tauri 2) viene después y reutiliza la misma inte
 | Voz, cámara y pantalla | LiveKit | En uso |
 | Base de datos | SQLite | En uso |
 | Búsqueda | SQLite FTS5 | Añadir |
-| Validación de datos | Zod | Añadir |
+| Validación de datos | Zod | En uso |
 | Notificaciones | Web Push | Añadir |
 | Pruebas | node:test + Playwright | En uso |
 | Publicación | Docker Compose + Caddy (HTTPS) | Añadir al final |
@@ -28,18 +28,29 @@ SQLite basta para una empresa en un solo servidor. Se pasaría a PostgreSQL solo
 ## Ya hecho
 - [x] Cuentas por invitación, chat en vivo y archivos
 - [x] Voz, cámara y pantalla compartida entre 2 usuarios simulados en Chrome
-- [~] Crear y borrar canales, expulsar miembros, historial y no leídos
+- [x] Crear y borrar canales, expulsar miembros, historial y no leídos
 
 ## Etapa 1. Base y video
-- [ ] 1. Migrar a TypeScript y validar los datos con Zod
-- [ ] 2. Cambios de base de datos versionados (migraciones)
-- [ ] 3. Probar en el navegador lo marcado con `[~]`
-- [ ] 4. Sala con 100 participantes simulados
-- [ ] 5. Pantalla real en 1080p y 1440p a 60 fps
-- [ ] 6. De 1 a 3 pantallas a la vez; medir CPU y ancho de banda
-- [ ] 7. Probar en Edge, Firefox y Safari
+- [x] 1. Migrar a TypeScript y validar los datos con Zod
+- [x] 2. Cambios de base de datos versionados (migraciones)
+- [x] 3. Probar en el navegador canales, expulsión, historial y no leídos
+- [x] 4. Sala con 100 participantes simulados
+- [~] 5. 1080p y 1440p a 60 fps: logrado compartiendo una pestaña animada; falta una pantalla real
+- [x] 6. De 1 a 3 pantallas a la vez; medir CPU y ancho de banda
+- [ ] 7. Probar en Edge, Firefox y Safari (no están instalados o falta permitir su automatización)
 
-**Listo cuando:** las llamadas son estables y sabemos qué servidor hace falta.
+### Resultados (26 dic 2026, MacBook con Apple M5, todo en local, Chrome sin ventana)
+| Prueba | Resultado |
+|---|---|
+| 100 personas, 98 con cámara | Las 7 páginas cargan; cada espectador descarga 15 cámaras, 2,4 Mbps |
+| Juegos (1080p60) y Máxima (1440p60), movimiento suave | 60 fps, 1,7 a 1,9 Mbps |
+| Imagen de ruido (peor caso) | Cae a 7–17 fps: la codificación fue por software (OpenH264) |
+| Texto (1440p15) | 15 fps, 0,2 Mbps |
+| 3 pantallas con 96 espectadores simulados | 451 Mbps (mínimo, no todos piden calidad completa); LiveKit usa cerca de 1 núcleo |
+
+**Servidor:** el inicial (8 núcleos, 32 GB, 1 Gbps) alcanza para el uso normal. El límite es la red, no el procesador: 100 personas viendo una pantalla al máximo de 1080p60 serían unos 900 Mbps.
+
+Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Docker y `npm run livekit`).
 
 ## Etapa 2. Canales y permisos
 - [ ] 8. Categorías plegables con texto y voz mezclados

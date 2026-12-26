@@ -15,7 +15,8 @@
     "dev:web": "vite",
     "test": "node --test test/*.test.ts",
     "test:e2e": "node --env-file=.env test/e2e.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:load": "node --env-file=.env test/load.ts"
   },
   "dependencies": {
     "express": "^5.3.0",
