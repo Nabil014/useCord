@@ -1,0 +1,258 @@
+import { ConnectionState, DisconnectReason, Room, RoomEvent, Track, VideoPreset, VideoPresets } from 'livekit-client'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { api } from './api.js'
+import { columns, keepOrder, promote } from './layout.js'
+
+const { Camera, Microphone, ScreenShare, ScreenShareAudio } = Track.Source
+const M = 1_000_000
+
+// `motion` keeps the frame rate and gives up sharpness when bandwidth runs short; `detail` is the reverse.
+export const SCREEN = {
+  text: { label: 'Texto y código · 1440p, 15 fps', width: 2560, height: 1440, fps: 15, rate: 5 * M, hint: 'detail' },
+  hd: { label: 'Normal · 1080p, 30 fps', width: 1920, height: 1080, fps: 30, rate: 5 * M, hint: 'detail' },
+  game: { label: 'Juegos y video · 1080p, 60 fps', width: 1920, height: 1080, fps: 60, rate: 9 * M, hint: 'motion' },
+  max: { label: 'Máxima · 1440p, 60 fps', width: 2560, height: 1440, fps: 60, rate: 15 * M, hint: 'motion' },
+}
+
+const REASONS = {
+  [DisconnectReason.DUPLICATE_IDENTITY]: 'Entraste a esta sala desde otra ventana.',
+  [DisconnectReason.PARTICIPANT_REMOVED]: 'Te han sacado de la sala.',
+  [DisconnectReason.ROOM_DELETED]: 'La sala se ha borrado.',
+}
+
+function Media({ track, muted, className }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!track) return
+    const el = ref.current
+    track.attach(el)
+    return () => { track.detach(el) }
+  }, [track])
+  return track?.kind === 'audio' ? <audio ref={ref} autoPlay /> : <video ref={ref} className={className} autoPlay playsInline muted={muted} />
+}
+
+function Tile({ participant: p, local }) {
+  const camera = p.getTrackPublication(Camera)
+  const mic = p.getTrackPublication(Microphone)
+  const on = camera && !camera.isMuted
+  const name = p.name || p.identity
+  return (
+    <figure className={'tile' + (p.isSpeaking ? ' speaking' : '')}>
+      {on && camera.track ? <Media track={camera.track} muted className={local ? 'mirror' : ''} /> : <span className="initial" aria-hidden="true">{(name[0] ?? '?').toUpperCase()}</span>}
+      <figcaption>{(!mic || mic.isMuted) && <span className="muted">Sin micro</span>}{name}{local && ' (tú)'}</figcaption>
+    </figure>
+  )
+}
+
+/** What is really being sent or received, not what was asked for. */
+function Quality({ track }) {
+  const [text, setText] = useState('')
+  useEffect(() => {
+    let last = null
+    const timer = setInterval(async () => {
+      const report = await track.getRTCStatsReport?.()
+      if (!report) return
+      let best = null, bytes = 0, at = 0
+      for (const s of report.values()) {
+        if ((s.type !== 'outbound-rtp' && s.type !== 'inbound-rtp') || s.kind !== 'video') continue
+        bytes += s.bytesSent ?? s.bytesReceived ?? 0
+        at = s.timestamp
+        if (s.frameHeight && (!best || s.frameHeight > best.frameHeight)) best = s
+      }
+      const rate = last && at > last.at ? ((bytes - last.bytes) * 8) / (at - last.at) / 1000 : null
+      last = { bytes, at }
+      if (best && rate !== null) setText(`${best.frameWidth}×${best.frameHeight} · ${Math.round(best.framesPerSecond ?? 0)} fps · ${Math.max(0, rate).toFixed(1)} Mbps`)
+    }, 2000)
+    return () => clearInterval(timer)
+  }, [track])
+  return text && <span className="quality">{text}</span>
+}
+
+export function Call({ channelId, name, visible, onShow, onLeave }) {
+  // Dynacast stops sending the sizes nobody watches; adaptiveStream asks for the size each tile needs.
+  const room = useMemo(() => new Room({
+    adaptiveStream: { pixelDensity: 'screen' },
+    dynacast: true,
+    audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
+    publishDefaults: { videoEncoding: VideoPresets.h720.encoding, videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360] },
+  }), [])
+  const [, refresh] = useState(0)
+  const [order, setOrder] = useState([])
+  const [page, setPage] = useState(0)
+  const [perPage, setPerPage] = useState(() => Number(localStorage.perPage) || (innerWidth < 700 ? 4 : 16))
+  const [preset, setPreset] = useState(() => (SCREEN[localStorage.screen] ? localStorage.screen : 'game'))
+  const [screenId, setScreenId] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [area, setArea] = useState({ width: 1, height: 1 })
+  const grid = useRef(null), stage = useRef(null)
+  const lastSpoke = useRef({})
+  const firstPage = useRef(perPage)
+
+  useEffect(() => {
+    let stopped = false, queued = false
+    // Big calls fire many events at once: draw them together.
+    const update = () => {
+      if (queued) return
+      queued = true
+      setTimeout(() => {
+        queued = false
+        if (stopped) return
+        setOrder((o) => keepOrder(o, [...room.remoteParticipants.keys()]))
+        refresh((n) => n + 1)
+      }, 100)
+    }
+    const E = RoomEvent
+    for (const e of [E.ParticipantConnected, E.ParticipantDisconnected, E.TrackPublished, E.TrackUnpublished, E.TrackSubscribed,
+      E.TrackUnsubscribed, E.TrackMuted, E.TrackUnmuted, E.LocalTrackPublished, E.LocalTrackUnpublished,
+      E.ConnectionStateChanged, E.AudioPlaybackStatusChanged]) room.on(e, update)
+    room.on(E.ActiveSpeakersChanged, (speakers) => {
+      const ids = speakers.filter((p) => !p.isLocal).map((p) => p.identity)
+      for (const id of ids) lastSpoke.current[id] = Date.now()
+      setOrder((o) => promote(o, ids, lastSpoke.current, firstPage.current))
+      update()
+    })
+    room.on(E.Disconnected, (reason) => {
+      if (!stopped) onLeave(REASONS[reason] ?? (reason === DisconnectReason.CLIENT_INITIATED ? '' : 'Se perdió la conexión con la sala.'))
+    })
+    ;(async () => {
+      try {
+        const { url, token } = await api(`/voice/${channelId}/token`, { method: 'POST' })
+        if (stopped) return
+        // Subscriptions are chosen below, so a call of 100 doesn't download 100 cameras.
+        await room.connect(url, token, { autoSubscribe: false })
+        if (stopped) return room.disconnect()
+        update()
+      } catch (e) {
+        if (!stopped) onLeave(`No se pudo entrar a la sala: ${e.message}`)
+        return
+      }
+      try { await room.localParticipant.setMicrophoneEnabled(true) } catch (e) {
+        if (!stopped) setError(e.name === 'NotAllowedError' ? 'Sin permiso para el micrófono: puedes escuchar, pero no hablar.' : `No se pudo usar el micrófono: ${e.message}`)
+      }
+      update()
+    })()
+    return () => { stopped = true; room.disconnect() }
+  }, [room, channelId])
+
+  const everyone = [room.localParticipant, ...order.map((id) => room.remoteParticipants.get(id)).filter(Boolean)]
+  const screens = everyone.filter((p) => p.getTrackPublication(ScreenShare))
+  const shown = screens.find((p) => p.identity === screenId) ?? screens[0]
+  const screenPub = shown?.getTrackPublication(ScreenShare)
+  const tiles = shown ? Math.min(perPage, 6) : perPage
+  firstPage.current = tiles - 1 // You always have the first tile.
+  const pages = Math.max(1, Math.ceil(everyone.length / tiles))
+  const at = Math.min(page, pages - 1)
+  const onPage = everyone.slice(at * tiles, (at + 1) * tiles)
+
+  // Everyone's microphone, the cameras on this page, and the one screen being watched.
+  useEffect(() => {
+    const cameras = new Set(visible ? onPage.map((p) => p.identity) : [])
+    for (const p of room.remoteParticipants.values()) {
+      for (const pub of p.trackPublications.values()) {
+        const watching = p.identity === shown?.identity
+        const want = pub.source === Camera ? cameras.has(p.identity)
+          : pub.source === ScreenShare ? visible && watching
+            : pub.source === ScreenShareAudio ? watching : true
+        if (pub.isDesired !== want) pub.setSubscribed(want)
+      }
+    }
+  })
+
+  useEffect(() => {
+    if (!grid.current) return
+    const watch = new ResizeObserver(([e]) => setArea({ width: e.contentRect.width, height: e.contentRect.height }))
+    watch.observe(grid.current)
+    return () => watch.disconnect()
+  }, [])
+
+  const act = useCallback(async (work, what) => {
+    setBusy(true)
+    setError('')
+    try { await work() } catch (e) {
+      if (!(what === 'la pantalla' && e.name === 'NotAllowedError')) { // The person closed the picker.
+        setError(e.name === 'NotAllowedError' ? `El navegador no tiene permiso para usar ${what}.` : `No se pudo usar ${what}: ${e.message}`)
+      }
+    }
+    setBusy(false)
+    refresh((n) => n + 1)
+  }, [])
+
+  const me = room.localParticipant
+  const sharing = me.isScreenShareEnabled
+  const share = () => {
+    const q = SCREEN[preset]
+    return me.setScreenShareEnabled(!sharing, {
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      resolution: { width: q.width, height: q.height, frameRate: q.fps },
+      contentHint: q.hint,
+      systemAudio: 'include',
+      surfaceSwitching: 'include',
+    }, {
+      videoCodec: 'h264', // Encoded by the graphics hardware on most computers, which 60 fps needs.
+      screenShareEncoding: { maxBitrate: q.rate, maxFramerate: q.fps },
+      // A lighter copy for people on slow connections.
+      screenShareSimulcastLayers: [new VideoPreset(1280, 720, 1.5 * M, Math.min(30, q.fps))],
+      degradationPreference: q.hint === 'motion' ? 'maintain-framerate' : 'maintain-resolution',
+      audioPreset: { maxBitrate: 128_000 }, dtx: false, forceStereo: true,
+    })
+  }
+
+  const state = room.state
+  const audio = [...room.remoteParticipants.values()].flatMap((p) => [...p.trackPublications.values()]).filter((t) => t.kind === 'audio' && t.track)
+  const controls = (
+    <div className="controls">
+      <button aria-pressed={me.isMicrophoneEnabled} disabled={busy} onClick={() => act(() => me.setMicrophoneEnabled(!me.isMicrophoneEnabled), 'el micrófono')}>
+        {me.isMicrophoneEnabled ? 'Silenciar' : 'Activar micro'}
+      </button>
+      {visible && <>
+        <button aria-pressed={me.isCameraEnabled} disabled={busy} onClick={() => act(() => me.setCameraEnabled(!me.isCameraEnabled), 'la cámara')}>
+          {me.isCameraEnabled ? 'Apagar cámara' : 'Encender cámara'}
+        </button>
+        <span className="share">
+          <button aria-pressed={sharing} disabled={busy} onClick={() => act(share, 'la pantalla')}>{sharing ? 'Dejar de compartir' : 'Compartir pantalla'}</button>
+          <select aria-label="Calidad de la pantalla compartida" value={preset} disabled={sharing} onChange={(e) => { setPreset(e.target.value); localStorage.screen = e.target.value }}>
+            {Object.entries(SCREEN).map(([id, q]) => <option key={id} value={id}>{q.label}</option>)}
+          </select>
+        </span>
+      </>}
+      <button className="danger" onClick={() => onLeave()}>Salir</button>
+    </div>
+  )
+
+  return (
+    <div className={'call' + (visible ? '' : ' docked')}>
+      {audio.map((t) => <Media key={t.trackSid} track={t.track} />)}
+      {error && <p className="notice" role="alert">{error}<button className="icon" aria-label="Cerrar aviso" onClick={() => setError('')}>×</button></p>}
+      {!room.canPlaybackAudio && <button className="primary" onClick={() => room.startAudio()}>Activar el sonido</button>}
+      {!visible && <button className="link" onClick={onShow}>En llamada: {name}</button>}
+      {visible && state !== ConnectionState.Connected && <p className="status" role="status">{state === ConnectionState.Reconnecting ? 'Reconectando la llamada…' : 'Conectando…'}</p>}
+      {visible && shown && (
+        <div className="stage" ref={stage}>
+          {screenPub.track && <><Media key={screenPub.trackSid} track={screenPub.track} muted /><Quality key={'q' + screenPub.trackSid} track={screenPub.track} /></>}
+          <div className="stage-bar">
+            {screens.length > 1
+              ? <select aria-label="Pantalla que ves" value={shown.identity} onChange={(e) => setScreenId(e.target.value)}>
+                {screens.map((p) => <option key={p.identity} value={p.identity}>Pantalla de {p.name}</option>)}
+              </select>
+              : <span>Pantalla de {shown.name}</span>}
+            <button onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current.requestFullscreen())}>Pantalla completa</button>
+          </div>
+        </div>
+      )}
+      <div className={'grid' + (shown ? ' strip' : '')} ref={grid} hidden={!visible}
+        style={{ '--cols': shown ? onPage.length : columns(onPage.length, area.width, area.height), '--rows': shown ? 1 : Math.ceil(onPage.length / columns(onPage.length, area.width, area.height)) }}>
+        {visible && onPage.map((p) => <Tile key={p.identity} participant={p} local={p === me} />)}
+      </div>
+      {visible && <div className="pager">
+        <span>{everyone.length} en la sala</span>
+        {pages > 1 && <><button disabled={at === 0} onClick={() => setPage(at - 1)}>Anterior</button><span>{at + 1} de {pages}</span><button disabled={at === pages - 1} onClick={() => setPage(at + 1)}>Siguiente</button></>}
+        <label>Cámaras por página <select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(0); localStorage.perPage = e.target.value }}>
+          {[4, 9, 16, 25].map((n) => <option key={n}>{n}</option>)}
+        </select></label>
+      </div>}
+      {controls}
+    </div>
+  )
+}
