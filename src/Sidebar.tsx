@@ -2,7 +2,10 @@
 import { useState, type DragEvent } from 'react'
 import type { Category, Channel, Member, Unread } from '../shared/schema.ts'
 import { Icon } from './Icon.tsx'
-import { Stack } from './Person.tsx'
+import { Avatar } from './Person.tsx'
+
+/** What the call you are in knows about each person. */
+export interface Live { muted: boolean; speaking: boolean; sharing: boolean }
 
 const closedBefore = (): string[] => { try { return JSON.parse(localStorage.collapsed ?? '[]') } catch { return [] } }
 
@@ -23,11 +26,13 @@ export function moveCategory(categories: Category[], channels: Channel[], id: st
 interface Props {
   categories: Category[]; channels: Channel[]; admin: boolean; current: string | undefined; callId: string | null
   unread: Record<string, Unread>; inside: (channelId: string) => Member[]
+  /** By person, only for the room you are in. */
+  live: Record<string, Live>
   onOpen: (c: Channel) => void; onChat: (c: Channel) => void; onEdit: (c: Channel) => void; onAdd: (categoryId: string | null) => void
   onEditCategory: (g: Category) => void; onLayout: (layout: Layout) => void
 }
 
-export function Sidebar({ categories, channels, admin, current, callId, unread, inside, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
+export function Sidebar({ categories, channels, admin, current, callId, unread, inside, live, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
   const [closed, setClosed] = useState(closedBefore)
   const toggle = (id: string) => setClosed((list) => {
     const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
@@ -51,7 +56,7 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
     const here = c.type === 'voice' ? inside(c.id) : []
     return (
       <li key={c.id} {...drag('channel', c.id)} {...drop((id) => { if (id && id !== c.id) onLayout(moveChannel(categories, channels, id, c.categoryId, c.id)) })}>
-        <div className={'channel' + (current === c.id ? ' active' : '') + (here.length ? ' live' : '')}>
+        <div className={'channel' + (current === c.id ? ' active' : '')}>
           <button onClick={() => onOpen(c)} aria-current={current === c.id ? 'page' : undefined}
             aria-keyshortcuts={admin ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
             onKeyDown={(e) => { // Reordering without a mouse.
@@ -63,16 +68,21 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
             }}>
             <Icon name={c.private ? 'lock' : c.type === 'text' ? 'hash' : 'voice'} size={18} />
             <span className="name">{c.name}{!!c.private && <span className="sr"> (privado)</span>}</span>
-            {!!unread[c.id]?.count && <b className="badge">{!!unread[c.id]!.mentions && '@ '}{unread[c.id]!.count}</b>}
-            {!!here.length && <>
-              <span className="count">{here.length} dentro</span>
-              <Stack people={here} />
-              <span className="go">{callId === c.id ? 'Estás dentro' : 'Unirme'}</span>
-            </>}
+            {!!unread[c.id]?.count && <b className={'badge' + (unread[c.id]!.mentions ? '' : ' quiet')}>{!!unread[c.id]!.mentions && '@ '}{unread[c.id]!.count}</b>}
           </button>
           {c.type === 'voice' && <button className="icon remove peek" aria-label={`Abrir chat de ${c.name}`} title="Abrir chat" onClick={() => onChat(c)}><Icon name="chat" size={16} /></button>}
           {admin && <button className="icon remove" aria-label={`Editar ${c.name}`} onClick={() => onEdit(c)}><Icon name="edit" size={16} /></button>}
         </div>
+        {!!here.length && <ul className="inside" aria-label={`En ${c.name}`}>{here.map((m) => {
+          const now = callId === c.id ? live[m.id] : undefined
+          return (
+            <li key={m.id} className={now?.speaking ? 'speaking' : ''}>
+              <Avatar id={m.id} name={m.name} /><span className="name">{m.name}</span>
+              {now?.sharing && <b className="on-air">En vivo</b>}
+              {now?.muted && <span role="img" aria-label="Sin micro"><Icon name="micOff" size={16} /></span>}
+            </li>
+          )
+        })}</ul>}
       </li>
     )
   }

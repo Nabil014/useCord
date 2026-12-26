@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
 import type { Channel, Member, Message, User } from '../shared/schema.ts'
 import { api, messageOf, size, upload } from './api.ts'
 import type { Subscribe } from './App.tsx'
 import { Icon } from './Icon.tsx'
 import { MessageView } from './Message.tsx'
+
+const day = new Intl.DateTimeFormat('es', { dateStyle: 'long' })
 
 interface Props {
   channel: Channel; user: User; members: Member[]; maxUpload: number; subscribe: Subscribe
@@ -151,9 +153,13 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
         {messages?.length === 0 && <p className="empty">Aún no hay mensajes. Escribe el primero.</p>}
         {messages?.map((m, i) => {
           const prev = messages[i - 1]
-          return <MessageView key={m.id} m={m} same={prev?.userId === m.userId && m.created - prev.created < 300_000} user={user}
-            canDelete={m.userId === user.id || (!!user.admin && !channel.direct)} focused={focused === m.id} nameOf={nameOf}
-            onReply={() => { setReplying(m); area.current?.focus() }} onJump={jump} onError={(e) => setError(messageOf(e))} />
+          const newDay = !prev || day.format(prev.created) !== day.format(m.created)
+          return <Fragment key={m.id}>
+            {newDay && <p className="day"><span>{day.format(m.created)}</span></p>}
+            <MessageView m={m} same={!newDay && prev.userId === m.userId && m.created - prev.created < 300_000} user={user}
+              canDelete={m.userId === user.id || (!!user.admin && !channel.direct)} focused={focused === m.id} nameOf={nameOf}
+              onReply={() => { setReplying(m); area.current?.focus() }} onJump={jump} onError={(e) => setError(messageOf(e))} />
+          </Fragment>
         })}
       </div>
       {replying && <p className="attached"><Icon name="reply" /><span>Respondiendo a <b>{replying.author}</b>: {(replying.text || replying.fileName || '').slice(0, 80)}</span>
@@ -188,7 +194,7 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
             if (e.key === 'Escape') setReplying(null)
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e)
           }} />
-        <button className="primary square" aria-label="Enviar" title="Enviar" disabled={progress !== null || (!text.trim() && !file)}><Icon name="send" size={22} /></button>
+        <button className="square send" aria-label="Enviar" title="Enviar" disabled={progress !== null || (!text.trim() && !file)}><Icon name="send" size={22} /></button>
       </form>
     </div>
   )

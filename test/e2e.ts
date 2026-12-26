@@ -266,7 +266,7 @@ try {
   await ana.getByRole('button', { name: 'Mensaje a Beto' }).click({ force: true })
   await ana.getByPlaceholder('Mensaje a Beto').waitFor()
   await write(ana, 'Solo para ti')
-  const talks = beto.getByRole('region', { name: 'Mensajes privados' })
+  const talks = beto.getByRole('list', { name: 'Mensajes sin leer' })
   await talks.locator('.badge', { hasText: '1' }).waitFor()
   await beto.reload() // What you haven't read waits for you.
   await talks.locator('.badge', { hasText: '1' }).waitFor()
@@ -274,6 +274,9 @@ try {
   await beto.getByText('Solo para ti').waitFor()
   step('mensajes privados')
   if (shots) await beto.screenshot({ path: join(shots, 'dm.png') })
+  // The sidebar follows the conversation: back to the team's channels.
+  const team = (p: typeof ana) => p.getByRole('button', { name: 'useCord', exact: true }).click()
+  for (const p of [ana, beto]) await team(p)
   await beto.getByRole('button', { name: /general/ }).first().click()
   await beto.locator('article').last().hover()
   if (shots) await beto.screenshot({ path: join(shots, 'chat.png') })
@@ -338,6 +341,7 @@ try {
   await hang(ana)
   step('silenciar, mover y sacar')
 
+  await ana.getByRole('button', { name: 'Mensajes privados' }).click()
   await ana.getByRole('region', { name: 'Mensajes privados' }).getByRole('button', { name: /Beto/ }).click()
   await open(ana, 'Llamar')
   await heard(beto, 'ring')

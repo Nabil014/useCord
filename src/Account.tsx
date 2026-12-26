@@ -4,7 +4,8 @@ import type { LogEntry, Member } from '../shared/schema.ts'
 import { Dialog } from './Admin.tsx'
 import { api, messageOf } from './api.ts'
 import { time } from './Message.tsx'
-import { Avatar } from './Person.tsx'
+import { Icon } from './Icon.tsx'
+import { Avatar, personStyle } from './Person.tsx'
 import { play, setSounds, soundsOn } from './sounds.ts'
 
 /** A form of its own inside the dialog, with its own result message. */
@@ -53,8 +54,9 @@ function Photo({ me }: { me: Member }) {
     } catch (e) { setError(e instanceof DOMException ? 'Ese archivo no es una imagen.' : messageOf(e)) }
   }
   return (
-    <div className="photo">
+    <div className="photo" style={personStyle(me.id)}>
       <Avatar id={me.id} name={me.name} />
+      <strong>{me.name}</strong>
       <button type="button" onClick={() => picker.current!.click()}>Cambiar foto</button>
       {!!me.avatar && <button type="button" onClick={() => api('/me/avatar', { method: 'DELETE' }).catch((e) => setError(messageOf(e)))}>Quitar</button>}
       <input type="file" hidden ref={picker} accept="image/png,image/jpeg,image/webp" aria-label="Foto de perfil"
@@ -108,16 +110,22 @@ export function AccountDialog({ me, onClose }: { me: Member; onClose: () => void
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current!.showModal() }, [])
   const [sounds, setOn] = useState(soundsOn)
+  const go = (title: string) => ref.current!.querySelector(`[aria-label="${title}"]`)?.scrollIntoView({ block: 'start' })
   return (
     <dialog ref={ref} className="account" onClose={onClose} aria-label="Mi cuenta">
+      <div className="sections">
+        <strong>Ajustes</strong>
+        {['Perfil', 'Sonidos', 'Contraseña', 'Verificación en dos pasos'].map((title) => <button key={title} type="button" onClick={() => go(title)}>{title}</button>)}
+      </div>
+      <div className="settings">
       <h2>Mi cuenta</h2>
       <Photo me={me} />
-      <label className="check"><input type="checkbox" checked={sounds} onChange={(e) => { setSounds(e.target.checked); setOn(e.target.checked); play('join') }} />Sonidos en este navegador</label>
       <Section title="Perfil" submit="Guardar perfil" done="Perfil guardado."
         onSubmit={(data) => api('/me', { method: 'PATCH', body: { name: data.get('name'), status: data.get('status') } })}>
         <label>Nombre<input name="name" defaultValue={me.name} required maxLength={32} autoComplete="username" /></label>
         <label>Estado<input name="status" defaultValue={me.status} maxLength={80} placeholder="En qué estás" /></label>
       </Section>
+      <div className="sounds" role="group" aria-label="Sonidos"><h3>Sonidos</h3><label className="check"><input type="checkbox" checked={sounds} onChange={(e) => { setSounds(e.target.checked); setOn(e.target.checked); play('join') }} />Sonidos en este navegador</label></div>
       <Section title="Contraseña" submit="Cambiar contraseña" done="Contraseña cambiada. Se cerraron tus otras sesiones."
         onSubmit={async (data, form) => {
           await api('/me/password', { method: 'POST', body: { current: data.get('current'), next: data.get('next') } })
@@ -127,7 +135,8 @@ export function AccountDialog({ me, onClose }: { me: Member; onClose: () => void
         <label>Contraseña nueva<input name="next" type="password" autoComplete="new-password" required minLength={8} /></label>
       </Section>
       <TwoStep on={!!me.twoStep} />
-      <button type="button" onClick={onClose}>Cerrar</button>
+      </div>
+      <button type="button" className="close" aria-label="Cerrar" title="Cerrar" onClick={onClose}><Icon name="close" /></button>
     </dialog>
   )
 }

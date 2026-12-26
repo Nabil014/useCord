@@ -7,8 +7,9 @@ import type { Channel } from '../shared/schema.ts'
 import { api, messageOf } from './api.ts'
 import { applyVolume, DevicesDialog, keyName, PeopleDialog, type PushToTalk } from './CallDialogs.tsx'
 import { Icon } from './Icon.tsx'
-import { columns, keepOrder, promote } from './layout.ts'
-import { personStyle } from './Person.tsx'
+import { keepOrder, promote, tileWidth } from './layout.ts'
+import { Avatar, personStyle } from './Person.tsx'
+import type { Live } from './Sidebar.tsx'
 import { play } from './sounds.ts'
 import { publishMuted, usePushToTalk } from './usePushToTalk.ts'
 
@@ -60,7 +61,7 @@ function Tile({ participant: p, local }: { participant: Participant; local: bool
   const name = p.name || p.identity
   return (
     <figure className={'tile' + (p.isSpeaking ? ' speaking' : '')} style={personStyle(p.identity)}>
-      {on && camera.track ? <Media track={camera.track as RemoteTrack} muted className={local ? 'mirror' : ''} /> : <span className="initial" aria-hidden="true">{(name[0] ?? '?').toUpperCase()}</span>}
+      {on && camera.track ? <Media track={camera.track as RemoteTrack} muted className={local ? 'mirror' : ''} /> : <Avatar id={p.identity} name={name} />}
       <figcaption>{(!mic || mic.isMuted) && <span className="muted" role="img" aria-label="Sin micro"><Icon name="micOff" size={15} /></span>}{name}{local && ' (tú)'}</figcaption>
     </figure>
   )
@@ -95,6 +96,8 @@ function Stats({ track }: { track: LocalTrack | RemoteTrack }) {
 
 interface CallProps {
   channelId: string; name: string; visible: boolean; onShow: () => void; onLeave: (message?: string) => void
+  /** Who is talking, muted or sharing, for the channel list. */
+  onPeople: (people: Record<string, Live>) => void
   /** Administrators moderate, except in private calls. */
   moderate: boolean
   /** Where a moderator can move people. */
@@ -104,7 +107,7 @@ interface CallProps {
 const saved = (kind: MediaDeviceKind): string | undefined => localStorage[kind] || undefined
 const savedPtt = (): PushToTalk => ({ enabled: localStorage.ptt === '1', key: localStorage.pttKey || 'Space' })
 
-export function Call({ channelId, name, visible, onShow, onLeave, moderate, rooms }: CallProps) {
+export function Call({ channelId, name, visible, onShow, onLeave, onPeople, moderate, rooms }: CallProps) {
   // Dynacast stops sending the sizes nobody watches; adaptiveStream asks for the size each tile needs.
   const room = useMemo(() => new Room({
     adaptiveStream: { pixelDensity: 'screen' },
@@ -220,6 +223,10 @@ export function Call({ channelId, name, visible, onShow, onLeave, moderate, room
 
   useEffect(() => { for (const p of room.remoteParticipants.values()) applyVolume(p) })
 
+  const people = JSON.stringify(Object.fromEntries(everyone.filter((p) => p.identity).map((p): [string, Live] => [p.identity,
+    { muted: !p.isMicrophoneEnabled, speaking: p.isSpeaking, sharing: !!p.getTrackPublication(ScreenShare) }])))
+  useEffect(() => onPeople(JSON.parse(people)), [people])
+
   // Everyone's microphone, the cameras on this page, and the one screen being watched.
   useEffect(() => {
     const cameras = new Set(visible ? onPage.map((p) => p.identity) : [])
@@ -308,7 +315,7 @@ export function Call({ channelId, name, visible, onShow, onLeave, moderate, room
         <button {...named('Personas en la sala')} onClick={() => setDialog('people')}><Icon name="users" size={23} /></button>
         <button {...named('Dispositivos')} onClick={() => setDialog('devices')}><Icon name="settings" size={23} /></button>
       </>}
-      <button className="danger" {...named('Salir')} onClick={() => onLeave()}><Icon name="leave" size={23} /></button>
+      <button className="danger" {...named('Salir')} onClick={() => onLeave()}><Icon name="hang" size={23} /></button>
     </div>
   )
 
@@ -317,7 +324,7 @@ export function Call({ channelId, name, visible, onShow, onLeave, moderate, room
       {audio.map((t) => <Media key={t.trackSid} track={t.track as RemoteTrack} />)}
       {error && <p className="notice" role="alert">{error}<button className="icon" aria-label="Cerrar aviso" onClick={() => setError('')}><Icon name="close" size={16} /></button></p>}
       {!room.canPlaybackAudio && <button className="primary" onClick={() => room.startAudio()}>Activar el sonido</button>}
-      {!visible && <button className="back" onClick={onShow}><Icon name="voice" />En llamada: {name}</button>}
+      {!visible && <button className="back" onClick={onShow}><Icon name="bars" /><span>En llamada: {name}</span></button>}
       {visible && state !== ConnectionState.Connected && <p className="status" role="status">{state === ConnectionState.Reconnecting ? 'Reconectando la llamada…' : 'Conectando…'}</p>}
       <div className={'view' + (shown ? ' sharing' : '')} hidden={!visible}>
       {visible && shown && (
@@ -334,7 +341,7 @@ export function Call({ channelId, name, visible, onShow, onLeave, moderate, room
         </div>
       )}
       <div className={'grid' + (shown ? ' strip' : '')} ref={grid}
-        style={{ '--cols': shown ? onPage.length : columns(onPage.length, area.width, area.height), '--rows': shown ? 1 : Math.ceil(onPage.length / columns(onPage.length, area.width, area.height)) } as CSSProperties}>
+        style={{ '--cols': onPage.length, '--tile': tileWidth(onPage.length, area.width, area.height) + 'px' } as CSSProperties}>
         {visible && onPage.map((p) => <Tile key={p.identity} participant={p} local={p === me} />)}
       </div>
       </div>

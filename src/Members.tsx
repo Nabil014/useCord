@@ -1,0 +1,42 @@
+// Everyone in the team, grouped by their first team, with who is offline at the end.
+import type { Channel, Member, Presence, Role } from '../shared/schema.ts'
+import { Icon } from './Icon.tsx'
+import { Avatar, personStyle } from './Person.tsx'
+
+interface Props {
+  members: Member[]; roles: Role[]; channels: Channel[]; online: Set<string>; voice: Presence['voice']; self: string; admin: boolean
+  onMessage: (m: Member) => void; onManage: (m: Member) => void; onRemove: (m: Member) => void
+}
+
+export function Members({ members, roles, channels, online, voice, self, admin, onMessage, onManage, onRemove }: Props) {
+  const present = members.filter((m) => online.has(m.id))
+  const teamOf = (m: Member) => roles.find((r) => m.roles.includes(r.id))?.id
+  const groups = [
+    ...roles.map((r) => ({ id: r.id, name: r.name, list: present.filter((m) => teamOf(m) === r.id) })),
+    { id: 'online', name: 'En línea', list: present.filter((m) => !teamOf(m)) },
+    { id: 'offline', name: 'Sin conexión', list: members.filter((m) => !online.has(m.id)) },
+  ].filter((g) => g.list.length)
+
+  return groups.map((g) => (
+    <section key={g.id} className="group">
+      <h3>{g.name} — {g.list.length}</h3>
+      <ul>{g.list.map((m) => {
+        const room = channels.find((c) => c.id === voice[m.id])
+        return (
+          <li key={m.id} className={'member' + (online.has(m.id) ? ' online' : '')} style={personStyle(m.id)}>
+            <Avatar id={m.id} name={m.name} online={online.has(m.id)} />
+            <span><strong>{m.name}</strong>{!!m.admin && <em className="admin">Admin</em>}
+              {roles.filter((r) => r.id !== g.id && m.roles.includes(r.id)).map((r) => <em key={r.id}>{r.name}</em>)}
+              {room && <small>{room.direct ? 'En llamada' : `En ${room.name}`}</small>}
+              {m.status && <small className="says">{m.status}</small>}</span>
+            <span className="member-actions">
+              {m.id !== self && <button className="icon remove" aria-label={`Mensaje a ${m.name}`} title="Mensaje privado" onClick={() => onMessage(m)}><Icon name="chat" size={16} /></button>}
+              {admin && <button className="icon remove" aria-label={`Gestionar a ${m.name}`} title="Gestionar" onClick={() => onManage(m)}><Icon name="edit" size={16} /></button>}
+              {admin && m.id !== self && <button className="icon remove" aria-label={`Expulsar a ${m.name}`} title="Expulsar" onClick={() => onRemove(m)}><Icon name="close" size={16} /></button>}
+            </span>
+          </li>
+        )
+      })}</ul>
+    </section>
+  ))
+}

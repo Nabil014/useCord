@@ -21,6 +21,10 @@ const paths = {
   reply: <><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></>,
   smile: <><circle cx="12" cy="12" r="9"/><path d="M8 14a4.5 4.5 0 0 0 8 0M9 9.5h.01M15 9.5h.01"/></>,
   phone: <><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z"/></>,
+  hang: <><path transform="rotate(135 12 12)" d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z"/></>,
+  addVoice: <><path d="M11 5 6.5 9H3v6h3.5L11 19zM18 9v6M15 12h6"/></>,
+  bars: <><path d="M5 19v-4M12 19V11M19 19V5"/></>,
+  folder: <><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10.5v5M9.5 13h5"/></>,
   settings: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></>,
   lock: <><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></>,
   edit: <><path d="M4 20l1-4L16 5a2.1 2.1 0 0 1 3 3L8 19zM14 7l3 3"/></>,
@@ -33,12 +37,16 @@ export function Icon({ name, size = 20 }: { name: keyof typeof paths; size?: num
   )
 }
 
-export function Logo({ size = 40 }: { size?: number }) {
+/** The logo's drawing alone, in the color of the text around it. */
+export function Mark({ size = 28 }: { size?: number }) {
   return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 48 48">
-      <rect width="48" height="48" rx="15" fill="var(--accent)" />
-      <path d="M14 14v10a10 10 0 0 0 20 0v-3" fill="none" stroke="var(--on-accent)" strokeWidth="6" strokeLinecap="round" />
-      <circle cx="34" cy="13.5" r="3.6" fill="var(--on-accent)" />
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 48 48" fill="none">
+      <path d="M12 12v12a12 12 0 0 0 24 0v-3" stroke="currentColor" strokeWidth="7" strokeLinecap="round" />
+      <circle cx="36" cy="11.5" r="4.2" fill="currentColor" />
     </svg>
   )
+}
+
+export function Logo({ size = 40 }: { size?: number }) {
+  return <span className="logo" style={{ width: size, height: size }}><Mark size={size * .6} /></span>
 }

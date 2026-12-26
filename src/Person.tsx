@@ -35,8 +35,3 @@ export function Avatar({ id, name, online }: { id: string; name: string; online?
     {photos.get(id) ? <img src={`/api/avatars/${id}?v=${photos.get(id)}`} alt="" /> : initial(name)}
   </span>
 }
-
-/** Overlapping avatars of the people in a room. */
-export function Stack({ people, max = 5 }: { people: { id: string; name: string }[]; max?: number }) {
-  return <span className="stack">{people.slice(0, max).map((p) => <Avatar key={p.id} {...p} />)}</span>
-}

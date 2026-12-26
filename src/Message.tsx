@@ -7,6 +7,7 @@ import { Icon } from './Icon.tsx'
 import { Avatar, personStyle } from './Person.tsx'
 
 export const time = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
+const hour = new Intl.DateTimeFormat('es', { timeStyle: 'short' })
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Links become links, and the people a message mentions stand out. */
@@ -44,7 +45,7 @@ export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply
         ? <button className="quote" onClick={() => onJump(m.replyTo!)}><b>{m.replyAuthor}</b> {m.replyText}</button>
         : <p className="quote">Respuesta a un mensaje borrado</p>)}
       {full && <Avatar id={m.userId} name={nameOf(m.userId) || m.author} />}
-      {full && <h3>{nameOf(m.userId) || m.author} <time>{time.format(m.created)}</time></h3>}
+      {full && <h3>{nameOf(m.userId) || m.author} <time title={time.format(m.created)}>{hour.format(m.created)}</time></h3>}
       {draft === null ? (m.text && <p><Text text={m.text} mentioned={m.mentions.map(nameOf).filter(Boolean)} />
         {m.edited && <small title={time.format(m.edited)}> (editado)</small>}</p>) : (
         <div className="edit">

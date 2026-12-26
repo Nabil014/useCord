@@ -23,6 +23,12 @@ export function promote(order: string[], speaking: string[], lastSpoke: Record<s
   return next
 }
 
+/** How wide each 16:9 tile can be so that all of them fit, with the grid's 10 px gaps. */
+export function tileWidth(count: number, width: number, height: number, gap = 10) {
+  const cols = columns(count, width, height), rows = Math.ceil(count / cols)
+  return Math.max(1, Math.floor(Math.min((width - gap * (cols - 1)) / cols, ((height - gap * (rows - 1)) / rows) * (16 / 9))))
+}
+
 /** The column count that makes 16:9 tiles largest in the space there is. */
 export function columns(count: number, width: number, height: number) {
   let best = 1, bestWidth = 0
