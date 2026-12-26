@@ -116,6 +116,17 @@ Cada sala de voz tiene su propio chat, con los mismos permisos que la sala. Se a
 
 `src/sounds.ts` genera tonos propios (sin archivos de audio) al entrar y salir, compartir pantalla, silenciar, recibir menciones o mensajes privados y en una llamada entrante. Se apagan en «Mi cuenta».
 
+## Roles dentro de un equipo
+
+Un administrador crea roles (por ejemplo «Team Leader») y los asigna en cada equipo: una persona puede llevar uno y ser miembro sin más en otro. En el código se llaman `positions`; `roles` son los equipos.
+
+Con «Gestiona el equipo», esa persona puede, **solo para los equipos donde tiene el rol**:
+- añadir y quitar miembros (no a otro líder);
+- crear y editar canales y salas privados (no borrarlos, abrirlos al público ni compartirlos con un equipo que no lleva);
+- silenciar, mover y sacar en esas salas (nunca a un administrador).
+
+Un canal compartido entre varios equipos solo lo gestiona quien lleva todos. Añadir a alguien a un equipo le da acceso también a los canales compartidos de ese equipo. Todo queda en el «Registro». El permiso se comprueba con `canManage` en `server/app.ts`.
+
 ## Cuentas
 
 - **Dos pasos:** códigos TOTP (`server/totp.ts`) y ocho códigos de respaldo de un solo uso. La clave se guarda sin cifrar en la base de datos, así que protege `data/` y sus copias.

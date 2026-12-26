@@ -11,7 +11,7 @@ import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk'
 import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
 import * as input from '../shared/schema.ts'
-import type { Category, Channel, LogEntry, Member, Message, Presence, Role, ServerEvent, Unread, User } from '../shared/schema.ts'
+import type { Category, Channel, LogEntry, Member, Message, Position, Presence, Role, ServerEvent, Unread, User } from '../shared/schema.ts'
 import { openDb } from './db.ts'
 import { newSecret, verify } from './totp.ts'
 
@@ -115,12 +115,23 @@ export async function createApp(options: Options) {
     need(channel && (!type || channel.type === type), 404, 'Ese canal ya no existe.') // Same answer as a missing one.
     return channel
   }
+  // ---- who manages what. A team leader runs their team, and channels that belong to nobody else. ----
+  const isAdmin = (userId: string) => !!one('SELECT 1 FROM users WHERE id = ? AND admin = 1 AND disabled = 0', userId)
+  const teamsLedBy = (userId: string) => all<{ id: string }>(`SELECT ur.role_id id FROM user_roles ur
+    JOIN positions p ON p.id = ur.position_id JOIN users u ON u.id = ur.user_id
+    WHERE ur.user_id = ? AND p.manages = 1 AND u.disabled = 0`, userId).map((r) => r.id)
+  const teamsOf = (channelId: string) => all<{ id: string }>('SELECT role_id id FROM channel_roles WHERE channel_id = ?', channelId).map((r) => r.id)
+  /** Private, not a conversation, and every team in it is one this person leads. */
+  const canManage = (userId: string, channel: Channel, led = teamsLedBy(userId)) => {
+    if (channel.direct) return false
+    if (isAdmin(userId)) return true
+    const teams = teamsOf(channel.id)
+    return !!channel.private && !!teams.length && teams.every((t) => led.includes(t))
+  }
   const channelsFor = (userId: string) => {
     const list = all<Channel>(`${CHANNEL} WHERE ${SEES} ORDER BY c.position, c.created`, userId)
-    if (one('SELECT 1 FROM users WHERE id = ? AND admin = 1', userId)) {
-      const links = all<{ channel: string; role: string }>('SELECT channel_id channel, role_id role FROM channel_roles')
-      for (const c of list) if (!c.direct) c.roles = links.filter((l) => l.channel === c.id).map((l) => l.role)
-    }
+    const led = teamsLedBy(userId)
+    for (const c of list) if (canManage(userId, c, led)) Object.assign(c, { manage: true, roles: teamsOf(c.id) })
     for (const c of list) if (c.direct) Object.assign(c, peerOf(c.id, userId))
     return list
   }
@@ -129,16 +140,19 @@ export async function createApp(options: Options) {
   /** Others only get the categories that hold something they can see: a name can give a secret away. */
   const layoutFor = (userId: string) => {
     const channels = channelsFor(userId)
-    const isAdmin = !!one('SELECT 1 FROM users WHERE id = ? AND admin = 1', userId)
     const categories = all<Category>('SELECT id, name FROM categories ORDER BY position')
-      .filter((g) => isAdmin || channels.some((c) => c.categoryId === g.id))
+      .filter((g) => isAdmin(userId) || channels.some((c) => c.categoryId === g.id))
     return { channels, categories }
   }
   const roles = () => all<Role>('SELECT id, name FROM roles ORDER BY name')
+  const positions = () => all<Position>('SELECT id, name, manages FROM positions ORDER BY name')
   const members = (): Member[] => {
-    const links = all<{ user: string; role: string }>('SELECT user_id user, role_id role FROM user_roles')
+    const links = all<{ user: string; role: string; position: string | null }>('SELECT user_id user, role_id role, position_id position FROM user_roles')
     return all<Member>('SELECT id, name, admin, status, avatar, totp IS NOT NULL twoStep FROM users WHERE disabled = 0 ORDER BY name')
-      .map((m) => ({ ...m, roles: links.filter((l) => l.user === m.id).map((l) => l.role) }))
+      .map((m) => {
+        const mine = links.filter((l) => l.user === m.id)
+        return { ...m, roles: mine.map((l) => l.role), positions: Object.fromEntries(mine.flatMap((l) => (l.position ? [[l.role, l.position]] : []))) }
+      })
   }
   const MESSAGE = `SELECT m.id, m.channel_id channelId, m.user_id userId, u.name author, m.text, m.created, m.edited,
     f.id fileId, f.name fileName, f.mime fileMime, f.size fileSize,
@@ -357,12 +371,12 @@ export async function createApp(options: Options) {
   api.get('/me', (req, res) => {
     const { id, name, admin } = req.user
     const twoStep = one<{ on: number }>('SELECT totp IS NOT NULL "on" FROM users WHERE id = ?', id)!.on
-    res.json({ user: { id, name, admin, twoStep }, ...layoutFor(id), roles: roles(), members: members(), unread: unreadFor(id), maxUpload })
+    res.json({ user: { id, name, admin, twoStep }, ...layoutFor(id), roles: roles(), positions: positions(), members: members(), unread: unreadFor(id), maxUpload })
   })
 
   const log = (req: Request, action: string, target = '') =>
     run('INSERT INTO audit (actor_id, action, target, created) VALUES (?,?,?,?)', req.user.id, action, target, Date.now())
-  const nameOf = (table: 'users' | 'channels' | 'categories' | 'roles', id: string) =>
+  const nameOf = (table: 'users' | 'channels' | 'categories' | 'roles' | 'positions', id: string) =>
     one<{ name: string }>(`SELECT name FROM ${table} WHERE id = ?`, id)?.name ?? ''
   const membersChanged = () => broadcast({ t: 'members', members: members() })
   const passwordIsRight = async (req: Request, password: string) => {
@@ -496,7 +510,10 @@ export async function createApp(options: Options) {
     if (data.temporary) { // Anyone can open one: a public voice room that goes away when it empties.
       need(data.type === 'voice' && !data.private, 400, 'Las salas temporales son de voz y públicas.')
       need(one<{ n: number }>('SELECT count(*) n FROM channels WHERE temporary = 1')!.n < MAX_TEMPORARY, 409, 'Ya hay demasiadas salas temporales.')
-    } else need(req.user.admin, 403, 'Solo para administradores.')
+    } else if (!req.user.admin) {
+      const led = teamsLedBy(req.user.id)
+      need(data.private && data.roles.length && data.roles.every((t) => led.includes(t)), 403, 'Solo puedes crear canales privados de tu equipo.')
+    }
     if (data.categoryId) need(one('SELECT 1 FROM categories WHERE id = ?', data.categoryId), 400, 'Esa categoría ya no existe.')
     for (const role of data.roles) need(one('SELECT 1 FROM roles WHERE id = ?', role), 400, 'Ese equipo ya no existe.')
     const id = randomUUID()
@@ -508,11 +525,17 @@ export async function createApp(options: Options) {
     sendLayout()
     res.status(201).json(channelFor(req.user.id, id))
   })
-  api.patch('/channels/:id', admin, json, async (req, res) => {
+  api.patch('/channels/:id', json, async (req, res) => {
     const { id } = parse(input.byId, req.params)
     const changes = parse(input.channelChanges, req.body)
     const channel = visible(req.user.id, id)
     need(!channel.direct, 404, 'Ese canal ya no existe.')
+    need(canManage(req.user.id, channel), 403, 'No puedes editar ese canal.')
+    if (!req.user.admin) { // It stays private and only for teams they lead: nothing to open up or hand over.
+      const led = teamsLedBy(req.user.id)
+      need(changes.private !== false && (!changes.roles || (changes.roles.length && changes.roles.every((t) => led.includes(t)))),
+        403, 'El canal tiene que seguir siendo privado y de tu equipo.')
+    }
     if (changes.roles) setChannelRoles(id, changes.roles)
     run('UPDATE channels SET name = ?, private = ?, max_people = ?, max_screens = ? WHERE id = ?',
       changes.name ?? channel.name, Number(changes.private ?? channel.private),
@@ -592,14 +615,82 @@ export async function createApp(options: Options) {
   })
   api.put('/members/:id/roles', admin, json, async (req, res) => {
     const { id } = parse(input.byId, req.params)
-    const { roles: ids } = parse(input.memberRoles, req.body)
+    const { roles: ids, positions: chosen = {} } = parse(input.memberRoles, req.body)
     need(one('SELECT 1 FROM users WHERE id = ? AND disabled = 0', id), 404, 'Esa persona ya no está.')
     for (const role of ids) need(one('SELECT 1 FROM roles WHERE id = ?', role), 400, 'Ese equipo ya no existe.')
+    for (const position of Object.values(chosen)) need(!position || one('SELECT 1 FROM positions WHERE id = ?', position), 400, 'Ese rol ya no existe.')
+    const before = new Map(all<{ role: string; position: string | null }>('SELECT role_id role, position_id position FROM user_roles WHERE user_id = ?', id)
+      .map((r) => [r.role, r.position]))
     run('DELETE FROM user_roles WHERE user_id = ?', id)
-    for (const role of new Set(ids)) run('INSERT INTO user_roles VALUES (?,?)', id, role)
-    log(req, 'Cambió los equipos de una persona', `${nameOf('users', id)}: ${ids.map((r) => nameOf('roles', r)).join(', ') || 'ninguno'}`)
+    const teams = [...new Set(ids)].map((team) => ({ team, position: chosen[team] !== undefined ? chosen[team] : before.get(team) ?? null }))
+    for (const t of teams) run('INSERT INTO user_roles (user_id, role_id, position_id) VALUES (?,?,?)', id, t.team, t.position)
+    const summary = teams.map((t) => nameOf('roles', t.team) + (t.position ? ` (${nameOf('positions', t.position)})` : '')).join(', ')
+    log(req, 'Cambió los equipos de una persona', `${nameOf('users', id)}: ${summary || 'ninguno'}`)
     broadcast({ t: 'members', members: members() })
     await accessChanged()
+    res.json({ ok: true })
+  })
+
+  // A leader adds people to their team and takes them out. Roles are given by administrators only.
+  const teamMember = (req: Request) => {
+    const { id: team, user } = parse(input.participant, req.params)
+    need(req.user.admin || teamsLedBy(req.user.id).includes(team), 403, 'No llevas ese equipo.')
+    need(one('SELECT 1 FROM roles WHERE id = ?', team), 404, 'Ese equipo ya no existe.')
+    need(one('SELECT 1 FROM users WHERE id = ? AND disabled = 0', user), 404, 'Esa persona ya no está.')
+    return { team, user }
+  }
+  const teamChanged = async (req: Request, action: string, team: string, user: string) => {
+    log(req, action, `${nameOf('users', user)}: ${nameOf('roles', team)}`)
+    membersChanged()
+    await accessChanged()
+  }
+  api.put('/roles/:id/members/:user', async (req, res) => {
+    const { team, user } = teamMember(req)
+    if (run('INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?,?)', user, team).changes) await teamChanged(req, 'Añadió a un equipo', team, user)
+    res.json({ ok: true })
+  })
+  api.delete('/roles/:id/members/:user', async (req, res) => {
+    const { team, user } = teamMember(req)
+    need(req.user.admin || !one('SELECT 1 FROM user_roles ur JOIN positions p ON p.id = ur.position_id WHERE ur.user_id = ? AND ur.role_id = ? AND p.manages = 1', user, team),
+      403, 'Solo un administrador puede quitar a quien lleva el equipo.')
+    if (run('DELETE FROM user_roles WHERE user_id = ? AND role_id = ?', user, team).changes) await teamChanged(req, 'Quitó de un equipo', team, user)
+    res.json({ ok: true })
+  })
+
+  const positionName = (name: string, except = '') =>
+    need(!one('SELECT 1 FROM positions WHERE name = ? AND id != ?', name, except), 409, 'Ya hay un rol con ese nombre.')
+  /** A role's powers change what people see they can do. */
+  const positionsChanged = () => {
+    broadcast({ t: 'positions', positions: positions() })
+    membersChanged()
+    sendLayout()
+  }
+  api.post('/positions', admin, json, (req, res) => {
+    const { name, manages } = parse(input.newPosition, req.body)
+    positionName(name)
+    const id = randomUUID()
+    run('INSERT INTO positions VALUES (?,?,?)', id, name, Number(manages))
+    log(req, 'Creó un rol', manages ? `${name} (gestiona el equipo)` : name)
+    positionsChanged()
+    res.status(201).json({ id, name, manages: Number(manages) })
+  })
+  api.patch('/positions/:id', admin, json, (req, res) => {
+    const { id } = parse(input.byId, req.params)
+    const changes = parse(input.positionChanges, req.body)
+    const old = one<Position>('SELECT * FROM positions WHERE id = ?', id)
+    need(old, 404, 'Ese rol ya no existe.')
+    if (changes.name) positionName(changes.name, id)
+    const next = { name: changes.name ?? old.name, manages: Number(changes.manages ?? old.manages) }
+    run('UPDATE positions SET name = ?, manages = ? WHERE id = ?', next.name, next.manages, id)
+    log(req, 'Editó un rol', `${next.name}${next.manages ? ' (gestiona el equipo)' : ''}`)
+    positionsChanged()
+    res.json({ ok: true })
+  })
+  api.delete('/positions/:id', admin, (req, res) => {
+    const { id } = parse(input.byId, req.params)
+    log(req, 'Borró un rol', nameOf('positions', id))
+    run('DELETE FROM positions WHERE id = ?', id)
+    positionsChanged()
     res.json({ ok: true })
   })
 
@@ -782,12 +873,13 @@ export async function createApp(options: Options) {
     const { id, user } = parse(input.participant, req.params)
     const channel = room(req.user.id, id)
     need(!channel.direct, 404, 'Ese canal ya no existe.')
+    need(canManage(req.user.id, channel) && (req.user.admin || !isAdmin(user)), 403, 'No puedes moderar a esa persona en esta sala.')
     const target = (await participants(id)).find((p) => p.identity === user)
     need(target, 404, 'Esa persona ya no está en la sala.')
     return { channel, target }
   }
   const tell = (userId: string, event: ServerEvent) => { for (const ws of clients()) if (ws.userId === userId) send(ws, event) }
-  api.post('/voice/:id/participants/:user/mute', admin, async (req, res) => {
+  api.post('/voice/:id/participants/:user/mute', async (req, res) => {
     const { channel, target } = await moderated(req)
     for (const t of target.tracks) {
       if (t.source === TrackSource.MICROPHONE && !t.muted) await rooms.mutePublishedTrack(channel.id, target.identity, t.sid, true)
@@ -796,16 +888,17 @@ export async function createApp(options: Options) {
     log(req, 'Silenció a una persona', `${target.name} en ${channel.name}`)
     res.json({ ok: true })
   })
-  api.delete('/voice/:id/participants/:user', admin, async (req, res) => {
+  api.delete('/voice/:id/participants/:user', async (req, res) => {
     const { channel, target } = await moderated(req)
     await rooms.removeParticipant(channel.id, target.identity)
     log(req, 'Sacó a una persona de una sala', `${target.name} de ${channel.name}`)
     res.json({ ok: true })
   })
-  api.post('/voice/:id/participants/:user/move', admin, json, async (req, res) => {
+  api.post('/voice/:id/participants/:user/move', json, async (req, res) => {
     const { channel, target } = await moderated(req)
     const to = callable(target.identity, parse(input.move, req.body).to)
     need(to && !to.direct && to.id !== channel.id, 400, 'Esa persona no puede entrar en esa sala.')
+    need(req.user.admin || canManage(req.user.id, visible(req.user.id, to.id)), 403, 'Solo puedes mover entre salas de tu equipo.')
     tell(target.identity, { t: 'move', from: channel.id, channelId: to.id })
     log(req, 'Movió a una persona', `${target.name}: ${channel.name} → ${to.name}`)
     // Their app changes rooms by itself; if it doesn't, they are taken out of this one.

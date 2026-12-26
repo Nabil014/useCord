@@ -1,14 +1,16 @@
 // Everyone in the team, grouped by their first team, with who is offline at the end.
-import type { Channel, Member, Presence, Role } from '../shared/schema.ts'
+import type { Channel, Member, Position, Presence, Role } from '../shared/schema.ts'
 import { Icon } from './Icon.tsx'
 import { Avatar, personStyle } from './Person.tsx'
 
 interface Props {
   members: Member[]; roles: Role[]; channels: Channel[]; online: Set<string>; voice: Presence['voice']; self: string; admin: boolean
+  positions: Position[]; leader: boolean
   onMessage: (m: Member) => void; onManage: (m: Member) => void; onRemove: (m: Member) => void
 }
 
-export function Members({ members, roles, channels, online, voice, self, admin, onMessage, onManage, onRemove }: Props) {
+export function Members({ members, roles, channels, online, voice, self, admin, positions, leader, onMessage, onManage, onRemove }: Props) {
+  const position = (m: Member, team: string) => positions.find((p) => p.id === m.positions[team])?.name
   const present = members.filter((m) => online.has(m.id))
   const teamOf = (m: Member) => roles.find((r) => m.roles.includes(r.id))?.id
   const groups = [
@@ -26,12 +28,16 @@ export function Members({ members, roles, channels, online, voice, self, admin, 
           <li key={m.id} className={'member' + (online.has(m.id) ? ' online' : '')} style={personStyle(m.id)}>
             <Avatar id={m.id} name={m.name} online={online.has(m.id)} />
             <span><strong>{m.name}</strong>{!!m.admin && <em className="admin">Admin</em>}
-              {roles.filter((r) => r.id !== g.id && m.roles.includes(r.id)).map((r) => <em key={r.id}>{r.name}</em>)}
+              {roles.filter((r) => m.roles.includes(r.id)).map((r) => {
+                // Under the team's own heading only the role in it is news.
+                const label = r.id === g.id ? position(m, r.id) : [r.name, position(m, r.id)].filter(Boolean).join(' · ')
+                return label && <em key={r.id}>{label}</em>
+              })}
               {room && <small>{room.direct ? 'En llamada' : `En ${room.name}`}</small>}
               {m.status && <small className="says">{m.status}</small>}</span>
             <span className="member-actions">
               {m.id !== self && <button className="icon remove" aria-label={`Mensaje a ${m.name}`} title="Mensaje privado" onClick={() => onMessage(m)}><Icon name="chat" size={16} /></button>}
-              {admin && <button className="icon remove" aria-label={`Gestionar a ${m.name}`} title="Gestionar" onClick={() => onManage(m)}><Icon name="edit" size={16} /></button>}
+              {(admin || leader) && <button className="icon remove" aria-label={`Gestionar a ${m.name}`} title="Gestionar" onClick={() => onManage(m)}><Icon name="edit" size={16} /></button>}
               {admin && m.id !== self && <button className="icon remove" aria-label={`Expulsar a ${m.name}`} title="Expulsar" onClick={() => onRemove(m)}><Icon name="close" size={16} /></button>}
             </span>
           </li>

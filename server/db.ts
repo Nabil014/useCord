@@ -69,6 +69,10 @@ export const migrations: string[] = [
    CREATE TABLE resets (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
    CREATE TABLE audit (id INTEGER PRIMARY KEY AUTOINCREMENT, actor_id TEXT NOT NULL REFERENCES users(id),
      action TEXT NOT NULL, target TEXT NOT NULL, created INTEGER NOT NULL);`,
+  // 5. Roles inside a team ("positions" in the code, where `roles` already means teams).
+  `CREATE TABLE positions (
+     id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, manages INTEGER NOT NULL DEFAULT 0);
+   ALTER TABLE user_roles ADD COLUMN position_id TEXT REFERENCES positions(id) ON DELETE SET NULL;`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {
