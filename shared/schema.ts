@@ -32,11 +32,23 @@ export const layout = z.object({
   categories: z.array(id).max(100),
   channels: z.array(z.object({ id, categoryId: id.nullable() })).max(500),
 })
+const text = z.string().trim().max(4000, 'El mensaje supera los 4000 caracteres.')
+export const REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'] as const
+const messageId = z.int().positive()
 export const newMessage = z.object({
-  text: z.string().trim().max(4000, 'El mensaje supera los 4000 caracteres.').default(''),
+  text: text.default(''),
   fileId: id.optional(),
+  replyTo: messageId.optional(),
 }).refine((m) => m.text || m.fileId, 'El mensaje está vacío.')
-export const history = z.object({ before: z.coerce.number().int().positive().optional() })
+export const editMessage = z.object({ text })
+export const reaction = z.object({ emoji: z.enum(REACTIONS, 'Reacción no válida.') })
+export const read = z.object({ id: messageId })
+export const search = z.object({ q: z.string().trim().min(2, 'Escribe al menos 2 letras.').max(100) })
+export const history = z.object({
+  before: z.coerce.number().int().positive().optional(),
+  /** Everything from this message on, to jump to a search result. */
+  since: z.coerce.number().int().positive().optional(),
+})
 export const upload = z.object({ name: z.string().default('archivo') })
 export const byId = z.object({ id })
 export const byMessage = z.object({ id: z.coerce.number('Identificador no válido.').int().positive() })
@@ -51,14 +63,23 @@ export interface Category { id: string; name: string }
 export interface Channel {
   id: string; name: string; type: ChannelType; categoryId: string | null
   private: number; temporary: number; maxPeople: number; maxScreens: number
+  /** A private conversation between two people; `name` and `peer` are the other one. */
+  direct: number; peer?: string
   /** Teams that can see a private channel. Only sent to administrators. */
   roles?: string[]
 }
 export interface Message {
   id: number; channelId: string; userId: string; author: string; text: string; created: number
   fileId: string | null; fileName: string | null; fileMime: string | null; fileSize: number | null
+  edited: number | null
+  /** The quoted message; `replyAuthor` is null if it was deleted. */
+  replyTo: number | null; replyAuthor: string | null; replyText: string | null
+  reactions: { emoji: string; users: string[] }[]
+  mentions: string[]
 }
-export interface Me { user: User; channels: Channel[]; categories: Category[]; roles: Role[]; members: Member[]; maxUpload: number }
+export interface Unread { count: number; mentions: number }
+export type SearchResult = Message
+export interface Me { user: User; channels: Channel[]; categories: Category[]; roles: Role[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
 export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string> }
 export type ServerEvent =
   | Presence
@@ -66,4 +87,5 @@ export type ServerEvent =
   | { t: 'members'; members: Member[] }
   | { t: 'roles'; roles: Role[] }
   | { t: 'message'; message: Message }
+  | { t: 'message-updated'; message: Message }
   | { t: 'message-deleted'; id: number; channelId: string }

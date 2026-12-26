@@ -40,6 +40,25 @@ export const migrations: string[] = [
    CREATE TABLE channel_roles (
      channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
      role_id TEXT NOT NULL REFERENCES roles(id) ON DELETE CASCADE, PRIMARY KEY (channel_id, role_id));`,
+  // 3. Editing, replies, reactions, mentions, unread marks and private messages.
+  `ALTER TABLE channels ADD COLUMN direct INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE messages ADD COLUMN edited INTEGER;
+   ALTER TABLE messages ADD COLUMN reply_to INTEGER;
+   CREATE TABLE channel_members (
+     channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (channel_id, user_id));
+   CREATE TABLE reactions (
+     message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES users(id), emoji TEXT NOT NULL, PRIMARY KEY (message_id, user_id, emoji));
+   CREATE TABLE mentions (
+     message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES users(id), PRIMARY KEY (message_id, user_id));
+   CREATE TABLE reads (
+     user_id TEXT NOT NULL REFERENCES users(id),
+     channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+     last_id INTEGER NOT NULL, PRIMARY KEY (user_id, channel_id));
+   -- What was there before counts as read.
+   INSERT INTO reads SELECT u.id, m.channel_id, max(m.id) FROM users u, messages m GROUP BY u.id, m.channel_id;`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {
@@ -62,6 +81,8 @@ export function openDb(path: string) {
   const db = new DatabaseSync(path)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
   migrate(db)
+  // For searching: "Reunión" is found by "reunion".
+  db.function('fold', { deterministic: true }, (s) => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase())
   return {
     one: <T>(sql: string, ...args: SQLInputValue[]) => db.prepare(sql).get(...args) as T | undefined,
     all: <T>(sql: string, ...args: SQLInputValue[]) => db.prepare(sql).all(...args) as T[],

@@ -11,7 +11,7 @@ import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk'
 import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
 import * as input from '../shared/schema.ts'
-import type { Category, Channel, Member, Message, Presence, Role, ServerEvent, User } from '../shared/schema.ts'
+import type { Category, Channel, Member, Message, Presence, Role, ServerEvent, Unread, User } from '../shared/schema.ts'
 import { openDb } from './db.ts'
 
 const derive = promisify(scrypt)
@@ -89,10 +89,14 @@ export async function createApp(options: Options) {
   }
 
   // ---- who sees what. Every route and event about a channel goes through these. ----
-  const SEES = `(EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND u.disabled = 0 AND (u.admin = 1 OR c.private = 0 OR EXISTS
-    (SELECT 1 FROM channel_roles cr JOIN user_roles ur ON ur.role_id = cr.role_id WHERE cr.channel_id = c.id AND ur.user_id = u.id))))`
+  // A private conversation is for its two people only: not even administrators get in.
+  const SEES = `(EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND u.disabled = 0 AND CASE WHEN c.direct = 1
+    THEN EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id = c.id AND cm.user_id = u.id)
+    ELSE u.admin = 1 OR c.private = 0 OR EXISTS
+      (SELECT 1 FROM channel_roles cr JOIN user_roles ur ON ur.role_id = cr.role_id WHERE cr.channel_id = c.id AND ur.user_id = u.id)
+    END))`
   const CHANNEL = `SELECT c.id, c.name, c.type, c.category_id categoryId, c.private, c.temporary,
-    c.max_people maxPeople, c.max_screens maxScreens FROM channels c`
+    c.max_people maxPeople, c.max_screens maxScreens, c.direct FROM channels c`
   const channelFor = (userId: string, id: string) => one<Channel>(`${CHANNEL} WHERE c.id = ? AND ${SEES}`, id, userId)
   function visible(userId: string, id: string, type?: Channel['type']) {
     const channel = channelFor(userId, id)
@@ -103,10 +107,13 @@ export async function createApp(options: Options) {
     const list = all<Channel>(`${CHANNEL} WHERE ${SEES} ORDER BY c.position, c.created`, userId)
     if (one('SELECT 1 FROM users WHERE id = ? AND admin = 1', userId)) {
       const links = all<{ channel: string; role: string }>('SELECT channel_id channel, role_id role FROM channel_roles')
-      for (const c of list) c.roles = links.filter((l) => l.channel === c.id).map((l) => l.role)
+      for (const c of list) if (!c.direct) c.roles = links.filter((l) => l.channel === c.id).map((l) => l.role)
     }
+    for (const c of list) if (c.direct) Object.assign(c, peerOf(c.id, userId))
     return list
   }
+  const peerOf = (channelId: string, userId: string) => one<{ peer: string; name: string }>(
+    'SELECT u.id peer, u.name FROM channel_members m JOIN users u ON u.id = m.user_id WHERE m.channel_id = ? AND u.id != ?', channelId, userId)
   /** Others only get the categories that hold something they can see: a name can give a secret away. */
   const layoutFor = (userId: string) => {
     const channels = channelsFor(userId)
@@ -121,9 +128,50 @@ export async function createApp(options: Options) {
     return all<User>('SELECT id, name, admin FROM users WHERE disabled = 0 ORDER BY name')
       .map((m) => ({ ...m, roles: links.filter((l) => l.user === m.id).map((l) => l.role) }))
   }
-  const MESSAGE = `SELECT m.id, m.channel_id channelId, m.user_id userId, u.name author, m.text, m.created,
-    f.id fileId, f.name fileName, f.mime fileMime, f.size fileSize
-    FROM messages m JOIN users u ON u.id = m.user_id LEFT JOIN files f ON f.id = m.file_id`
+  const MESSAGE = `SELECT m.id, m.channel_id channelId, m.user_id userId, u.name author, m.text, m.created, m.edited,
+    f.id fileId, f.name fileName, f.mime fileMime, f.size fileSize,
+    m.reply_to replyTo, ru.name replyAuthor, substr(coalesce(nullif(r.text, ''), rf.name), 1, 140) replyText
+    FROM messages m JOIN users u ON u.id = m.user_id LEFT JOIN files f ON f.id = m.file_id
+    LEFT JOIN messages r ON r.id = m.reply_to LEFT JOIN users ru ON ru.id = r.user_id LEFT JOIN files rf ON rf.id = r.file_id`
+  /** Adds reactions and mentions to rows read with MESSAGE. */
+  const complete = (rows: Message[]) => {
+    const ids = JSON.stringify(rows.map((m) => m.id))
+    const among = 'message_id IN (SELECT value FROM json_each(?))'
+    const reactions = all<{ message: number; user: string; emoji: string }>(
+      `SELECT message_id message, user_id user, emoji FROM reactions WHERE ${among} ORDER BY rowid`, ids)
+    const mentions = all<{ message: number; user: string }>(`SELECT message_id message, user_id user FROM mentions WHERE ${among}`, ids)
+    for (const m of rows) {
+      const mine = reactions.filter((r) => r.message === m.id)
+      m.reactions = [...new Set(mine.map((r) => r.emoji))].map((emoji) => ({ emoji, users: mine.filter((r) => r.emoji === emoji).map((r) => r.user) }))
+      m.mentions = mentions.filter((x) => x.message === m.id).map((x) => x.user)
+    }
+    return rows
+  }
+  const messageById = (id: number | bigint) => complete(all<Message>(`${MESSAGE} WHERE m.id = ?`, id))[0]!
+
+  /** "@name" and "@todos", only for people who can see the channel: a mention must not reveal it. */
+  const saveMentions = (messageId: number | bigint, channelId: string, author: string, text: string) => {
+    run('DELETE FROM mentions WHERE message_id = ?', messageId)
+    if (!text.includes('@')) return
+    const found = (name: string) => new RegExp(`(?<![\\p{L}\\p{N}_])@${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'iu')
+    const everyone = found('todos').test(text)
+    // Longest names first, so "@Ana María" isn't also a mention of "Ana".
+    let rest = text
+    for (const m of members().sort((a, b) => b.name.length - a.name.length)) {
+      const named = found(m.name).test(rest)
+      if (named) rest = rest.replace(new RegExp(found(m.name), 'giu'), ' ')
+      if ((named || everyone) && m.id !== author && channelFor(m.id, channelId)) run('INSERT INTO mentions VALUES (?,?)', messageId, m.id)
+    }
+  }
+  const unreadFor = (userId: string) => {
+    const rows = all<{ channel: string } & Unread>(`SELECT m.channel_id channel, count(*) count,
+        count((SELECT 1 FROM mentions x WHERE x.message_id = m.id AND x.user_id = me.id)) mentions
+      FROM users me JOIN messages m ON m.user_id != me.id AND m.created >= me.created
+      JOIN channels c ON c.id = m.channel_id
+      WHERE me.id = ? AND ${SEES} AND m.id > coalesce((SELECT last_id FROM reads r WHERE r.user_id = me.id AND r.channel_id = c.id), 0)
+      GROUP BY m.channel_id`, userId, userId)
+    return Object.fromEntries(rows.map(({ channel, count, mentions }) => [channel, { count, mentions }]))
+  }
 
   // ---- realtime ----
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 })
@@ -245,7 +293,7 @@ export async function createApp(options: Options) {
   })
   api.get('/me', (req, res) => {
     const { id, name, admin } = req.user
-    res.json({ user: { id, name, admin }, ...layoutFor(id), roles: roles(), members: members(), maxUpload })
+    res.json({ user: { id, name, admin }, ...layoutFor(id), roles: roles(), members: members(), unread: unreadFor(id), maxUpload })
   })
 
   api.post('/invites', admin, json, (req, res) => {
@@ -297,6 +345,7 @@ export async function createApp(options: Options) {
     const { id } = parse(input.byId, req.params)
     const changes = parse(input.channelChanges, req.body)
     const channel = visible(req.user.id, id)
+    need(!channel.direct, 404, 'Ese canal ya no existe.')
     if (changes.roles) setChannelRoles(id, changes.roles)
     run('UPDATE channels SET name = ?, private = ?, max_people = ?, max_screens = ? WHERE id = ?',
       changes.name ?? channel.name, Number(changes.private ?? channel.private),
@@ -305,7 +354,9 @@ export async function createApp(options: Options) {
     res.json(channelFor(req.user.id, id))
   })
   api.delete('/channels/:id', admin, async (req, res) => {
-    await deleteChannel(parse(input.byId, req.params).id)
+    const { id } = parse(input.byId, req.params)
+    need(!one('SELECT 1 FROM channels WHERE id = ? AND direct = 1', id), 404, 'Ese canal ya no existe.')
+    await deleteChannel(id)
     res.json({ ok: true })
   })
 
@@ -331,7 +382,7 @@ export async function createApp(options: Options) {
     const { categories, channels } = parse(input.layout, req.body)
     for (const c of channels) need(!c.categoryId || one('SELECT 1 FROM categories WHERE id = ?', c.categoryId), 400, 'Esa categoría ya no existe.')
     categories.forEach((id, i) => run('UPDATE categories SET position = ? WHERE id = ?', i, id))
-    channels.forEach((c, i) => run('UPDATE channels SET position = ?, category_id = ? WHERE id = ?', i, c.categoryId, c.id))
+    channels.forEach((c, i) => run('UPDATE channels SET position = ?, category_id = ? WHERE id = ? AND direct = 0', i, c.categoryId, c.id))
     sendLayout()
     res.json({ ok: true })
   })
@@ -387,32 +438,103 @@ export async function createApp(options: Options) {
   api.get('/channels/:id/messages', (req, res) => {
     const { id } = parse(input.byId, req.params)
     visible(req.user.id, id)
-    const before = parse(input.history, req.query).before ?? Number.MAX_SAFE_INTEGER
-    res.json(all<Message>(`${MESSAGE} WHERE m.channel_id = ? AND m.id < ? ORDER BY m.id DESC LIMIT 50`, id, before).reverse())
+    const { before = Number.MAX_SAFE_INTEGER, since } = parse(input.history, req.query)
+    res.json(complete(since
+      ? all<Message>(`${MESSAGE} WHERE m.channel_id = ? AND m.id >= ? AND m.id < ? ORDER BY m.id`, id, since, before)
+      : all<Message>(`${MESSAGE} WHERE m.channel_id = ? AND m.id < ? ORDER BY m.id DESC LIMIT 50`, id, before).reverse()))
   })
   api.post('/channels/:id/messages', json, (req, res) => {
     const channel = parse(input.byId, req.params).id
-    const { text, fileId = null } = parse(input.newMessage, req.body)
-    visible(req.user.id, channel, 'text')
+    const { text, fileId = null, replyTo = null } = parse(input.newMessage, req.body)
+    if (visible(req.user.id, channel, 'text').direct) {
+      need(one('SELECT 1 FROM channel_members m JOIN users u ON u.id = m.user_id WHERE m.channel_id = ? AND u.id != ? AND u.disabled = 0',
+        channel, req.user.id), 409, 'Esa persona ya no está en el equipo.')
+    }
     if (fileId) {
       need(one('SELECT 1 FROM files WHERE id = ? AND user_id = ?', fileId, req.user.id) &&
         !one('SELECT 1 FROM messages WHERE file_id = ?', fileId), 400, 'Archivo no válido.')
     }
-    const { lastInsertRowid } = run('INSERT INTO messages (channel_id, user_id, text, file_id, created) VALUES (?,?,?,?,?)',
-      channel, req.user.id, text, fileId, Date.now())
-    const message = one<Message>(`${MESSAGE} WHERE m.id = ?`, lastInsertRowid)!
+    // Quoting a message of another channel would show its text here.
+    if (replyTo) need(one('SELECT 1 FROM messages WHERE id = ? AND channel_id = ?', replyTo, channel), 400, 'El mensaje al que respondes ya no existe.')
+    const { lastInsertRowid } = run('INSERT INTO messages (channel_id, user_id, text, file_id, created, reply_to) VALUES (?,?,?,?,?,?)',
+      channel, req.user.id, text, fileId, Date.now(), replyTo)
+    saveMentions(lastInsertRowid, channel, req.user.id, text)
+    const message = messageById(lastInsertRowid)
     broadcast({ t: 'message', message }, channel)
     res.status(201).json(message)
   })
-  api.delete('/messages/:id', async (req, res) => {
+
+  interface Stored { id: number; user_id: string; file_id: string | null; channel_id: string }
+  /** The message, if it exists and this person can see its channel. */
+  const seenMessage = (req: Request) => {
     const { id } = parse(input.byMessage, req.params)
-    const m = one<{ id: number; user_id: string; file_id: string | null; channel_id: string }>('SELECT * FROM messages WHERE id = ?', id)
+    const m = one<Stored>('SELECT * FROM messages WHERE id = ?', id)
     need(m && channelFor(req.user.id, m.channel_id), 404, 'Ese mensaje ya no existe.')
-    need(m.user_id === req.user.id || req.user.admin, 403, 'No puedes borrar ese mensaje.')
+    return m
+  }
+  const updated = (m: Stored) => {
+    const message = messageById(m.id)
+    broadcast({ t: 'message-updated', message }, m.channel_id)
+    return message
+  }
+  api.patch('/messages/:id', json, (req, res) => {
+    const m = seenMessage(req)
+    const { text } = parse(input.editMessage, req.body)
+    need(m.user_id === req.user.id, 403, 'Solo puedes editar tus mensajes.')
+    need(text || m.file_id, 400, 'El mensaje está vacío.')
+    run('UPDATE messages SET text = ?, edited = ? WHERE id = ?', text, Date.now(), m.id)
+    saveMentions(m.id, m.channel_id, m.user_id, text)
+    res.json(updated(m))
+    // Quotes of it show the new text.
+    for (const r of all<Stored>('SELECT * FROM messages WHERE reply_to = ?', m.id)) updated(r)
+  })
+  api.delete('/messages/:id', async (req, res) => {
+    const m = seenMessage(req)
+    const direct = one('SELECT 1 FROM channels WHERE id = ? AND direct = 1', m.channel_id)
+    need(m.user_id === req.user.id || (req.user.admin && !direct), 403, 'No puedes borrar ese mensaje.')
+    const replies = all<Stored>('SELECT * FROM messages WHERE reply_to = ?', m.id)
     run('DELETE FROM messages WHERE id = ?', m.id)
     await removeFile(m.file_id)
     broadcast({ t: 'message-deleted', id: m.id, channelId: m.channel_id }, m.channel_id)
+    for (const r of replies) updated(r)
     res.json({ ok: true })
+  })
+  api.post('/messages/:id/reactions', json, (req, res) => {
+    const m = seenMessage(req)
+    const { emoji } = parse(input.reaction, req.body)
+    if (!run('DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?', m.id, req.user.id, emoji).changes) {
+      run('INSERT INTO reactions VALUES (?,?,?)', m.id, req.user.id, emoji)
+    }
+    res.json(updated(m))
+  })
+  api.post('/channels/:id/read', json, (req, res) => {
+    const channel = visible(req.user.id, parse(input.byId, req.params).id)
+    run(`INSERT INTO reads VALUES (?,?,?) ON CONFLICT (user_id, channel_id) DO UPDATE SET last_id = max(last_id, excluded.last_id)`,
+      req.user.id, channel.id, parse(input.read, req.body).id)
+    res.json({ ok: true })
+  })
+  /** Who can be mentioned here. */
+  api.get('/channels/:id/people', (req, res) => {
+    const channel = visible(req.user.id, parse(input.byId, req.params).id)
+    res.json(members().filter((m) => channelFor(m.id, channel.id)).map((m) => m.id))
+  })
+  api.get('/search', (req, res) => {
+    const { q } = parse(input.search, req.query)
+    res.json(complete(all<Message>(`${MESSAGE} JOIN channels c ON c.id = m.channel_id
+      WHERE ${SEES} AND (instr(fold(m.text), fold(?)) OR instr(fold(f.name), fold(?))) ORDER BY m.id DESC LIMIT 50`, req.user.id, q, q)))
+  })
+  api.post('/direct/:id', (req, res) => {
+    const { id } = parse(input.byId, req.params)
+    need(id !== req.user.id && one('SELECT 1 FROM users WHERE id = ? AND disabled = 0', id), 404, 'Esa persona no está.')
+    const pair = [req.user.id, id].sort().join(':') // One conversation per pair.
+    let channel = one<{ id: string }>('SELECT id FROM channels WHERE direct = 1 AND name = ?', pair)
+    if (!channel) {
+      channel = { id: randomUUID() }
+      run("INSERT INTO channels (id, name, type, created, private, direct) VALUES (?,?,'text',?,1,1)", channel.id, pair, Date.now())
+      for (const user of [req.user.id, id]) run('INSERT INTO channel_members VALUES (?,?)', channel.id, user)
+      sendLayout()
+    }
+    res.json({ ...channelFor(req.user.id, channel.id), ...peerOf(channel.id, req.user.id) })
   })
 
   api.post('/files', async (req, res) => {
