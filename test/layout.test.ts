@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { columns, keepOrder, promote } from '../src/layout.js'
+import { columns, keepOrder, promote } from '../src/layout.ts'
 
 test('order is stable as people come and go', () => {
   assert.deepEqual(keepOrder(['a', 'b', 'c'], ['d', 'c', 'a']), ['a', 'c', 'd'])

@@ -1,0 +1,75 @@
+// Shared by the browser tests: a throwaway server, Chrome, and people who sign up through the real UI.
+// Needs Google Chrome and `npm run livekit`.
+import { mkdtemp, rm } from 'node:fs/promises'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium, type Page } from 'playwright-core'
+import { createApp } from '../server/app.ts'
+
+const env = process.env as Record<string, string>
+export const shots = env.SHOTS
+export const step = (s: string) => console.log('ok ', s)
+
+export async function start(args: string[] = []) {
+  const dir = await mkdtemp(join(tmpdir(), 'usecord-e2e-'))
+  const app = await createApp({ dataDir: dir, livekit: {
+    url: env.LIVEKIT_URL!, internalUrl: env.LIVEKIT_INTERNAL_URL!, key: env.LIVEKIT_API_KEY!, secret: env.LIVEKIT_API_SECRET! } })
+  await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r))
+  const base = `http://localhost:${(app.server.address() as AddressInfo).port}`
+  const browser = await chromium.launch({ channel: 'chrome', headless: !env.HEADED, args: [
+    '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', ...args] })
+  const errors: string[] = [], logs: string[] = [], pages: Page[] = []
+
+  async function person(name: string, invite: string, width = 1440, height = 900) {
+    const context = await browser.newContext({ viewport: { width, height } })
+    await context.grantPermissions(['camera', 'microphone'])
+    // Keeps every connection, so tests can read what is really sent and received.
+    await context.addInitScript(() => {
+      const w = window as unknown as { pcs: RTCPeerConnection[] }
+      w.pcs = []
+      const PC = window.RTCPeerConnection
+      window.RTCPeerConnection = class extends PC { constructor(c?: RTCConfiguration) { super(c); w.pcs.push(this) } }
+    })
+    const page = await context.newPage()
+    page.setDefaultTimeout(15_000)
+    pages.push(page)
+    page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) logs.push(`${name}: ${m.text()}`) })
+    page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`))
+    page.on('dialog', (d) => d.accept())
+    await page.goto(`${base}/#invite=${invite}`)
+    await page.getByLabel('Nombre').fill(name)
+    await page.getByLabel('Contraseña').fill('contraseña-de-prueba')
+    await page.getByRole('button', { name: 'Crear cuenta' }).click()
+    await page.getByLabel('Mensaje', { exact: true }).waitFor()
+    return page
+  }
+  const invite = async (admin: Page) => {
+    await admin.getByRole('button', { name: 'Invitar' }).click()
+    const code = (await admin.getByLabel('Enlace de invitación').inputValue()).split('invite=')[1]!
+    await admin.getByRole('button', { name: 'Copiar' }).evaluate((b) => b.closest('.invite')!.setAttribute('hidden', ''))
+    return code
+  }
+  const roomId = async (page: Page) => {
+    const me = await (await page.request.get(base + '/api/me')).json()
+    return (me.channels as { id: string; type: string }[]).find((c) => c.type === 'voice')!.id
+  }
+  const join_ = async (page: Page) => {
+    await page.getByRole('button', { name: /Sala principal/ }).first().click()
+    await page.getByRole('button', { name: 'Silenciar' }).waitFor()
+  }
+  const dump = async () => {
+    for (const p of pages) console.log('--- pantalla:', (await p.locator('main').innerText().catch(() => '')).slice(0, 600))
+    console.log(logs.slice(-12).join('\n'), errors)
+    if (shots) await pages[0]?.screenshot({ path: join(shots, 'fail.png') })
+  }
+  const stop = async () => {
+    await browser.close()
+    await app.close()
+    await rm(dir, { recursive: true, force: true })
+  }
+  return { app, base, browser, errors, person, invite, roomId, join: join_, dump, stop }
+}
+
+export const playing = (page: Page, selector: string) => page.waitForFunction((s) => {
+  const v = document.querySelector<HTMLVideoElement>(s); return !!v && v.videoWidth > 0 && v.currentTime > 0 }, selector, { timeout: 20_000 })

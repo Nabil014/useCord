@@ -7,14 +7,15 @@
     "node": ">=24"
   },
   "scripts": {
-    "setup": "node scripts/setup.js",
+    "setup": "node scripts/setup.ts",
     "livekit": "docker compose up -d livekit",
     "build": "vite build",
-    "start": "node --env-file=.env server/index.js",
-    "dev:server": "node --env-file=.env --watch server/index.js",
+    "start": "node --env-file=.env server/index.ts",
+    "dev:server": "node --env-file=.env --watch server/index.ts",
     "dev:web": "vite",
-    "test": "node --test test/*.test.js",
-    "test:e2e": "node --env-file=.env test/e2e.js"
+    "test": "node --test test/*.test.ts",
+    "test:e2e": "node --env-file=.env test/e2e.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "express": "^5.3.0",
@@ -22,11 +23,18 @@
     "livekit-server-sdk": "^2.21.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "ws": "^8.23.4"
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.4.0",
     "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }
 }

@@ -1,22 +1,23 @@
-import { useState } from 'react'
-import { api } from './api.js'
+import { useState, type FormEvent } from 'react'
+import { api, messageOf } from './api.ts'
 
-export function Login({ onDone }) {
+export function Login({ onDone }: { onDone: () => void }) {
   const invited = new URLSearchParams(location.hash.slice(1)).get('invite') ?? ''
   const [join, setJoin] = useState(!!invited)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  async function submit(e) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    const form = e.currentTarget
     setBusy(true)
     setError('')
     try {
-      await api(join ? '/register' : '/login', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) })
+      await api(join ? '/register' : '/login', { method: 'POST', body: Object.fromEntries(new FormData(form)) })
       history.replaceState(null, '', location.pathname)
       onDone()
     } catch (err) {
-      setError(err.message)
+      setError(messageOf(err))
       setBusy(false)
     }
   }

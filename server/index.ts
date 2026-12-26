@@ -1,9 +1,12 @@
-import { createApp } from './app.js'
+import { createApp } from './app.ts'
 
 const env = process.env
-for (const key of ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET']) {
-  if (!env[key]) { console.error(`Falta ${key}. Ejecuta: npm run setup`); process.exit(1) }
+const required = (key: string) => {
+  const value = env[key]
+  if (!value) { console.error(`Falta ${key}. Ejecuta: npm run setup`); process.exit(1) }
+  return value
 }
+const url = required('LIVEKIT_URL')
 const port = Number(env.PORT) || 3000
 const { server, firstInvite, close } = await createApp({
   dataDir: env.DATA_DIR || 'data',
@@ -11,8 +14,8 @@ const { server, firstInvite, close } = await createApp({
   secureCookie: env.PUBLIC_HTTPS === '1',
   trustProxy: env.PUBLIC_HTTPS === '1',
   livekit: {
-    url: env.LIVEKIT_URL, internalUrl: env.LIVEKIT_INTERNAL_URL || env.LIVEKIT_URL.replace(/^ws/, 'http'),
-    key: env.LIVEKIT_API_KEY, secret: env.LIVEKIT_API_SECRET,
+    url, internalUrl: env.LIVEKIT_INTERNAL_URL || url.replace(/^ws/, 'http'),
+    key: required('LIVEKIT_API_KEY'), secret: required('LIVEKIT_API_SECRET'),
   },
 })
 server.listen(port, env.HOST || '127.0.0.1', () => {

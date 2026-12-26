@@ -1,38 +1,40 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { api, size, upload } from './api.js'
+import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
+import type { Channel, Message, User } from '../shared/schema.ts'
+import { api, messageOf, size, upload } from './api.ts'
+import type { Subscribe } from './App.tsx'
 
 const time = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
 
-function Text({ children }) {
+function Text({ children }: { children: string }) {
   return children.split(/(https?:\/\/[^\s<]+)/).map((part, i) =>
     i % 2 ? <a key={i} href={part} target="_blank" rel="noreferrer noopener">{part}</a> : part)
 }
 
-function File({ m }) {
+function Attachment({ m }: { m: Message }) {
   const url = '/api/files/' + m.fileId
-  if (/^image\/(png|jpeg|gif|webp)$/.test(m.fileMime)) {
-    return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={m.fileName} loading="lazy" /></a>
+  if (/^image\/(png|jpeg|gif|webp)$/.test(m.fileMime ?? '')) {
+    return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={m.fileName ?? ''} loading="lazy" /></a>
   }
-  if (/^video\/(mp4|webm)$/.test(m.fileMime)) return <video src={url} controls preload="metadata" />
-  return <a className="file" href={url} download={m.fileName}>{m.fileName} <small>{size(m.fileSize)}</small></a>
+  if (/^video\/(mp4|webm)$/.test(m.fileMime ?? '')) return <video src={url} controls preload="metadata" />
+  return <a className="file" href={url} download={m.fileName ?? true}>{m.fileName} <small>{size(m.fileSize ?? 0)}</small></a>
 }
 
-export function Chat({ channel, user, maxUpload, subscribe }) {
-  const [messages, setMessages] = useState(null)
+export function Chat({ channel, user, maxUpload, subscribe }: { channel: Channel; user: User; maxUpload: number; subscribe: Subscribe }) {
+  const [messages, setMessages] = useState<Message[] | null>(null)
   const [more, setMore] = useState(false)
   const [text, setText] = useState('')
-  const [file, setFile] = useState(null)
-  const [progress, setProgress] = useState(null)
+  const [file, setFile] = useState<File | null>(null)
+  const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState('')
-  const box = useRef(null), atEnd = useRef(true), keep = useRef(null), picker = useRef(null)
+  const box = useRef<HTMLDivElement>(null), atEnd = useRef(true), keep = useRef<number | null>(null), picker = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     let gone = false
-    const load = () => api(`/channels/${channel.id}/messages`).then((list) => {
+    const load = () => api<Message[]>(`/channels/${channel.id}/messages`).then((list) => {
       if (gone) return
       setMessages(list)
       setMore(list.length === 50)
-    }, (e) => !gone && setError(e.message))
+    }, (e) => !gone && setError(messageOf(e)))
     load()
     const off = subscribe((e) => {
       if (e.t === 'reconnected') load()
@@ -45,26 +47,26 @@ export function Chat({ channel, user, maxUpload, subscribe }) {
   }, [channel.id])
 
   useLayoutEffect(() => {
-    const el = box.current
+    const el = box.current!
     if (keep.current !== null) { el.scrollTop = el.scrollHeight - keep.current; keep.current = null }
     else if (atEnd.current) el.scrollTop = el.scrollHeight
   }, [messages])
 
   const older = async () => {
     try {
-      const list = await api(`/channels/${channel.id}/messages?before=${messages[0].id}`)
-      keep.current = box.current.scrollHeight - box.current.scrollTop
-      setMessages((l) => [...list, ...l])
+      const list = await api<Message[]>(`/channels/${channel.id}/messages?before=${messages![0]!.id}`)
+      keep.current = box.current!.scrollHeight - box.current!.scrollTop
+      setMessages((l) => [...list, ...(l ?? [])])
       setMore(list.length === 50)
-    } catch (e) { setError(e.message) }
+    } catch (e) { setError(messageOf(e)) }
   }
-  const choose = (f) => {
+  const choose = (f: File | undefined) => {
     if (!f) return
     if (f.size > maxUpload) return setError(`El archivo supera el límite de ${size(maxUpload)}.`)
     setError('')
     setFile(f)
   }
-  const send = async (e) => {
+  const send = async (e?: SyntheticEvent) => {
     e?.preventDefault()
     if (progress !== null || (!text.trim() && !file)) return
     setError('')
@@ -75,7 +77,7 @@ export function Chat({ channel, user, maxUpload, subscribe }) {
       atEnd.current = true
       setText('')
       setFile(null)
-    } catch (err) { setError(err.message) }
+    } catch (err) { setError(messageOf(err)) }
     setProgress(null)
   }
 
@@ -84,7 +86,7 @@ export function Chat({ channel, user, maxUpload, subscribe }) {
       <div className="messages" ref={box} onScroll={(e) => {
         const el = e.currentTarget
         atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
-      }} onLoadCapture={() => { if (atEnd.current) box.current.scrollTop = box.current.scrollHeight }}>
+      }} onLoadCapture={() => { if (atEnd.current) box.current!.scrollTop = box.current!.scrollHeight }}>
         {more && <button className="link" onClick={older}>Ver mensajes anteriores</button>}
         {messages?.length === 0 && <p className="empty">Aún no hay mensajes. Escribe el primero.</p>}
         {messages?.map((m, i) => {
@@ -94,9 +96,9 @@ export function Chat({ channel, user, maxUpload, subscribe }) {
             <article key={m.id} className={same ? 'same' : ''}>
               {!same && <h3>{m.author} <time>{time.format(m.created)}</time></h3>}
               {m.text && <p><Text>{m.text}</Text></p>}
-              {m.fileId && <File m={m} />}
+              {m.fileId && <Attachment m={m} />}
               {(m.userId === user.id || !!user.admin) && <button className="icon remove" aria-label="Borrar mensaje" onClick={() => {
-                if (confirm('¿Borrar este mensaje?')) api('/messages/' + m.id, { method: 'DELETE' }).catch((e) => setError(e.message))
+                if (confirm('¿Borrar este mensaje?')) api('/messages/' + m.id, { method: 'DELETE' }).catch((e) => setError(messageOf(e)))
               }}>×</button>}
             </article>
           )
@@ -107,8 +109,8 @@ export function Chat({ channel, user, maxUpload, subscribe }) {
         {progress === null ? <button className="icon" aria-label="Quitar archivo" onClick={() => setFile(null)}>×</button> : <progress value={progress} />}
       </p>}
       <form className="composer" onSubmit={send}>
-        <button type="button" onClick={() => picker.current.click()}>Adjuntar</button>
-        <input type="file" hidden ref={picker} onChange={(e) => { choose(e.target.files[0]); e.target.value = '' }} />
+        <button type="button" onClick={() => picker.current?.click()}>Adjuntar</button>
+        <input type="file" hidden ref={picker} onChange={(e) => { choose(e.target.files?.[0]); e.target.value = '' }} />
         <textarea value={text} rows={1} maxLength={4000} aria-label="Mensaje" placeholder={`Mensaje en ${channel.name}`}
           onChange={(e) => setText(e.target.value)}
           onPaste={(e) => { if (e.clipboardData.files[0]) { e.preventDefault(); choose(e.clipboardData.files[0]) } }}

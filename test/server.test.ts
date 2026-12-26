@@ -1,33 +1,37 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { WebSocket } from 'ws'
-import { createApp } from '../server/app.js'
+import type { Channel, User } from '../shared/schema.ts'
+import { createApp } from '../server/app.ts'
 
-let app, base, dir, admin, member
+let app: Awaited<ReturnType<typeof createApp>>
+let base: string, dir: string, admin: string, member: string
 const livekit = { url: 'ws://x', internalUrl: 'http://127.0.0.1:1', key: 'k', secret: 's'.repeat(32) }
 
-async function call(cookie, method, path, body, headers = {}) {
+async function call(cookie: string | null, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
   const raw = body instanceof Buffer
   const res = await fetch(base + path, {
     method,
-    headers: { ...(cookie && { cookie }), ...(body && !raw && { 'content-type': 'application/json' }), ...headers },
-    body: raw ? body : body && JSON.stringify(body),
+    headers: { ...(cookie ? { cookie } : {}), ...(body && !raw ? { 'content-type': 'application/json' } : {}), ...headers },
+    body: raw ? new Uint8Array(body as Buffer) : body ? JSON.stringify(body) : null,
   })
   const text = await res.text()
-  let data = text
+  // eslint-disable-next-line
+  let data: any = text
   try { data = JSON.parse(text) } catch { /* a file */ }
-  return { status: res.status, data, headers: res.headers, cookie: res.headers.get('set-cookie')?.split(';')[0] }
+  return { status: res.status, data, headers: res.headers, cookie: res.headers.get('set-cookie')?.split(';')[0] ?? '' }
 }
-const socket = (cookie, origin = base) => new Promise((done, fail) => {
-  const ws = new WebSocket(base.replace('http', 'ws') + '/ws', { headers: { cookie }, origin })
-  ws.events = []
-  ws.on('message', (d) => ws.events.push(JSON.parse(d)))
+type Socket = WebSocket & { events: any[] }
+const socket = (cookie: string, origin = base) => new Promise<Socket>((done, fail) => {
+  const ws = Object.assign(new WebSocket(base.replace('http', 'ws') + '/ws', { headers: { cookie }, origin }), { events: [] as any[] })
+  ws.on('message', (d) => ws.events.push(JSON.parse(String(d))))
   ws.on('open', () => done(ws)).on('error', fail)
 })
-const until = async (check) => {
+const until = async (check: () => unknown) => {
   for (let i = 0; i < 100; i++) { if (check()) return; await new Promise((r) => setTimeout(r, 10)) }
   assert.fail('timed out')
 }
@@ -35,9 +39,9 @@ const until = async (check) => {
 before(async () => {
   dir = await mkdtemp(join(tmpdir(), 'usecord-'))
   app = await createApp({ dataDir: dir, livekit, maxUpload: 1000 })
-  await new Promise((r) => app.server.listen(0, '127.0.0.1', r))
-  base = `http://127.0.0.1:${app.server.address().port}`
-  admin = (await call(null, 'POST', '/api/register', { name: 'Ana', password: 'password1', invite: app.firstInvite })).cookie
+  await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r))
+  base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`
+  admin = (await call(null, 'POST', '/api/register', { name: 'Ana', password: 'password1', invite: app.firstInvite! })).cookie
   const { data } = await call(admin, 'POST', '/api/invites', { uses: 1 })
   member = (await call(null, 'POST', '/api/register', { name: 'Beto', password: 'password2', invite: data.code })).cookie
   assert.equal((await call(null, 'POST', '/api/register', { name: 'Caro', password: 'password3', invite: data.code })).status, 403)
@@ -55,7 +59,7 @@ test('accounts and permissions', async () => {
 
 test('chat, live events and presence', async () => {
   const { channels } = (await call(member, 'GET', '/api/me')).data
-  const text = channels.find((c) => c.type === 'text'), voice = channels.find((c) => c.type === 'voice')
+  const text = channels.find((c: Channel) => c.type === 'text'), voice = channels.find((c: Channel) => c.type === 'voice')
   const ws = await socket(member)
   await assert.rejects(socket(member, 'https://evil.example'))
   await assert.rejects(socket('sid=nope'))
@@ -71,15 +75,15 @@ test('chat, live events and presence', async () => {
 })
 
 test('files: limit, safe types, one message each', async () => {
-  const text = (await call(member, 'GET', '/api/me')).data.channels.find((c) => c.type === 'text')
+  const text = (await call(member, 'GET', '/api/me')).data.channels.find((c: Channel) => c.type === 'text')
   assert.equal((await call(member, 'POST', '/api/files?name=a', Buffer.alloc(1001))).status, 413)
   const html = await call(member, 'POST', '/api/files?name=..%2Fa.html', Buffer.from('<script>'), { 'content-type': 'text/html' })
   assert.equal(html.data.name, '.._a.html')
   const got = await call(admin, 'GET', `/api/files/${html.data.id}`)
-  assert.match(got.headers.get('content-disposition'), /^attachment/)
+  assert.match(got.headers.get('content-disposition')!, /^attachment/)
   assert.equal(got.headers.get('content-type'), 'application/octet-stream')
   assert.equal((await call(null, 'GET', `/api/files/${html.data.id}`)).status, 401)
-  const post = (who) => call(who, 'POST', `/api/channels/${text.id}/messages`, { fileId: html.data.id })
+  const post = (who: string) => call(who, 'POST', `/api/channels/${text.id}/messages`, { fileId: html.data.id })
   assert.equal((await post(admin)).status, 400)
   const sent = await post(member)
   assert.equal(sent.status, 201)
@@ -90,10 +94,22 @@ test('files: limit, safe types, one message each', async () => {
 
 test('removing a member ends their access at once', async () => {
   const ws = await socket(member)
-  const closed = new Promise((r) => ws.on('close', r))
+  const closed = new Promise<number>((r) => ws.on('close', r))
   const { members } = (await call(admin, 'GET', '/api/me')).data
-  await call(admin, 'DELETE', `/api/members/${members.find((m) => m.name === 'Beto').id}`)
+  await call(admin, 'DELETE', `/api/members/${members.find((m: User) => m.name === 'Beto').id}`)
   assert.equal(await closed, 4001)
   assert.equal((await call(member, 'GET', '/api/me')).status, 401)
   assert.equal((await call(null, 'POST', '/api/login', { name: 'Beto', password: 'password2' })).status, 401)
+})
+
+test('invalid input is rejected with a clear message', async () => {
+  const bad = async (path: string, body: unknown) => (await call(admin, 'POST', path, body))
+  const name = await bad('/api/channels', { name: '', type: 'text' })
+  assert.deepEqual([name.status, name.data.error], [400, 'El nombre debe tener entre 1 y 40 caracteres.'])
+  assert.equal((await bad('/api/channels', { name: 'x', type: 'video' })).status, 400)
+  assert.equal((await bad('/api/channels', undefined)).status, 400)
+  assert.equal((await bad('/api/invites', { uses: 1000 })).status, 400)
+  assert.equal((await call(admin, 'GET', '/api/channels/no-es-un-id/messages')).status, 400)
+  assert.equal((await call(admin, 'DELETE', '/api/messages/abc')).status, 400)
+  assert.equal((await call(null, 'POST', '/api/login', { name: 5 })).status, 400)
 })
