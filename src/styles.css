@@ -92,7 +92,9 @@ dialog .error { padding: 0; }
 .actions .delete { margin-right: auto; background: #57221c; color: #ffc4bc; }
 nav footer { position: sticky; bottom: 0; margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 8px; background: var(--raised); border-radius: 16px; }
 nav footer .avatar::after { border-color: var(--raised); }
-nav footer strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+nav footer .me { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: none; padding: 0; text-align: left; }
+nav footer .me > span:last-child { min-width: 0; display: grid; }
+nav footer strong, nav footer small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .channel { position: relative; display: flex; align-items: center; border-radius: 13px; }
 .channel > button:first-child { flex: 1; min-width: 0; min-height: 40px; display: flex; gap: 10px; align-items: center; background: none; text-align: left; padding: 0 10px; color: var(--dim); font-weight: 500; }
 .channel:hover, .channel.active { background: var(--high); }
@@ -159,8 +161,8 @@ article .quote { white-space: nowrap; }
 .reactions button { padding: 2px 10px; font-size: 14px; border: 2px solid transparent; }
 .reactions button[aria-pressed=true] { border-color: var(--accent); }
 .on-message { position: absolute; right: 0; top: -12px; display: flex; background: var(--high); border-radius: 12px; opacity: 0; pointer-events: none; }
-article:hover .on-message, .on-message:focus-within, .on-message.open { opacity: 1; pointer-events: auto; }
-@media (hover: none) { .on-message { position: static; opacity: 1; pointer-events: auto; background: none; justify-content: flex-end; } }
+article:hover .on-message, article:focus-within .on-message, .on-message.open { opacity: 1; pointer-events: auto; }
+@media (pointer: coarse) { .on-message { top: -36px; } .on-message.open { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; } }
 .suggestions { margin: 0 16px 8px; background: var(--raised); border-radius: 14px; padding: 4px; }
 .suggestions button { width: 100%; text-align: left; background: none; padding: 8px 12px; }
 .suggestions [aria-selected=true] button { background: var(--high); }
@@ -264,3 +266,36 @@ dialog .volume input { width: 130px; accent-color: var(--accent); border: 0; pad
 @media (prefers-reduced-motion: no-preference) { button, .channel { transition: background-color .15s, filter .15s; } }
 .home > main > .top, .home > main > .notice { order: -2; }
 .home > main > .chat ~ .call:not(.docked) { order: -1; }
+
+/* Photos */
+.avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.says { font-style: italic; }
+
+/* Account */
+.account h3 { font-size: 16px; margin-top: 8px; }
+.account form, .account > button, .codes { margin-top: 14px; }
+.account > button { width: 100%; }
+.photo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.photo .avatar { width: 64px; height: 64px; font-size: 30px; }
+.ok { color: var(--live); }
+.secret { display: block; background: var(--raised); border-radius: 12px; padding: 12px; font-size: 16px; overflow-wrap: anywhere; user-select: all; }
+.codes { display: grid; gap: 10px; }
+.codes ul { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.entry { display: grid; padding: 6px 0; overflow-wrap: anywhere; }
+
+/* Keyboard */
+.skip { position: fixed; z-index: 20; left: 12px; top: -60px; background: var(--accent); color: var(--on-accent); border-radius: 12px; padding: 10px 16px; font-weight: 700; }
+.skip:focus { top: 12px; }
+main:focus { outline: 0; }
+
+/* Fingers: bigger targets, and 16px fields so phones don't zoom in on them. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+  button, select { min-height: 44px; }
+  .icon { min-width: 44px; min-height: 44px; }
+  .fold, .channel > button:first-child { min-height: 44px; }
+  dialog label.check { min-height: 44px; }
+}
+@media (max-width: 760px) {
+  .home > main, nav { padding-bottom: env(safe-area-inset-bottom); }
+}

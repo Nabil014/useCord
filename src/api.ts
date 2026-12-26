@@ -1,6 +1,8 @@
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) { super(message); this.status = status }
+  /** Signing in also needs the code of the second step. */
+  needCode: boolean
+  constructor(status: number, message: string, needCode = false) { super(message); this.status = status; this.needCode = needCode }
 }
 export const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -9,7 +11,7 @@ export async function api<T = unknown>(path: string, { method = 'GET', body }: {
     method, ...(body !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
   }).catch(() => { throw new Error('No hay conexión con el servidor.') })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(res.status, data.error ?? 'Algo ha fallado.')
+  if (!res.ok) throw new ApiError(res.status, data.error ?? 'Algo ha fallado.', !!data.needCode)
   return data as T
 }
 

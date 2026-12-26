@@ -77,11 +77,11 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 - [x] 23. Llamadas privadas
 
 ## Etapa 5. Cuentas y acabado
-- [ ] 24. Perfil: foto, nombre y estado
-- [ ] 25. Cambiar contraseña y enlace de recuperación creado por un administrador
-- [ ] 26. Verificación en dos pasos
-- [ ] 27. Registro de acciones de administradores
-- [ ] 28. Diseño para móvil y accesibilidad
+- [x] 24. Perfil: foto, nombre y estado
+- [x] 25. Cambiar contraseña y enlace de recuperación creado por un administrador
+- [x] 26. Verificación en dos pasos
+- [x] 27. Registro de acciones de administradores
+- [x] 28. Diseño para móvil y accesibilidad
 
 **Etapas 3 a 5 listas cuando:** un equipo puede trabajar un día entero sin Discord.
 

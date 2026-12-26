@@ -132,7 +132,7 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
 
   return (
     <div className="chat" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files[0]) }}>
-      <div className="messages" ref={box} onScroll={(e) => {
+      <div className="messages" role="log" aria-label="Mensajes" tabIndex={0} ref={box} onScroll={(e) => {
         const el = e.currentTarget
         atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
       }} onLoadCapture={() => { if (atEnd.current) box.current!.scrollTop = box.current!.scrollHeight }}>

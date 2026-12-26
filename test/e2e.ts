@@ -1,6 +1,8 @@
 // Real browsers against a real LiveKit: the features a person uses. Load and quality are in load.ts.
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
+import { codeAt, stepOf } from '../server/totp.ts'
+import { problems } from './a11y.ts'
 import { playing, shots, start, step } from './harness.ts'
 
 const t = await start(['--use-fake-ui-for-media-stream'])
@@ -109,7 +111,7 @@ try {
   assert.equal(await beto.getByRole('button', { name: /env/ }).count(), 0)
   assert.equal(await beto.getByRole('button', { name: 'Laburo' }).count(), 0)
   const access = async (on: boolean) => {
-    await ana.getByRole('button', { name: 'Equipos de Beto' }).click({ force: true })
+    await ana.getByRole('button', { name: 'Gestionar a Beto' }).click({ force: true })
     await ana.getByRole('dialog').getByLabel('Desarrollo').setChecked(on)
     await ana.getByRole('button', { name: 'Guardar' }).click()
   }
@@ -270,6 +272,112 @@ try {
   await ana.getByText('1 en la sala').waitFor()
   await hang(ana)
   step('llamada privada')
+  // Accounts: profile, password, two steps, recovery and the log.
+  const png = await beto.locator('nav footer .avatar').screenshot()
+  await open(beto, 'Mi cuenta')
+  const account = beto.getByRole('dialog', { name: 'Mi cuenta' })
+  await account.getByLabel('Foto de perfil').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: png })
+  await account.locator('.photo img').waitFor()
+  await account.getByLabel('Estado').fill('En la daily')
+  await account.getByRole('button', { name: 'Guardar perfil' }).click()
+  await account.getByText('Perfil guardado.').waitFor()
+  await ana.getByText('En la daily').first().waitFor()
+  await ana.locator('.member img[src*="/api/avatars/"]').waitFor()
+  step('foto, nombre y estado')
+
+  const password = account.getByRole('form', { name: 'Contraseña', exact: true })
+  await password.getByLabel('Contraseña actual').fill('contraseña-de-prueba')
+  await password.getByLabel('Contraseña nueva').fill('otra-clave-de-prueba')
+  await password.getByRole('button', { name: 'Cambiar contraseña' }).click()
+  await account.getByText('Contraseña cambiada.').waitFor()
+  const twoStep = account.getByRole('form', { name: 'Verificación en dos pasos' })
+  await twoStep.getByLabel('Contraseña actual').fill('otra-clave-de-prueba')
+  await twoStep.getByRole('button', { name: 'Configurar' }).click()
+  const secret = (await account.locator('code.secret').innerText()).replace(/\s/g, '')
+  await account.getByLabel('Código de 6 cifras').fill(codeAt(secret, stepOf()))
+  await account.getByRole('button', { name: 'Activar' }).click()
+  await account.getByRole('list', { name: 'Códigos de respaldo' }).waitFor()
+  const backup = await account.getByRole('list', { name: 'Códigos de respaldo' }).locator('code').allInnerTexts()
+  assert.equal(backup.length, 8)
+  await account.getByRole('button', { name: 'Cerrar' }).click()
+
+  const signIn = async (p: typeof ana, secretCode: string, pass: string) => {
+    await p.getByLabel('Nombre').fill('Beto')
+    await p.getByLabel('Contraseña').fill(pass)
+    await p.getByRole('button', { name: 'Entrar' }).click()
+    await p.getByLabel('Código de verificación').fill(secretCode)
+    await p.getByRole('button', { name: 'Entrar' }).click()
+    await p.locator('nav footer .me').waitFor({ state: 'attached' })
+  }
+  await beto.locator('nav footer').getByRole('button', { name: 'Salir' }).click()
+  await signIn(beto, codeAt(secret, stepOf() + 1), 'otra-clave-de-prueba')
+  step('cambiar contraseña y entrar en dos pasos')
+
+  await ana.getByRole('button', { name: 'Gestionar a Beto' }).click({ force: true })
+  await ana.getByRole('button', { name: 'Crear enlace de recuperación' }).click()
+  const link = await ana.getByLabel('Enlace de recuperación').inputValue()
+  await ana.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click()
+  const phone = await t.browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  const mobile = await phone.newPage()
+  mobile.setDefaultTimeout(15_000)
+  mobile.on('pageerror', (e) => t.errors.push(`móvil: ${e.message}`))
+  const review: string[] = []
+  const check = async (where: string) => {
+    for (const p of await problems(mobile, { touch: true })) review.push(`${where}: ${p}`)
+    if (shots) await mobile.screenshot({ path: join(shots, `movil-${where}.png`) })
+  }
+  await mobile.goto(link)
+  await mobile.getByLabel('Contraseña nueva').fill('tercera-clave-de-prueba')
+  await check('recuperar')
+  await mobile.getByRole('button', { name: 'Cambiar contraseña' }).click()
+  await mobile.getByText('Contraseña cambiada. Ya puedes entrar.').waitFor()
+  await check('entrar')
+  await signIn(mobile, backup[0]!, 'tercera-clave-de-prueba')
+  step('recuperar la cuenta con un enlace y un código de respaldo')
+
+  await mobile.getByLabel('Mensaje', { exact: true }).waitFor()
+  await mobile.getByLabel('Mensaje', { exact: true }).fill('desde el teléfono')
+  await mobile.getByRole('button', { name: 'Enviar' }).tap()
+  await mobile.getByText('desde el teléfono').waitFor()
+  await check('chat')
+  // Tapping a message shows what you can do with it.
+  await mobile.getByText('desde el teléfono').tap()
+  await mobile.locator('article', { hasText: 'desde el teléfono' }).getByRole('button', { name: 'Responder' }).waitFor()
+  await mobile.waitForFunction(() => getComputedStyle(document.querySelector('article:focus .on-message')!).opacity === '1')
+  await check('mensaje')
+  await mobile.getByRole('button', { name: 'Canales', exact: true }).tap()
+  await check('canales')
+  await mobile.keyboard.press('Escape')
+  await mobile.getByRole('navigation', { name: 'Canales' }).waitFor({ state: 'hidden' })
+  await mobile.getByRole('button', { name: 'Miembros', exact: true }).tap()
+  await check('miembros')
+  await mobile.getByRole('button', { name: 'Miembros', exact: true }).tap()
+  await mobile.getByRole('button', { name: 'Canales', exact: true }).tap()
+  await mobile.getByRole('button', { name: 'Mi cuenta' }).tap()
+  await check('cuenta')
+  await mobile.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).tap()
+  await mobile.getByRole('button', { name: /Sala principal/ }).first().tap()
+  await mobile.getByRole('button', { name: 'Silenciar' }).waitFor()
+  await check('llamada')
+  await mobile.setViewportSize({ width: 320, height: 640 })
+  await check('llamada-320')
+  await mobile.getByRole('main').getByRole('button', { name: 'Salir', exact: true }).tap()
+  await check('chat-320')
+  await phone.close()
+  // The desktop layout too.
+  for (const p of await problems(ana)) review.push(`escritorio: ${p}`)
+  assert.deepEqual(review, [])
+  step('teléfono: nombres, contraste, tamaño táctil y sin desbordes')
+
+  await ana.getByRole('button', { name: 'Gestionar a Beto' }).click({ force: true })
+  await ana.getByRole('button', { name: 'Quitar verificación en dos pasos' }).click()
+  await ana.getByRole('button', { name: 'Quitar verificación en dos pasos' }).waitFor({ state: 'detached' })
+  await ana.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click()
+  await open(ana, 'Registro')
+  await ana.getByRole('dialog').getByText(/Creó un enlace de recuperación: Beto/).waitFor()
+  await ana.getByRole('dialog').getByText(/Quitó la verificación en dos pasos: Beto/).waitFor()
+  await open(ana, 'Cerrar')
+  step('registro de administración')
   assert.deepEqual(t.errors, [])
 } catch (e) {
   await t.dump()

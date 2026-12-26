@@ -39,12 +39,12 @@ export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply
   const save = () => api('/messages/' + m.id, { method: 'PATCH', body: { text: draft } }).then(() => setDraft(null), onError)
   const full = !same || !!m.replyTo
   return (
-    <article id={'m' + m.id} className={(full ? '' : 'same') + (m.mentions.includes(user.id) ? ' for-me' : '') + (focused ? ' focused' : '')} style={personStyle(m.userId)}>
+    <article id={'m' + m.id} tabIndex={-1} className={(full ? '' : 'same') + (m.mentions.includes(user.id) ? ' for-me' : '') + (focused ? ' focused' : '')} style={personStyle(m.userId)}>
       {m.replyTo && (m.replyAuthor
         ? <button className="quote" onClick={() => onJump(m.replyTo!)}><b>{m.replyAuthor}</b> {m.replyText}</button>
         : <p className="quote">Respuesta a un mensaje borrado</p>)}
-      {full && <Avatar id={m.userId} name={m.author} />}
-      {full && <h3>{m.author} <time>{time.format(m.created)}</time></h3>}
+      {full && <Avatar id={m.userId} name={nameOf(m.userId) || m.author} />}
+      {full && <h3>{nameOf(m.userId) || m.author} <time>{time.format(m.created)}</time></h3>}
       {draft === null ? (m.text && <p><Text text={m.text} mentioned={m.mentions.map(nameOf).filter(Boolean)} />
         {m.edited && <small title={time.format(m.edited)}> (editado)</small>}</p>) : (
         <div className="edit">

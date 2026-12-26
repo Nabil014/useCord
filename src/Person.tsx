@@ -8,9 +8,12 @@ function preferred(id: string) {
   return hash % COLORS.length
 }
 let assigned = new Map<string, number>()
+let photos = new Map<string, number>()
 
 /** Gives everyone a color of their own while there are enough; sorted by id so all browsers agree. */
-export function assignColors(ids: string[]) {
+export function assignPeople(people: { id: string; avatar: number }[]) {
+  photos = new Map(people.map((p) => [p.id, p.avatar]))
+  const ids = people.map((p) => p.id)
   const next = new Map<string, number>()
   let free = new Set(COLORS.keys())
   for (const id of [...ids].sort()) {
@@ -28,7 +31,9 @@ export const personStyle = (id: string) => ({ '--person': COLORS[assigned.get(id
 const initial = (name: string) => (name[0] ?? '?').toUpperCase()
 
 export function Avatar({ id, name, online }: { id: string; name: string; online?: boolean }) {
-  return <span className={'avatar' + (online ? ' online' : '')} style={personStyle(id)} aria-hidden="true">{initial(name)}</span>
+  return <span className={'avatar' + (online ? ' online' : '')} style={personStyle(id)} aria-hidden="true">
+    {photos.get(id) ? <img src={`/api/avatars/${id}?v=${photos.get(id)}`} alt="" /> : initial(name)}
+  </span>
 }
 
 /** Overlapping avatars of the people in a room. */

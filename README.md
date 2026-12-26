@@ -6,9 +6,9 @@ Esta guía es para personas y para agentes de IA que continúen el desarrollo.
 
 ## Estado (26 dic 2026)
 
-- **Funciona:** cuentas por invitación, chat en vivo, archivos (200 MB), expulsar miembros, no leídos, voz, cámara, pantalla compartida categorías, equipos, canales privados, límites por sala, salas temporales y, desde la etapa 3, edición, respuestas, reacciones, menciones, búsqueda y mensajes privados. Desde la etapa 4, elegir dispositivos, volumen por persona, pulsar para hablar, moderación y llamadas privadas.
-- **Sigue:** etapa 5, cuentas y acabado (tareas 24 a 28).
-- **Sin probar:** pantalla real a 60 fps, Edge, Firefox, Safari, uso por internet y el modo `dev`.
+- **Funciona:** cuentas por invitación, chat en vivo, archivos (200 MB), expulsar miembros, no leídos, voz, cámara, pantalla compartida categorías, equipos, canales privados, límites por sala, salas temporales y, desde la etapa 3, edición, respuestas, reacciones, menciones, búsqueda y mensajes privados. Desde la etapa 4, elegir dispositivos, volumen por persona, pulsar para hablar, moderación y llamadas privadas. Desde la etapa 5, perfil con foto y estado, cambio y recuperación de contraseña, verificación en dos pasos, registro de administración y diseño para teléfono.
+- **Sigue:** etapa 6, publicar (tareas 29 a 32).
+- **Sin probar:** pantalla real a 60 fps, Edge, Firefox, Safari, teléfonos reales, lectores de pantalla, micrófonos y altavoces reales, una aplicación de autenticación real, uso por internet y el modo `dev`.
 
 Lista completa de tareas y resultados de las pruebas: [PLAN.md](PLAN.md). El seguimiento diario está en la base «📋 Tareas» de la página useCord en Notion. No se sincronizan solos: al terminar una tarea, actualiza los dos.
 
@@ -68,6 +68,8 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/Call.tsx` | Llamada, cámaras y pantalla compartida |
 | `src/CallDialogs.tsx` | Dispositivos, volumen y moderación |
 | `src/usePushToTalk.ts` | Pulsar para hablar |
+| `src/Login.tsx`, `src/Account.tsx` | Entrada, «Mi cuenta» y registro |
+| `server/totp.ts` | Códigos de verificación |
 | `src/layout.ts` | Qué cámaras se ven y en qué orden |
 | `test/` | Pruebas; `harness.ts` es la base de las de navegador |
 | `deploy/livekit.yaml`, `compose.yml` | LiveKit local, solo accesible desde tu máquina |
@@ -102,6 +104,15 @@ Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, *
 - Silenciar, mover y sacar es de administradores. No es un veto: la persona puede volver a activar el micrófono o entrar.
 - Las llamadas privadas usan la conversación `direct` como sala. No tienen moderador.
 - Cualquier miembro puede abrir una sala temporal (pública); se borra tras un minuto vacía.
+
+## Cuentas
+
+- **Dos pasos:** códigos TOTP (`server/totp.ts`) y ocho códigos de respaldo de un solo uso. La clave se guarda sin cifrar en la base de datos, así que protege `data/` y sus copias.
+- **Recuperación:** un administrador crea un enlace de un uso, válido 24 horas. No salta los dos pasos; si alguien pierde el teléfono, el administrador puede quitarlos.
+- **Aviso:** con esos dos poderes, un administrador puede entrar en la cuenta de otra persona y leer sus mensajes privados. Queda en el «Registro», y la persona nota que su contraseña ya no funciona.
+- Toda acción de administración nueva se anota con `log(...)` en `server/app.ts`, sin contraseñas, códigos ni texto de mensajes.
+
+`test/a11y.ts` revisa nombres de controles, contraste, tamaño táctil y desbordes. Pásalo por las pantallas nuevas.
 
 ## Trabajo en equipo
 

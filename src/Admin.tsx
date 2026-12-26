@@ -117,11 +117,28 @@ export function TeamsDialog({ roles, onClose }: { roles: Role[]; onClose: () => 
   )
 }
 
-export function MemberDialog({ member, roles, onClose }: { member: Member; roles: Role[]; onClose: () => void }) {
+export function MemberDialog({ member, self, roles, onClose }: { member: Member; self: boolean; roles: Role[]; onClose: () => void }) {
+  const [link, setLink] = useState('')
+  const [message, setMessage] = useState('')
+  const attempt = async (work: () => Promise<unknown>) => { setMessage(''); try { await work() } catch (e) { setMessage(messageOf(e)) } }
   return (
-    <Dialog title={`Equipos de ${member.name}`} onClose={onClose}
+    <Dialog title={`Gestionar a ${member.name}`} onClose={onClose}
       onSave={(data) => api(`/members/${member.id}/roles`, { method: 'PUT', body: { roles: data.getAll('roles') } })}>
       <Teams roles={roles} selected={member.roles} />
+      {!self && <fieldset><legend>Cuenta de {member.name}</legend>
+        <button type="button" onClick={() => attempt(async () => {
+          const { code } = await api<{ code: string }>(`/members/${member.id}/reset`, { method: 'POST' })
+          setLink(`${location.origin}/#reset=${code}`)
+        })}>Crear enlace de recuperación</button>
+        {link && <label>Envíaselo solo a esa persona. Sirve una vez, durante 24 horas.
+          <input readOnly value={link} aria-label="Enlace de recuperación" onFocus={(e) => e.target.select()} /></label>}
+        {!!member.twoStep && <button type="button" onClick={() => {
+          if (confirm(`¿Quitar la verificación en dos pasos de ${member.name}? Hazlo solo si confirmaste que es esa persona.`)) {
+            attempt(() => api(`/members/${member.id}/2fa`, { method: 'DELETE' }))
+          }
+        }}>Quitar verificación en dos pasos</button>}
+        {message && <p className="error" role="alert">{message}</p>}
+      </fieldset>}
     </Dialog>
   )
 }
