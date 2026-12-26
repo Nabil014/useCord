@@ -5,6 +5,7 @@ import { Dialog } from './Admin.tsx'
 import { api, messageOf } from './api.ts'
 import { time } from './Message.tsx'
 import { Avatar } from './Person.tsx'
+import { play, setSounds, soundsOn } from './sounds.ts'
 
 /** A form of its own inside the dialog, with its own result message. */
 function Section({ title, submit, done, onSubmit, children }: {
@@ -106,10 +107,12 @@ function TwoStep({ on }: { on: boolean }) {
 export function AccountDialog({ me, onClose }: { me: Member; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current!.showModal() }, [])
+  const [sounds, setOn] = useState(soundsOn)
   return (
     <dialog ref={ref} className="account" onClose={onClose} aria-label="Mi cuenta">
       <h2>Mi cuenta</h2>
       <Photo me={me} />
+      <label className="check"><input type="checkbox" checked={sounds} onChange={(e) => { setSounds(e.target.checked); setOn(e.target.checked); play('join') }} />Sonidos en este navegador</label>
       <Section title="Perfil" submit="Guardar perfil" done="Perfil guardado."
         onSubmit={(data) => api('/me', { method: 'PATCH', body: { name: data.get('name'), status: data.get('status') } })}>
         <label>Nombre<input name="name" defaultValue={me.name} required maxLength={32} autoComplete="username" /></label>

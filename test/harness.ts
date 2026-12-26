@@ -26,8 +26,10 @@ export async function start(args: string[] = []) {
     await context.grantPermissions(['camera', 'microphone'])
     // Keeps every connection, so tests can read what is really sent and received.
     await context.addInitScript(() => {
-      const w = window as unknown as { pcs: RTCPeerConnection[] }
+      const w = window as unknown as { pcs: RTCPeerConnection[]; sounds: string[] }
       w.pcs = []
+      w.sounds = []
+      addEventListener('usecord:sound', (e) => w.sounds.push((e as CustomEvent<string>).detail))
       const PC = window.RTCPeerConnection
       window.RTCPeerConnection = class extends PC { constructor(c?: RTCConfiguration) { super(c); w.pcs.push(this) } }
     })

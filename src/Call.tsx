@@ -9,6 +9,7 @@ import { applyVolume, DevicesDialog, keyName, PeopleDialog, type PushToTalk } fr
 import { Icon } from './Icon.tsx'
 import { columns, keepOrder, promote } from './layout.ts'
 import { personStyle } from './Person.tsx'
+import { play } from './sounds.ts'
 import { publishMuted, usePushToTalk } from './usePushToTalk.ts'
 
 const { Camera, Microphone, ScreenShare, ScreenShareAudio } = Track.Source
@@ -136,7 +137,7 @@ export function Call({ channelId, name, visible, onShow, onLeave, moderate, room
   }
 
   useEffect(() => {
-    let stopped = false, queued = false
+    let stopped = false, queued = false, connected = false
     // Big calls fire many events at once: draw them together.
     const update = () => {
       if (queued) return
@@ -165,6 +166,18 @@ export function Call({ channelId, name, visible, onShow, onLeave, moderate, room
     room.on(E.Disconnected, (reason) => {
       if (!stopped) onLeave((reason !== undefined ? REASONS[reason] : undefined) ?? (reason === DisconnectReason.CLIENT_INITIATED ? '' : 'Se perdió la conexión con la sala.'))
     })
+    // Only what happens while you are inside: not who was already there, nor everyone "leaving" when you go.
+    const hear = (name: Parameters<typeof play>[0]) => { if (connected && !stopped && room.state === ConnectionState.Connected) play(name) }
+    room.on(E.ParticipantConnected, () => hear('join'))
+    room.on(E.ParticipantDisconnected, () => hear('leave'))
+    for (const [event, name] of [[E.TrackPublished, 'screenOn'], [E.TrackUnpublished, 'screenOff'],
+      [E.LocalTrackPublished, 'screenOn'], [E.LocalTrackUnpublished, 'screenOff']] as const) {
+      room.on(event, (pub: { source: Track.Source }) => { if (pub.source === ScreenShare) hear(name) })
+    }
+    for (const [event, name] of [[E.TrackMuted, 'mute'], [E.TrackUnmuted, 'unmute']] as const) {
+      // Not with push to talk, where the microphone opens and closes all the time.
+      room.on(event, (pub, who) => { if (who.isLocal && pub.source === Microphone && !savedPtt().enabled) hear(name) })
+    }
     ;(async () => {
       try {
         const { url, token } = await api<{ url: string; token: string }>(`/voice/${channelId}/token`, { method: 'POST' })
@@ -172,6 +185,8 @@ export function Call({ channelId, name, visible, onShow, onLeave, moderate, room
         // Subscriptions are chosen below, so a call of 100 doesn't download 100 cameras.
         await room.connect(url, token, { autoSubscribe: false })
         if (stopped) return room.disconnect()
+        connected = true
+        play('join')
         update()
       } catch (e) {
         if (!stopped) onLeave(`No se pudo entrar a la sala: ${messageOf(e)}`)
@@ -186,7 +201,11 @@ export function Call({ channelId, name, visible, onShow, onLeave, moderate, room
       }
       update()
     })()
-    return () => { stopped = true; room.disconnect() }
+    return () => {
+      if (connected) play('leave')
+      stopped = true
+      room.disconnect()
+    }
   }, [room, channelId])
 
   const everyone: Participant[] = [room.localParticipant, ...order.flatMap((id) => room.remoteParticipants.get(id) ?? [])]

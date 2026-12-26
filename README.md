@@ -112,6 +112,10 @@ Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, *
 
 Cada sala de voz tiene su propio chat, con los mismos permisos que la sala. Se abre con el botón de chat de arriba, o desde el menú para leerlo sin entrar. Una sala temporal borra su chat al borrarse.
 
+## Sonidos
+
+`src/sounds.ts` genera tonos propios (sin archivos de audio) al entrar y salir, compartir pantalla, silenciar, recibir menciones o mensajes privados y en una llamada entrante. Se apagan en «Mi cuenta».
+
 ## Cuentas
 
 - **Dos pasos:** códigos TOTP (`server/totp.ts`) y ocho códigos de respaldo de un solo uso. La clave se guarda sin cifrar en la base de datos, así que protege `data/` y sus copias.

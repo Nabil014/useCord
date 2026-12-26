@@ -102,15 +102,29 @@ try {
   await playing(beto, '.tile:nth-child(2) video, .tile:nth-child(3) video')
   await ana.waitForFunction(() => [...document.querySelectorAll('audio')].some((a) => a.srcObject && !a.paused))
   step('voz y cámaras en los dos sentidos')
+  // What a person has heard since last asked.
+  const heard = async (page: typeof ana, name: string) => {
+    await page.waitForFunction((n) => (window as unknown as { sounds: string[] }).sounds.includes(n), name)
+    await page.evaluate(() => { (window as unknown as { sounds: string[] }).sounds.length = 0 })
+  }
+  await heard(ana, 'join')
+  await ana.waitForTimeout(500) // The same sound isn't repeated at once.
+  await ana.getByRole('button', { name: 'Silenciar' }).click()
+  await heard(ana, 'mute')
+  await ana.getByRole('button', { name: 'Activar micro' }).click()
+  await heard(ana, 'unmute')
 
   await ana.getByRole('button', { name: 'Miembros' }).click() // The list starts closed during a call.
   await ana.getByRole('button', { name: 'Expulsar a Caro' }).click({ force: true })
   await caro.getByRole('button', { name: 'Entrar', exact: true }).waitFor()
   await ana.getByText('2 en la sala').waitFor()
+  await heard(ana, 'leave') // Someone else went.
+  await heard(caro, 'leave') // And she was taken out.
   step('expulsar a un miembro durante la llamada')
 
   await beto.getByRole('button', { name: 'Compartir pantalla' }).click()
   await playing(ana, '.stage video')
+  await heard(ana, 'screenOn')
   if (shots) await ana.screenshot({ path: join(shots, 'screen.png') })
   step('pantalla compartida')
 
@@ -121,6 +135,7 @@ try {
   await ana.getByText('Ya hay 1 pantallas compartidas').waitFor()
   await beto.getByRole('button', { name: 'Dejar de compartir' }).click()
   await ana.locator('.stage').waitFor({ state: 'detached' })
+  await heard(ana, 'screenOff')
   await ana.getByRole('button', { name: 'Compartir pantalla' }).click()
   await playing(beto, '.stage video')
   await ana.getByRole('button', { name: 'Dejar de compartir' }).click()
@@ -214,6 +229,7 @@ try {
   assert.equal(await ana.getByLabel('Mensaje', { exact: true }).inputValue(), 'Reunión con @Beto ')
   await ana.getByLabel('Mensaje', { exact: true }).press('Enter')
   await beto.locator('.badge', { hasText: '@' }).waitFor()
+  await heard(beto, 'message')
   await beto.waitForFunction(() => document.title.startsWith('(1)'))
   await beto.getByRole('button', { name: /general/ }).first().click()
   await beto.locator('article.for-me .mention', { hasText: '@Beto' }).waitFor()
@@ -324,6 +340,7 @@ try {
 
   await ana.getByRole('region', { name: 'Mensajes privados' }).getByRole('button', { name: /Beto/ }).click()
   await open(ana, 'Llamar')
+  await heard(beto, 'ring')
   await beto.getByRole('alertdialog', { name: 'Llamada de Ana' }).getByRole('button', { name: 'Contestar' }).click()
   for (const p of [ana, beto]) await p.getByText('2 en la sala').waitFor()
   await ana.getByLabel('Mensaje', { exact: true }).waitFor() // The conversation stays in view.

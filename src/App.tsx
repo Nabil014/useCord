@@ -11,6 +11,7 @@ import { Login } from './Login.tsx'
 import { assignPeople, Avatar, personStyle } from './Person.tsx'
 import { Search } from './Search.tsx'
 import { moveChannel, Sidebar, type Layout } from './Sidebar.tsx'
+import { play } from './sounds.ts'
 
 type Editing =
   | { kind: 'channel'; channel?: Channel; categoryId: string | null }
@@ -114,6 +115,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           setUnread((u) => ({ ...u, [channelId]: { count: (u[channelId]?.count ?? 0) + 1, mentions: (u[channelId]?.mentions ?? 0) + Number(mentioned) } }))
           // Only what is meant for you interrupts: mentions and private messages.
           const from = known.current.find((c) => c.id === channelId)
+          if (mentioned || from?.direct) play('message')
           if ((mentioned || from?.direct) && 'Notification' in window && Notification.permission === 'granted') {
             const note = new Notification(from?.direct ? author : `${author} en #${from?.name ?? ''}`, { body: (text || fileName || '').slice(0, 140), tag: channelId })
             note.onclick = () => { window.focus(); setCurrent(channelId); setRoomChat(channelId); note.close() }
