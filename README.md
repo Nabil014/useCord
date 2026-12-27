@@ -94,6 +94,10 @@ SQLite, incluido en Node. Para cambiar el esquema, añade un paso **al final** d
 
 ⚠️ Las migraciones se numeran por posición. Si dos ramas añaden una a la vez, una base local puede saltarse un cambio. Coordina quién añade migraciones hasta que se registren por nombre.
 
+## Perfil del servidor
+
+Un administrador puede pulsar el lápiz junto al nombre del servidor para cambiar el nombre o elegir y quitar la foto. Al guardar, todos ven el cambio en vivo. Al elegir una foto o pulsar «Ajustar foto», puedes cambiar el zoom y mover la imagen arrastrándola o con las flechas. Solo se guarda el recorte de 256 × 256 píxeles. Para recuperar las partes descartadas, vuelve a elegir el original.
+
 ## Permisos
 
 Un canal privado lo ven los administradores y los miembros de sus equipos. Todo pasa por `visible` y `channelFor` en `server/app.ts`: la lista, los mensajes, los archivos, los eventos en vivo, la presencia y las llamadas. Lo que no puedes ver responde 404, igual que si no existiera.
@@ -138,6 +142,8 @@ Con «Gestiona el equipo», esa persona puede, **solo para los equipos donde tie
 Un canal compartido entre varios equipos solo lo gestiona quien lleva todos. Añadir a alguien a un equipo le da acceso también a los canales compartidos de ese equipo. Todo queda en el «Registro». El permiso se comprueba con `canManage` en `server/app.ts`.
 
 ## Cuentas
+
+En «Mi cuenta» o «Mi perfil», elige «Cambiar foto» para cargar una imagen o «Ajustar foto» para editar la actual. Arrastra la imagen o usa las flechas y ajusta el zoom en la vista circular. «Guardar» sube solo el recorte y «Cancelar» conserva la foto anterior.
 
 - **Dos pasos:** códigos TOTP (`server/totp.ts`) y ocho códigos de respaldo de un solo uso. La clave se guarda sin cifrar en la base de datos, así que protege `data/` y sus copias.
 - **Recuperación:** un administrador crea un enlace de un uso, válido 24 horas. No salta los dos pasos; si alguien pierde el teléfono, el administrador puede quitarlos.

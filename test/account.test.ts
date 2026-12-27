@@ -18,6 +18,23 @@ before(async () => {
 })
 after(() => api.close())
 
+test('only admins can change the server profile and photos require a session', async () => {
+  const update = (cookie: string, name: string, photo?: string | null) =>
+    api.call(cookie, 'PATCH', '/api/server', { name, photo })
+  const photo = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).toString('base64')
+  assert.equal((await update(beto, 'Otro', photo)).status, 403)
+  assert.equal((await update(admin, '  ')).status, 400)
+  assert.equal((await update(admin, 'Otro', 'YWJj')).status, 400)
+  assert.equal((await me(beto)).server.name, 'useCord')
+  assert.equal((await update(admin, 'Sur', photo)).status, 200)
+  assert.equal((await api.call(null, 'GET', '/api/server/avatar')).status, 401)
+  await update(admin, 'Norte')
+  assert.deepEqual((await me(beto)).server, { name: 'Norte', avatar: 1 })
+  assert.equal((await api.call(beto, 'GET', '/api/server/avatar')).status, 200)
+  await update(admin, 'Norte', null)
+  assert.equal((await api.call(beto, 'GET', '/api/server/avatar')).status, 404)
+})
+
 test('codes match the published examples and work once', () => {
   const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ' // RFC 6238, "12345678901234567890"
   assert.equal(codeAt(secret, stepOf(59_000)), '287082')

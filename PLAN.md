@@ -30,6 +30,8 @@ SQLite basta para una empresa en un solo servidor. Se pasaría a PostgreSQL solo
 - [x] Voz, cámara y pantalla compartida entre 2 usuarios simulados en Chrome
 - [x] Crear y borrar canales, expulsar miembros, historial y no leídos
 
+- [x] Editar el nombre y la foto del servidor (recorte, posición y zoom) con permisos de administración y actualización en vivo
+
 ## Etapa 1. Base y video
 - [x] 1. Migrar a TypeScript y validar los datos con Zod
 - [x] 2. Cambios de base de datos versionados (migraciones)
@@ -77,7 +79,7 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 - [x] 23. Llamadas privadas
 
 ## Etapa 5. Cuentas y acabado
-- [x] 24. Perfil: foto, nombre y estado
+- [x] 24. Perfil: foto con recorte y zoom, nombre y estado
 - [x] 25. Cambiar contraseña y enlace de recuperación creado por un administrador
 - [x] 26. Verificación en dos pasos
 - [x] 27. Registro de acciones de administradores

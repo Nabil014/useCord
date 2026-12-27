@@ -102,11 +102,14 @@ export interface Message {
 }
 export interface Unread { count: number; mentions: number }
 export type SearchResult = Message
-export interface Me { user: User & { twoStep: number }; channels: Channel[]; categories: Category[]; roles: Role[]; positions: Position[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
+export const serverUpdate = named.extend({ photo: z.base64('Imagen no válida.').nullable().optional() })
+export interface ServerProfile { name: string; avatar: number }
+export interface Me { server: ServerProfile; user: User & { twoStep: number }; channels: Channel[]; categories: Category[]; roles: Role[]; positions: Position[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
 /** `muted`, `deaf` and `topics` (each room's status) only cover rooms you can see. */
 export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; topics: Record<string, string> }
 export type ServerEvent =
   | Presence
+  | { t: 'server'; server: ServerProfile }
   | { t: 'channels'; channels: Channel[]; categories: Category[] }
   | { t: 'members'; members: Member[] }
   | { t: 'roles'; roles: Role[] }

@@ -75,6 +75,7 @@ main > .notice { margin: 10px 16px 0; }
 .rail > button::before { content: ""; position: absolute; left: -12px; width: 4px; height: 0; border-radius: 0 4px 4px 0; background: #fff; }
 .rail > button:hover::before { height: 20px; }
 .rail > [aria-pressed=true]::before { height: 40px; }
+.rail button > img { width: 48px; height: 48px; border-radius: inherit; object-fit: cover; }
 .rail hr { flex: none; width: 32px; height: 2px; border-radius: 1px; background: var(--high); }
 .rail .avatar { width: 48px; height: 48px; font-size: 20px; }
 .rail .badge { position: absolute; right: -5px; bottom: -4px; box-shadow: 0 0 0 3px var(--rail); }
@@ -282,6 +283,14 @@ fieldset { border: 0; padding: 0; display: grid; gap: 4px; }
 legend { color: var(--dim); font-size: 13px; margin-bottom: 6px; }
 dialog .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 dialog .row { display: flex; gap: 8px; }
+dialog .server-file, dialog .server-file input, .crop { min-width: 0; }
+dialog .server-photo { flex-wrap: wrap; align-items: center; justify-content: center; }
+.crop { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.crop canvas { width: min(100%, 256px, 34dvh); height: auto; border-radius: 12px; background: var(--rail); box-shadow: 0 0 0 1px var(--field); cursor: grab; touch-action: none; }
+.crop canvas.round { border-radius: 50%; }
+.crop canvas:active { cursor: grabbing; }
+.crop label { width: 100%; gap: 0; }
+.crop input { height: 44px; padding: 0; accent-color: var(--link); }
 dialog .row input { flex: 1; min-width: 0; }
 dialog .error { padding: 0; }
 .actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }

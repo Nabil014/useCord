@@ -11,7 +11,7 @@ import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk'
 import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
 import * as input from '../shared/schema.ts'
-import type { Category, Channel, LogEntry, Member, Message, Position, Presence, Role, ServerEvent, Unread, User } from '../shared/schema.ts'
+import type { Category, Channel, LogEntry, Member, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
 import { openDb } from './db.ts'
 import { newSecret, verify } from './totp.ts'
 
@@ -378,10 +378,17 @@ export async function createApp(options: Options) {
     for (const ws of clients()) if (ws.session === req.user.session) ws.close(4001)
     res.clearCookie('sid', cookie).json({ ok: true })
   })
+  const serverProfile = () => one<ServerProfile>('SELECT name, CASE WHEN photo IS NULL THEN 0 ELSE revision END avatar FROM server_profile')!
+  api.get('/server/avatar', (_req, res) => {
+    const { photo } = one<{ photo: Uint8Array | null }>('SELECT photo FROM server_profile')!
+    need(photo, 404, 'No hay foto.')
+    const bytes = Buffer.from(photo)
+    res.set('Cache-Control', 'private, no-cache').type(imageType(bytes)!).send(bytes)
+  })
   api.get('/me', (req, res) => {
     const { id, name, admin } = req.user
     const twoStep = one<{ on: number }>('SELECT totp IS NOT NULL "on" FROM users WHERE id = ?', id)!.on
-    res.json({ user: { id, name, admin, twoStep }, ...layoutFor(id), roles: roles(), positions: positions(), members: members(), unread: unreadFor(id), maxUpload })
+    res.json({ server: serverProfile(), user: { id, name, admin, twoStep }, ...layoutFor(id), roles: roles(), positions: positions(), members: members(), unread: unreadFor(id), maxUpload })
   })
 
   const log = (req: Request, action: string, target = '') =>
@@ -393,6 +400,21 @@ export async function createApp(options: Options) {
     const { password: stored } = one<{ password: string }>('SELECT password FROM users WHERE id = ?', req.user.id)!
     need(await checkPassword(password, stored), 403, 'La contraseña no es correcta.')
   }
+
+  api.patch('/server', admin, express.json({ limit: '512kb' }), (req, res) => {
+    const { name, photo } = parse(input.serverUpdate, req.body)
+    if (photo === undefined) {
+      run('UPDATE server_profile SET name = ?', name)
+    } else {
+      const bytes = photo === null ? null : Buffer.from(photo, 'base64')
+      need(bytes === null || imageType(bytes), 400, 'La foto tiene que ser PNG, JPEG o WebP.')
+      run('UPDATE server_profile SET name = ?, photo = ?, revision = revision + 1', name, bytes)
+    }
+    log(req, 'Editó el perfil del servidor', name)
+    const server = serverProfile()
+    broadcast({ t: 'server', server })
+    res.json(server)
+  })
 
   api.patch('/me', json, (req, res) => {
     const { name, status, availability } = parse(input.profile, req.body)

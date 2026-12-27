@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AVAILABILITY } from '../shared/schema.ts'
 import type { Category, Channel, Me, Member, Presence, ServerEvent, Unread } from '../shared/schema.ts'
-import { AccountDialog, LogDialog } from './Account.tsx'
+import { AccountDialog, LogDialog, ServerDialog } from './Account.tsx'
 import { Dialog, leads, TeamMemberDialog, CategoryDialog, ChannelDialog, MemberDialog, TeamsDialog } from './Admin.tsx'
 import { api, ApiError, messageOf } from './api.ts'
 import { Call } from './Call.tsx'
@@ -18,6 +18,7 @@ import { moveChannel, Sidebar, type Layout, type Live } from './Sidebar.tsx'
 import { play } from './sounds.ts'
 
 type Editing =
+  | { kind: 'server' }
   | { kind: 'channel'; channel?: Channel; categoryId: string | null }
   | { kind: 'category'; category?: Category }
   | { kind: 'profile' }
@@ -51,6 +52,7 @@ const narrow = () => innerWidth <= 1180
 function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }) {
   const { maxUpload } = initial
   const [channels, setChannels] = useState(initial.channels)
+  const [server, setServer] = useState(initial.server)
   const [categories, setCategories] = useState(initial.categories)
   const [roles, setRoles] = useState(initial.roles)
   const [positions, setPositions] = useState(initial.positions)
@@ -113,12 +115,13 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         // Also the first time: a message may have arrived between loading the chat and connecting.
         for (const f of listeners.current) f({ t: 'reconnected' })
         if (opened) {
-          api<Me>('/me').then((m) => { updateChannels(m.channels); setCategories(m.categories); setRoles(m.roles); setPositions(m.positions); setMembers(m.members); setUnread(m.unread) }).catch(() => {})
+          api<Me>('/me').then((m) => { setServer(m.server); updateChannels(m.channels); setCategories(m.categories); setRoles(m.roles); setPositions(m.positions); setMembers(m.members); setUnread(m.unread) }).catch(() => {})
         }
         opened = true
       }
       ws.onmessage = ({ data }) => {
         const e = JSON.parse(data) as ServerEvent
+        if (e.t === 'server') setServer(e.server)
         if (e.t === 'channels') { updateChannels(e.channels); setCategories(e.categories) }
         if (e.t === 'roles') setRoles(e.roles)
         if (e.t === 'positions') setPositions(e.positions)
@@ -187,7 +190,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   }
   // Mentions and private messages also show on the browser tab.
   const waiting = channels.reduce((n, c) => n + ((c.direct ? unread[c.id]?.count : unread[c.id]?.mentions) ?? 0), 0)
-  useEffect(() => { document.title = waiting ? `(${waiting}) useCord` : 'useCord' }, [waiting])
+  useEffect(() => { document.title = waiting ? `(${waiting}) ${server.name}` : server.name }, [waiting, server.name])
   const call = channels.find((c) => c.id === callId)
   const subscribe: Subscribe = useCallback((f) => { listeners.current.add(f); return () => { listeners.current.delete(f) } }, [])
   const leave = useCallback((message = '') => {
@@ -251,10 +254,11 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
     <div className={'home' + (menu ? ' menu-open' : '') + (people[kind] ? ' people-open' : '') + (callId && !calling ? ' has-dock' : '')}>
       <a className="skip" href="#content" onClick={(e) => { e.preventDefault(); document.getElementById('content')!.focus() }}>Saltar al contenido</a>
       <nav aria-label="Canales">
-        <Rail view={view} direct={direct} unread={unread} inVoice={shared.some((c) => c.id === callId)} onView={setView} onOpen={open} />
+        <Rail server={server} view={view} direct={direct} unread={unread} inVoice={shared.some((c) => c.id === callId)} onView={setView} onOpen={open} />
         <div className="side">
-          <header className="side-top"><h1>{view === 'team' ? 'useCord' : 'Mensajes privados'}</h1>
+          <header className="side-top"><h1>{view === 'team' ? server.name : 'Mensajes privados'}</h1>
             {view === 'team' && <>
+              {!!user.admin && <button className="icon" aria-label="Editar servidor" title="Editar servidor" onClick={() => setEditing({ kind: 'server' })}><Icon name="edit" /></button>}
               {!!user.admin && <button className="icon" aria-label="Categoría" title="Crear categoría" onClick={() => setEditing({ kind: 'category' })}><Icon name="folder" /></button>}
               {!user.admin && !!led.length && <button className="icon" aria-label="Canal de equipo" title="Crear canal de equipo" onClick={() => setEditing({ kind: 'channel', categoryId: null })}><Icon name="plus" /></button>}
               <button className="icon" aria-label="Sala temporal" title="Abrir una sala temporal" onClick={temporaryRoom}><Icon name="addVoice" /></button>
@@ -326,7 +330,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           <button onClick={() => setEditing({ kind: 'log' })}>Registro</button>
         </div>}
         {invite && <div className="invite">
-            <strong>Entra a useCord</strong>
+            <strong>Entra a {server.name}</strong>
             <small>Sirve para 25 personas durante 7 días.</small>
             <input readOnly value={invite} aria-label="Enlace de invitación" onFocus={(e) => e.target.select()} />
             <button onClick={() => navigator.clipboard.writeText(invite).then(() => setInvite(null), () => setNotice('Copia el enlace a mano.'))}>Copiar enlace</button>
@@ -342,6 +346,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
       {editing?.kind === 'channel' && <ChannelDialog channel={editing.channel} categoryId={editing.categoryId} categories={categories} roles={roles} led={asLeader}
         onMove={(id, categoryId) => api('/layout', { method: 'PUT', body: moveChannel(categories, known.current.filter((c) => !c.direct), id, categoryId) })}
         onClose={() => setEditing(null)} />}
+      {editing?.kind === 'server' && <ServerDialog server={server} onClose={() => setEditing(null)} />}
       {editing?.kind === 'category' && <CategoryDialog category={editing.category} onClose={() => setEditing(null)} />}
       {editing?.kind === 'topic' && <Dialog title={`Estado de ${editing.channel.name}`} onClose={() => setEditing(null)}
         onSave={(data) => api(`/voice/${editing.channel.id}/status`, { method: 'PUT', body: { status: data.get('status') } })}>

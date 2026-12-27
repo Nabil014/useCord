@@ -75,6 +75,10 @@ export const migrations: string[] = [
    ALTER TABLE user_roles ADD COLUMN position_id TEXT REFERENCES positions(id) ON DELETE SET NULL;`,
   // 6. Whether you are available, beside the message each person writes.
   `ALTER TABLE users ADD COLUMN availability TEXT NOT NULL DEFAULT 'available';`,
+  // 7. One server per installation.
+  `CREATE TABLE server_profile (
+     id INTEGER PRIMARY KEY CHECK(id = 1), name TEXT NOT NULL, photo BLOB, revision INTEGER NOT NULL DEFAULT 0);
+   INSERT INTO server_profile(id, name) VALUES (1, 'useCord');`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {
