@@ -5,3 +5,4 @@ data-copia
 backups
 .env
 .env.*
+spikes/*/target/
