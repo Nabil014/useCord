@@ -10,7 +10,7 @@ import { Avatar, personStyle } from './Person.tsx'
 import { play, setSounds, soundsOn } from './sounds.ts'
 
 /** A form of its own inside the dialog, with its own result message. */
-function Section({ title, submit, done, onSubmit, children }: {
+export function Section({ title, submit, done, onSubmit, children }: {
   title: string; submit: string; done: string; onSubmit: (data: FormData, form: HTMLFormElement) => Promise<unknown>; children: ReactNode
 }) {
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null)
@@ -44,7 +44,7 @@ async function square(file: File) {
   return new Promise<Blob>((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error('No se pudo leer la foto.'))), 'image/webp', .85))
 }
 
-function Photo({ me }: { me: Member }) {
+export function Photo({ me }: { me: Member }) {
   const [error, setError] = useState('')
   const picker = useRef<HTMLInputElement>(null)
   const upload = async (file: File) => {

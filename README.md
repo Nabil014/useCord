@@ -118,7 +118,7 @@ La lista de canales muestra quién tiene el micrófono o el sonido apagado, tamb
 
 ## Estados
 
-Cada persona elige en «Mi cuenta» si está disponible, ausente, ocupada o en «No molestar», y puede escribir un mensaje. «No molestar» calla los avisos de menciones, mensajes privados y llamadas; los contadores siguen.
+Cada persona elige en el mini perfil (al pulsar su nombre, abajo) o en «Mi cuenta» si está disponible, ausente, ocupada o en «No molestar», y puede escribir un mensaje. «No molestar» calla los avisos de menciones, mensajes privados y llamadas; los contadores siguen.
 
 Quien está dentro de una sala de voz puede ponerle un estado (`PUT /api/voice/:id/status`), que ve quien puede ver la sala. Vive en memoria: se borra cuando la sala queda vacía o se reinicia el servidor.
 

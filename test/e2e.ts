@@ -482,6 +482,22 @@ try {
   await ana.getByText('No molestar', { exact: true }).waitFor()
   step('foto, nombre y estado')
 
+  // The same, at a glance, from the card over your name.
+  await account.getByRole('button', { name: 'Cerrar' }).click()
+  await open(beto, 'Mi perfil')
+  const card = beto.getByRole('dialog', { name: 'Mi perfil' })
+  await card.getByLabel('Estado', { exact: true }).selectOption('busy')
+  await ana.locator('.member .avatar.busy').waitFor()
+  await card.getByLabel('Mensaje de estado').fill('Con un cliente')
+  await card.getByRole('button', { name: 'Guardar' }).click()
+  await ana.getByText('Con un cliente').first().waitFor()
+  if (shots) await beto.screenshot({ path: join(shots, 'mini-perfil.png') })
+  await beto.mouse.click(900, 100) // Outside.
+  await card.waitFor({ state: 'detached' })
+  await open(beto, 'Mi perfil')
+  await card.getByRole('button', { name: 'Todos los ajustes' }).click()
+  step('cambiar estado y mensaje desde el mini perfil')
+
   const password = account.getByRole('form', { name: 'Contraseña', exact: true })
   await password.getByLabel('Contraseña actual', { exact: true }).fill('contraseña-de-prueba')
   await password.getByLabel('Contraseña nueva', { exact: true }).fill('otra-clave-de-prueba')
@@ -551,6 +567,9 @@ try {
   await check('miembros')
   await mobile.getByRole('button', { name: 'Miembros', exact: true }).tap()
   await mobile.getByRole('button', { name: 'Canales', exact: true }).tap()
+  await mobile.getByRole('button', { name: 'Mi perfil' }).tap()
+  await check('mini-perfil')
+  await mobile.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).tap()
   await mobile.getByRole('button', { name: 'Mi cuenta' }).tap()
   await check('cuenta')
   await mobile.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).tap()

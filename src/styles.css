@@ -117,7 +117,6 @@ main > .notice { margin: 10px 16px 0; }
 .side footer .avatar::after { border-color: var(--raised); }
 .side footer .me { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; background: none; padding: 0 4px 0 0; text-align: left; }
 .side footer .me > span:nth-child(2) { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
-.side footer .me > svg { color: var(--dim); }
 .side footer strong, .side footer small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side footer strong { font-size: 14px; }
 
@@ -316,6 +315,15 @@ dialog.account { width: 100vw; height: 100dvh; max-width: none; max-height: none
 .photo .avatar { width: 92px; height: 92px; font-size: 38px; border: 6px solid var(--side); }
 .photo strong { flex: 1; min-width: 0; padding-bottom: 8px; font-size: 20px; overflow-wrap: anywhere; }
 .photo + form { border: 0; margin-top: 0; }
+/* The card over your name, beside the button that opens it. */
+dialog.mini { margin: auto auto 68px 80px; width: min(320px, calc(100vw - 32px)); padding: 14px; }
+dialog.mini[open] { display: grid; gap: 14px; }
+dialog.mini::backdrop { background: #0006; }
+.mini .photo { margin-top: 0; }
+.mini .photo strong { flex-basis: calc(100% - 110px); }
+.mini h3 { display: none; }
+.mini .actions button { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 760px) { dialog.mini { margin: auto; } }
 .secret { display: block; background: var(--rail); border-radius: 8px; padding: 12px; font-size: 16px; overflow-wrap: anywhere; user-select: all; }
 .codes { display: grid; gap: 10px; }
 .codes ul { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

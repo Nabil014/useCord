@@ -11,6 +11,7 @@ import { Icon, Logo } from './Icon.tsx'
 import { Login } from './Login.tsx'
 import { Members } from './Members.tsx'
 import { assignPeople, Avatar } from './Person.tsx'
+import { ProfileDialog } from './Profile.tsx'
 import { Rail, type View } from './Rail.tsx'
 import { Search } from './Search.tsx'
 import { moveChannel, Sidebar, type Layout, type Live } from './Sidebar.tsx'
@@ -19,6 +20,7 @@ import { play } from './sounds.ts'
 type Editing =
   | { kind: 'channel'; channel?: Channel; categoryId: string | null }
   | { kind: 'category'; category?: Category }
+  | { kind: 'profile' }
   | { kind: 'topic'; channel: Channel }
   | { kind: 'teams' }
   | { kind: 'account' }
@@ -274,11 +276,11 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
             {alerts === 'default' && <button className="link" onClick={() => Notification.requestPermission().then(setAlerts)}>Activar avisos de menciones</button>}
           </div>
           <footer>
-            <button className="me" aria-label="Mi cuenta" title="Mi cuenta" onClick={() => setEditing({ kind: 'account' })}>
+            <button className="me" aria-label="Mi perfil" title="Mi perfil" onClick={() => setEditing({ kind: 'profile' })}>
               <Avatar id={user.id} name={user.name} online={connected} />
               <span><strong>{user.name}</strong><small>{!connected ? 'Sin conexión' : user.status || (user.availability === 'available' ? 'En línea' : AVAILABILITY[user.availability])}</small></span>
-              <Icon name="settings" />
             </button>
+            <button className="icon" aria-label="Mi cuenta" title="Ajustes" onClick={() => setEditing({ kind: 'account' })}><Icon name="settings" /></button>
             <button className="icon" aria-label="Salir" title="Cerrar sesión" onClick={() => api('/logout', { method: 'POST' }).finally(onSignedOut)}><Icon name="leave" /></button>
           </footer>
         </div>
@@ -341,6 +343,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         <label>¿Qué está pasando en la sala?<input name="status" defaultValue={presence.topics[editing.channel.id] ?? ''} maxLength={60} autoFocus /></label>
         <p className="hint">Lo ve quien puede ver la sala. Se borra cuando queda vacía; déjalo en blanco para quitarlo.</p>
       </Dialog>}
+      {editing?.kind === 'profile' && <ProfileDialog me={user} onSettings={() => setEditing({ kind: 'account' })} onClose={() => setEditing(null)} />}
       {editing?.kind === 'account' && <AccountDialog me={user} onClose={() => setEditing(null)} />}
       {editing?.kind === 'log' && <LogDialog onClose={() => setEditing(null)} />}
       {editing?.kind === 'teams' && <TeamsDialog roles={roles} positions={positions} onClose={() => setEditing(null)} />}
