@@ -238,7 +238,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
     <div className={'home' + (menu ? ' menu-open' : '') + (people[kind] ? ' people-open' : '') + (callId && !calling ? ' has-dock' : '')}>
       <a className="skip" href="#content" onClick={(e) => { e.preventDefault(); document.getElementById('content')!.focus() }}>Saltar al contenido</a>
       <nav aria-label="Canales">
-        <Rail view={view} direct={direct} unread={unread} onView={setView} onOpen={open} />
+        <Rail view={view} direct={direct} unread={unread} inVoice={shared.some((c) => c.id === callId)} onView={setView} onOpen={open} />
         <div className="side">
           <header className="side-top"><h1>{view === 'team' ? 'useCord' : 'Mensajes privados'}</h1>
             {view === 'team' && <>

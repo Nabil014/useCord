@@ -74,6 +74,7 @@ main > .notice { margin: 10px 16px 0; }
 .rail hr { flex: none; width: 32px; height: 2px; border-radius: 1px; background: var(--high); }
 .rail .avatar { width: 48px; height: 48px; font-size: 20px; }
 .rail .badge { position: absolute; right: -5px; bottom: -4px; box-shadow: 0 0 0 3px var(--rail); }
+.rail .in-voice { position: absolute; right: -5px; bottom: -4px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 11px; background: var(--live); color: var(--ink); box-shadow: 0 0 0 3px var(--rail); }
 
 .side { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .side-top { flex: none; height: 50px; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--rail); }

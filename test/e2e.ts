@@ -383,8 +383,13 @@ try {
   await beto.getByRole('button', { name: 'Dejar de ensordecer' }).click()
   await deafened.waitFor({ state: 'detached' })
   await off.waitFor({ state: 'detached' })
+  // The server's icon carries a speaker only while you are in one of its rooms.
+  const speaker = ana.getByRole('button', { name: 'useCord', exact: true }).locator('.in-voice')
+  assert.equal(await speaker.count(), 0)
   await t.join(ana)
   await ana.getByText('2 en la sala').waitFor()
+  await speaker.waitFor()
+  if (shots) await ana.screenshot({ path: join(shots, 'parlante.png') })
   step('quien está fuera ve quién está silenciado o ensordecido')
 
   await open(beto, 'Dispositivos')

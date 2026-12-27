@@ -5,8 +5,10 @@ import { Avatar } from './Person.tsx'
 
 export type View = 'team' | 'direct'
 
-export function Rail({ view, direct, unread, onView, onOpen }: {
-  view: View; direct: Channel[]; unread: Record<string, Unread>; onView: (v: View) => void; onOpen: (c: Channel) => void
+export function Rail({ view, direct, unread, inVoice, onView, onOpen }: {
+  view: View; direct: Channel[]; unread: Record<string, Unread>
+  /** You are in one of the team's voice rooms. */
+  inVoice: boolean; onView: (v: View) => void; onOpen: (c: Channel) => void
 }) {
   const waiting = direct.filter((c) => unread[c.id]?.count)
   return (
@@ -18,7 +20,10 @@ export function Rail({ view, direct, unread, onView, onOpen }: {
         </button></li>
       ))}</ul>}
       <hr />
-      <button aria-label="useCord" title="useCord" aria-pressed={view === 'team'} onClick={() => onView('team')}><Mark size={28} /></button>
+      <button aria-label="useCord" title={inVoice ? 'useCord · estás en un canal de voz' : 'useCord'} aria-description={inVoice ? 'Estás en un canal de voz' : undefined}
+        aria-pressed={view === 'team'} onClick={() => onView('team')}>
+        <Mark size={28} />{inVoice && <span className="in-voice" aria-hidden="true"><Icon name="voice" size={13} /></span>}
+      </button>
     </div>
   )
 }
