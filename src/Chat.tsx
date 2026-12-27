@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
 import type { Channel, Member, Message, User } from '../shared/schema.ts'
 import { api, messageOf, size, upload } from './api.ts'
-import type { Subscribe } from './App.tsx'
+import type { AppEvent, Subscribe } from './App.tsx'
 import { Icon } from './Icon.tsx'
 import { MessageView } from './Message.tsx'
+import { change } from './messages.ts'
 
 const day = new Intl.DateTimeFormat('es', { dateStyle: 'long' })
 
@@ -39,14 +40,26 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
     const [before, since] = await Promise.all([api<Message[]>(`${path}?before=${id}`), api<Message[]>(`${path}?since=${id}`)])
     return { list: [...before, ...since], more: before.length === 50 }
   }
+  const loads = useRef({ asked: 0, shown: 0, waiting: new Set<AppEvent[]>() })
+  /** Shows what the server answers, plus what happened while it was on its way. A late answer never replaces a newer one. */
+  const load = async (id?: number) => {
+    const { current: all } = loads, turn = ++all.asked, meanwhile: AppEvent[] = []
+    all.waiting.add(meanwhile)
+    try {
+      const got = await fetchFrom(id)
+      if (turn < all.shown) return
+      all.shown = turn
+      if (id) atEnd.current = false
+      setMessages(meanwhile.reduce((list, e) => change(list, channel.id, e), got.list))
+      setMore(got.more)
+    } finally { all.waiting.delete(meanwhile) }
+  }
   const show = (id: number) => { atEnd.current = false; setFocused(id) }
   const jump = async (id: number) => {
     if (messages?.some((m) => m.id === id)) return show(id)
     try {
-      const got = await fetchFrom(id)
+      await load(id)
       show(id)
-      setMessages(got.list)
-      setMore(got.more)
     } catch (e) { setError(messageOf(e)) }
   }
   useEffect(() => { if (focus) jump(focus) }, [focus])
@@ -67,20 +80,12 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
 
   useEffect(() => {
     let gone = false
-    const load = () => fetchFrom(focus).then((got) => {
-      if (gone) return
-      if (focus) atEnd.current = false
-      setMessages(got.list)
-      setMore(got.more)
-    }, (e) => !gone && setError(messageOf(e)))
-    load()
+    const reload = () => load(focus).catch((e) => !gone && setError(messageOf(e)))
+    reload()
     const off = subscribe((e) => {
-      if (e.t === 'reconnected') load()
-      if (e.t === 'message' && e.message.channelId === channel.id) {
-        setMessages((l) => (!l || l.some((m) => m.id === e.message.id) ? l : [...l, e.message]))
-      }
-      if (e.t === 'message-updated') setMessages((l) => l?.map((m) => (m.id === e.message.id ? e.message : m)) ?? l)
-      if (e.t === 'message-deleted') setMessages((l) => l?.filter((m) => m.id !== e.id) ?? l)
+      if (e.t === 'reconnected') return void reload()
+      for (const list of loads.current.waiting) list.push(e)
+      setMessages((l) => l && change(l, channel.id, e))
     })
     return () => { gone = true; off() }
   }, [channel.id])

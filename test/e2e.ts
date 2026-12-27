@@ -91,6 +91,48 @@ try {
   await beto.getByText('Nuevo en proyectos').waitFor()
   step('historial anterior')
 
+  // The history can arrive late: what happens meanwhile must not be lost.
+  const post = async (text: string): Promise<number> =>
+    (await (await ana.request.post(`${t.base}/api/channels/${projects}/messages`, { data: { text } })).json()).id
+  const edited = await post('por editar'), deleted = await post('por borrar')
+  await beto.getByRole('button', { name: /general/ }).first().click()
+  let ready = () => {}, letGo = () => {}
+  const answered = new Promise<void>((r) => { ready = r }), held = new Promise<void>((r) => { letGo = r })
+  await beto.route(`**/api/channels/${projects}/messages`, async (route) => {
+    const response = await route.fetch()
+    ready()
+    await held
+    await route.fulfill({ response })
+  })
+  await beto.getByRole('button', { name: /proyectos/ }).first().click()
+  await answered
+  await post('mientras se abría')
+  await ana.request.patch(`${t.base}/api/messages/${edited}`, { data: { text: 'ya editado' } })
+  await ana.request.delete(`${t.base}/api/messages/${deleted}`)
+  await beto.waitForTimeout(500) // Time for the live events to get there first.
+  letGo()
+  await beto.getByText('mensaje 55', { exact: true }).waitFor()
+  await beto.getByText('mientras se abría').waitFor()
+  await beto.getByText('ya editado').waitFor()
+  assert.equal(await beto.getByText('por borrar').count(), 0)
+  await beto.unroute(`**/api/channels/${projects}/messages`)
+  step('mensajes que llegan mientras se abre un canal')
+
+  // The same when the app opens and its live connection takes longer than the history.
+  const general = me.channels.find((c: { name: string }) => c.name === 'general').id
+  const upgrade = t.app.server.listeners('upgrade') as ((...a: unknown[]) => void)[]
+  let connect = () => {}
+  t.app.server.removeAllListeners('upgrade')
+  t.app.server.once('upgrade', (...a: unknown[]) => { connect = () => { for (const f of upgrade) f.apply(t.app.server, a) } })
+  await beto.reload()
+  await beto.getByText('Tercer mensaje').waitFor()
+  await ana.request.post(`${t.base}/api/channels/${general}/messages`, { data: { text: 'antes de conectar' } })
+  t.app.server.removeAllListeners('upgrade')
+  for (const f of upgrade) t.app.server.on('upgrade', f)
+  connect()
+  await beto.getByText('antes de conectar').waitFor()
+  step('mensajes que llegan antes de conectar')
+
   await ana.getByRole('button', { name: 'Editar proyectos' }).click({ force: true })
   await ana.getByRole('button', { name: 'Borrar canal' }).click()
   await beto.getByRole('button', { name: /proyectos/ }).first().waitFor({ state: 'detached' })

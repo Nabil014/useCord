@@ -97,9 +97,10 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         retry = 0
         setConnected(true)
         ws.send(JSON.stringify({ t: 'voice', channelId: live.current.callId }))
+        // Also the first time: a message may have arrived between loading the chat and connecting.
+        for (const f of listeners.current) f({ t: 'reconnected' })
         if (opened) {
           api<Me>('/me').then((m) => { updateChannels(m.channels); setCategories(m.categories); setRoles(m.roles); setPositions(m.positions); setMembers(m.members); setUnread(m.unread) }).catch(() => {})
-          for (const f of listeners.current) f({ t: 'reconnected' })
         }
         opened = true
       }
