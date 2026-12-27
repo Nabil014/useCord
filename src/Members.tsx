@@ -1,4 +1,5 @@
 // Everyone in the team, grouped by their first team, with who is offline at the end.
+import { AVAILABILITY } from '../shared/schema.ts'
 import type { Channel, Member, Position, Presence, Role } from '../shared/schema.ts'
 import { Icon } from './Icon.tsx'
 import { Avatar, personStyle } from './Person.tsx'
@@ -33,6 +34,7 @@ export function Members({ members, roles, channels, online, voice, self, admin, 
                 const label = r.id === g.id ? position(m, r.id) : [r.name, position(m, r.id)].filter(Boolean).join(' · ')
                 return label && <em key={r.id}>{label}</em>
               })}
+              {online.has(m.id) && m.availability !== 'available' && <small>{AVAILABILITY[m.availability]}</small>}
               {room && <small>{room.direct ? 'En llamada' : `En ${room.name}`}</small>}
               {m.status && <small className="says">{m.status}</small>}</span>
             <span className="member-actions">

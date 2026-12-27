@@ -116,6 +116,12 @@ Cada sala de voz tiene su propio chat, con los mismos permisos que la sala. Se a
 
 La lista de canales muestra quién tiene el micrófono o el sonido apagado, también a quien no está en la sala (y puede verla). «Ensordecer» apaga además el micrófono. Cada app informa de su estado por el WebSocket. Con pulsar para hablar no se cuenta como silenciado.
 
+## Estados
+
+Cada persona elige en «Mi cuenta» si está disponible, ausente, ocupada o en «No molestar», y puede escribir un mensaje. «No molestar» calla los avisos de menciones, mensajes privados y llamadas; los contadores siguen.
+
+Quien está dentro de una sala de voz puede ponerle un estado (`PUT /api/voice/:id/status`), que ve quien puede ver la sala. Vive en memoria: se borra cuando la sala queda vacía o se reinicia el servidor.
+
 ## Sonidos
 
 `src/sounds.ts` genera tonos propios (sin archivos de audio) al entrar y salir, compartir pantalla, silenciar, recibir menciones o mensajes privados y en una llamada entrante. Se apagan en «Mi cuenta».

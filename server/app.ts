@@ -148,7 +148,7 @@ export async function createApp(options: Options) {
   const positions = () => all<Position>('SELECT id, name, manages FROM positions ORDER BY name')
   const members = (): Member[] => {
     const links = all<{ user: string; role: string; position: string | null }>('SELECT user_id user, role_id role, position_id position FROM user_roles')
-    return all<Member>('SELECT id, name, admin, status, avatar, totp IS NOT NULL twoStep FROM users WHERE disabled = 0 ORDER BY name')
+    return all<Member>('SELECT id, name, admin, status, availability, avatar, totp IS NOT NULL twoStep FROM users WHERE disabled = 0 ORDER BY name')
       .map((m) => {
         const mine = links.filter((l) => l.user === m.id)
         return { ...m, roles: mine.map((l) => l.role), positions: Object.fromEntries(mine.flatMap((l) => (l.position ? [[l.role, l.position]] : []))) }
@@ -206,6 +206,8 @@ export async function createApp(options: Options) {
   const broadcast = (event: ServerEvent, channelId?: string) => {
     for (const ws of clients()) if (!channelId || channelFor(ws.userId, channelId)) send(ws, event)
   }
+  /** What each voice room is doing, written by someone inside. */
+  const topics = new Map<string, string>()
   const presenceFor = (userId: string): Presence => {
     const online = new Set<string>(), voice: Record<string, string> = {}, muted: string[] = [], deaf: string[] = []
     for (const ws of clients()) {
@@ -216,9 +218,14 @@ export async function createApp(options: Options) {
       if (ws.muted) muted.push(ws.userId)
       if (ws.deaf) deaf.push(ws.userId)
     }
-    return { t: 'presence', online: [...online], voice, muted, deaf }
+    const seen = Object.fromEntries([...topics].filter(([id]) => channelFor(userId, id)))
+    return { t: 'presence', online: [...online], voice, muted, deaf, topics: seen }
   }
-  const sendPresence = () => { for (const ws of clients()) send(ws, presenceFor(ws.userId)) }
+  const inRoom = (id: string, userId?: string) => [...clients()].some((ws) => ws.readyState === 1 && ws.voice === id && (!userId || ws.userId === userId))
+  const sendPresence = () => {
+    for (const id of topics.keys()) if (!inRoom(id)) topics.delete(id) // A room's status goes with its last person.
+    for (const ws of clients()) send(ws, presenceFor(ws.userId))
+  }
   const sendLayout = () => { for (const ws of clients()) send(ws, { t: 'channels', ...layoutFor(ws.userId) }) }
 
   // ---- calls ----
@@ -388,9 +395,9 @@ export async function createApp(options: Options) {
   }
 
   api.patch('/me', json, (req, res) => {
-    const { name, status } = parse(input.profile, req.body)
+    const { name, status, availability } = parse(input.profile, req.body)
     need(!one('SELECT 1 FROM users WHERE name = ? AND id != ?', name, req.user.id), 409, 'Ese nombre ya está en uso.')
-    run('UPDATE users SET name = ?, status = ? WHERE id = ?', name, status, req.user.id)
+    run('UPDATE users SET name = ?, status = ?, availability = coalesce(?, availability) WHERE id = ?', name, status, availability ?? null, req.user.id)
     membersChanged()
     sendLayout() // Private conversations are named after the other person.
     res.json({ ok: true })
@@ -842,6 +849,17 @@ export async function createApp(options: Options) {
     res.type(inline ? f.mime : 'application/octet-stream')
     res.set('Cache-Control', 'private, max-age=86400')
     res.sendFile(f.id, { root: filesDir, dotfiles: 'deny' })
+  })
+
+  api.put('/voice/:id/status', json, (req, res) => {
+    const channel = room(req.user.id, parse(input.byId, req.params).id)
+    need(!channel.direct, 404, 'Ese canal ya no existe.')
+    need(inRoom(channel.id, req.user.id), 403, 'Solo quien está en la sala puede cambiar su estado.')
+    const { status } = parse(input.roomStatus, req.body)
+    if (status) topics.set(channel.id, status)
+    else topics.delete(channel.id)
+    sendPresence()
+    res.json({ ok: true })
   })
 
   api.post('/voice/:id/token', async (req, res) => {

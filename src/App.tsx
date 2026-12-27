@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AVAILABILITY } from '../shared/schema.ts'
 import type { Category, Channel, Me, Member, Presence, ServerEvent, Unread } from '../shared/schema.ts'
 import { AccountDialog, LogDialog } from './Account.tsx'
-import { leads, TeamMemberDialog, CategoryDialog, ChannelDialog, MemberDialog, TeamsDialog } from './Admin.tsx'
+import { Dialog, leads, TeamMemberDialog, CategoryDialog, ChannelDialog, MemberDialog, TeamsDialog } from './Admin.tsx'
 import { api, ApiError, messageOf } from './api.ts'
 import { Call } from './Call.tsx'
 import { Chat } from './Chat.tsx'
@@ -18,6 +19,7 @@ import { play } from './sounds.ts'
 type Editing =
   | { kind: 'channel'; channel?: Channel; categoryId: string | null }
   | { kind: 'category'; category?: Category }
+  | { kind: 'topic'; channel: Channel }
   | { kind: 'teams' }
   | { kind: 'account' }
   | { kind: 'log' }
@@ -52,10 +54,10 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const [members, setMembers] = useState(initial.members)
   // Your own name and photo change like anyone's.
   const user = members.find((m) => m.id === initial.user.id)
-    ?? { ...initial.user, roles: [], positions: {}, status: '', avatar: 0 }
+    ?? { ...initial.user, roles: [], positions: {}, status: '', availability: 'available' as const, avatar: 0 }
   const [editing, setEditing] = useState<Editing | null>(null)
   const known = useRef(initial.channels)
-  const [presence, setPresence] = useState<Omit<Presence, 't'>>({ online: [], voice: {}, muted: [], deaf: [] })
+  const [presence, setPresence] = useState<Omit<Presence, 't'>>({ online: [], voice: {}, muted: [], deaf: [], topics: {} })
   const [current, setCurrent] = useState(initial.channels.find((c) => c.type === 'text' && !c.direct)?.id)
   const [callId, setCallId] = useState<string | null>(null)
   /** Your microphone and sound in that call, for everyone's channel list. */
@@ -80,6 +82,10 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const micNow = useRef(mic)
   micNow.current = mic
   known.current = channels
+  /** «No molestar»: nothing rings or pops up. */
+  const dnd = user.availability === 'dnd'
+  const quiet = useRef(dnd)
+  quiet.current = dnd
 
   // Being in a room that disappears from your list means it was deleted or you lost access.
   const updateChannels = (next: Channel[]) => {
@@ -127,8 +133,8 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           setUnread((u) => ({ ...u, [channelId]: { count: (u[channelId]?.count ?? 0) + 1, mentions: (u[channelId]?.mentions ?? 0) + Number(mentioned) } }))
           // Only what is meant for you interrupts: mentions and private messages.
           const from = known.current.find((c) => c.id === channelId)
-          if (mentioned || from?.direct) play('message')
-          if ((mentioned || from?.direct) && 'Notification' in window && Notification.permission === 'granted') {
+          if (!quiet.current && (mentioned || from?.direct)) play('message')
+          if (!quiet.current && (mentioned || from?.direct) && 'Notification' in window && Notification.permission === 'granted') {
             const note = new Notification(from?.direct ? author : `${author} en #${from?.name ?? ''}`, { body: (text || fileName || '').slice(0, 140), tag: channelId })
             note.onclick = () => { window.focus(); setCurrent(channelId); setRoomChat(channelId); note.close() }
           }
@@ -198,7 +204,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const ringing = channels.find((c) => c.direct && c.id !== callId && presence.voice[c.peer!] === c.id && !ignored.includes(c.id))
   useEffect(() => { setIgnored((list) => list.filter((id) => channels.some((c) => c.id === id && presence.voice[c.peer!] === id))) }, [presence])
   useEffect(() => {
-    if (!ringing || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return
+    if (!ringing || quiet.current || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return
     const note = new Notification(`${ringing.name} te está llamando`, { tag: 'call' + ringing.id })
     note.onclick = () => { window.focus(); note.close() }
     return () => note.close()
@@ -249,7 +255,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           </header>
           <div className="scroll">
             {view === 'team' ? <Sidebar categories={categories} channels={shared} admin={!!user.admin} current={channel?.id} callId={callId}
-              unread={unread} inside={inside} live={talking} muted={presence.muted} deaf={presence.deaf} onOpen={open} onChat={showChat} onLayout={reorder}
+              unread={unread} inside={inside} live={talking} muted={presence.muted} deaf={presence.deaf} topics={presence.topics} onTopic={(channel) => setEditing({ kind: 'topic', channel })} onOpen={open} onChat={showChat} onLayout={reorder}
               onEdit={(c) => setEditing({ kind: 'channel', channel: c, categoryId: c.categoryId })}
               onAdd={(categoryId) => setEditing({ kind: 'channel', categoryId })}
               onEditCategory={(category) => setEditing({ kind: 'category', category })} />
@@ -270,7 +276,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           <footer>
             <button className="me" aria-label="Mi cuenta" title="Mi cuenta" onClick={() => setEditing({ kind: 'account' })}>
               <Avatar id={user.id} name={user.name} online={connected} />
-              <span><strong>{user.name}</strong><small>{user.status || (connected ? 'En línea' : 'Sin conexión')}</small></span>
+              <span><strong>{user.name}</strong><small>{!connected ? 'Sin conexión' : user.status || (user.availability === 'available' ? 'En línea' : AVAILABILITY[user.availability])}</small></span>
               <Icon name="settings" />
             </button>
             <button className="icon" aria-label="Salir" title="Cerrar sesión" onClick={() => api('/logout', { method: 'POST' }).finally(onSignedOut)}><Icon name="leave" /></button>
@@ -323,13 +329,18 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
             if (confirm(`¿Expulsar a ${m.name}? No podrá volver a entrar con esa cuenta.`)) attempt(() => api('/members/' + m.id, { method: 'DELETE' }))
           }} />
       </aside>}
-      {ringing && <IncomingCall from={ringing} onAnswer={() => startCall(ringing)} onIgnore={() => setIgnored((list) => [...list, ringing.id])} />}
+      {ringing && <IncomingCall silent={dnd} from={ringing} onAnswer={() => startCall(ringing)} onIgnore={() => setIgnored((list) => [...list, ringing.id])} />}
       {searching && <Search channels={channels} onClose={() => setSearching(false)}
         onPick={(m) => { setSearching(false); setMenu(false); setCurrent(m.channelId); setRoomChat(m.channelId); setFocus({ channel: m.channelId, message: m.id }) }} />}
       {editing?.kind === 'channel' && <ChannelDialog channel={editing.channel} categoryId={editing.categoryId} categories={categories} roles={roles} led={asLeader}
         onMove={(id, categoryId) => api('/layout', { method: 'PUT', body: moveChannel(categories, known.current.filter((c) => !c.direct), id, categoryId) })}
         onClose={() => setEditing(null)} />}
       {editing?.kind === 'category' && <CategoryDialog category={editing.category} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'topic' && <Dialog title={`Estado de ${editing.channel.name}`} onClose={() => setEditing(null)}
+        onSave={(data) => api(`/voice/${editing.channel.id}/status`, { method: 'PUT', body: { status: data.get('status') } })}>
+        <label>¿Qué está pasando en la sala?<input name="status" defaultValue={presence.topics[editing.channel.id] ?? ''} maxLength={60} autoFocus /></label>
+        <p className="hint">Lo ve quien puede ver la sala. Se borra cuando queda vacía; déjalo en blanco para quitarlo.</p>
+      </Dialog>}
       {editing?.kind === 'account' && <AccountDialog me={user} onClose={() => setEditing(null)} />}
       {editing?.kind === 'log' && <LogDialog onClose={() => setEditing(null)} />}
       {editing?.kind === 'teams' && <TeamsDialog roles={roles} positions={positions} onClose={() => setEditing(null)} />}

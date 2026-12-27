@@ -3,12 +3,13 @@ import type { Channel } from '../shared/schema.ts'
 import { Avatar } from './Person.tsx'
 import { play } from './sounds.ts'
 
-export function IncomingCall({ from, onAnswer, onIgnore }: { from: Channel; onAnswer: () => void; onIgnore: () => void }) {
+export function IncomingCall({ from, onAnswer, onIgnore, silent }: { silent: boolean; from: Channel; onAnswer: () => void; onIgnore: () => void }) {
   useEffect(() => {
+    if (silent) return
     play('ring')
     const again = setInterval(() => play('ring'), 2500)
     return () => clearInterval(again)
-  }, [from.id])
+  }, [from.id, silent])
   return (
     <div className="incoming" role="alertdialog" aria-label={`Llamada de ${from.name}`}>
       <Avatar id={from.peer!} name={from.name} />

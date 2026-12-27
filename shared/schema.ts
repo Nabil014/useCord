@@ -10,7 +10,12 @@ export const credentials = z.object({ name, password })
 export const registration = credentials.extend({ invite: z.string('Falta la invitación.').trim().max(64) })
 const secondStep = z.string().trim().max(32)
 export const login = z.object({ name: z.string().trim().max(64), password: z.string().max(200), code: secondStep.optional() })
-export const profile = z.object({ name, status: z.string().trim().max(80, 'El estado admite hasta 80 caracteres.') })
+export const AVAILABILITY = { available: 'Disponible', away: 'Ausente', busy: 'Ocupado', dnd: 'No molestar' }
+export type Availability = keyof typeof AVAILABILITY
+export const profile = z.object({ name, status: z.string().trim().max(80, 'El estado admite hasta 80 caracteres.'),
+  availability: z.enum(Object.keys(AVAILABILITY) as Availability[], 'Estado no válido.').optional() })
+/** The line under a voice room's name; empty removes it. */
+export const roomStatus = z.object({ status: z.string().trim().max(60, 'El estado de la sala admite hasta 60 caracteres.') })
 export const passwordChange = z.object({ current: z.string().max(200), next: password })
 export const reset = z.object({ code: z.string().max(64), password })
 export const confirmation = z.object({ password: z.string().max(200) })
@@ -70,7 +75,7 @@ export type ChannelType = z.infer<typeof channelType>
 export type ClientEvent = z.infer<typeof clientEvent>
 export interface User { id: string; name: string; admin: number }
 /** `avatar` counts photo changes, 0 is no photo. */
-export interface Member extends User { positions: Record<string, string>; roles: string[]; status: string; avatar: number; twoStep: number }
+export interface Member extends User { positions: Record<string, string>; roles: string[]; status: string; availability: Availability; avatar: number; twoStep: number }
 export interface LogEntry { id: number; actor: string; action: string; target: string; created: number }
 export interface Role { id: string; name: string }
 /** A role inside a team, such as "Team Leader". With `manages`, it runs that team's members, rooms and private channels. */
@@ -98,8 +103,8 @@ export interface Message {
 export interface Unread { count: number; mentions: number }
 export type SearchResult = Message
 export interface Me { user: User & { twoStep: number }; channels: Channel[]; categories: Category[]; roles: Role[]; positions: Position[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
-/** `muted` and `deaf` only list people whose room you can see. */
-export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[] }
+/** `muted`, `deaf` and `topics` (each room's status) only cover rooms you can see. */
+export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; topics: Record<string, string> }
 export type ServerEvent =
   | Presence
   | { t: 'channels'; channels: Channel[]; categories: Category[] }

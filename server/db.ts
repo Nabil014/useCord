@@ -73,6 +73,8 @@ export const migrations: string[] = [
   `CREATE TABLE positions (
      id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, manages INTEGER NOT NULL DEFAULT 0);
    ALTER TABLE user_roles ADD COLUMN position_id TEXT REFERENCES positions(id) ON DELETE SET NULL;`,
+  // 6. Whether you are available, beside the message each person writes.
+  `ALTER TABLE users ADD COLUMN availability TEXT NOT NULL DEFAULT 'available';`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

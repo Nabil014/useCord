@@ -68,6 +68,14 @@ test('live events and presence do not leak', async () => {
   assert.ok(theirs.events.every((e) => e.t !== 'presence' || (!e.muted.includes(insideId) && !e.deaf.includes(insideId))))
   const seen = JSON.stringify(theirs.events)
   for (const hidden of [secret, secretVoice, 'secreto', 'env-nuevo', 'Reservado']) assert.ok(!seen.includes(hidden), hidden)
+  const status = (who: string, text: string) => api.call(who, 'PUT', `/api/voice/${secretVoice}/status`, { status: text })
+  assert.equal((await status(outside, 'colado')).status, 404)
+  assert.equal((await status(admin, 'desde fuera')).status, 403) // Sees the room, but isn't in it.
+  assert.equal((await status(inside, 'plan reservado')).status, 200)
+  await until(() => mine.events.some((e) => e.t === 'presence' && e.topics[secretVoice] === 'plan reservado'))
+  assert.ok(!JSON.stringify(theirs.events).includes('plan reservado'))
+  mine.send(JSON.stringify({ t: 'voice', channelId: null })) // The last one leaves, and the status with them.
+  await until(() => { const last = mine.events.findLast((e) => e.t === 'presence'); return !!last && !(secretVoice in last.topics) })
   mine.close(); theirs.close()
 })
 

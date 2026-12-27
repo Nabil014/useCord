@@ -9,9 +9,11 @@ function preferred(id: string) {
 }
 let assigned = new Map<string, number>()
 let photos = new Map<string, number>()
+let states = new Map<string, string>()
 
 /** Gives everyone a color of their own while there are enough; sorted by id so all browsers agree. */
-export function assignPeople(people: { id: string; avatar: number }[]) {
+export function assignPeople(people: { id: string; avatar: number; availability: string }[]) {
+  states = new Map(people.map((p) => [p.id, p.availability]))
   photos = new Map(people.map((p) => [p.id, p.avatar]))
   const ids = people.map((p) => p.id)
   const next = new Map<string, number>()
@@ -31,7 +33,7 @@ export const personStyle = (id: string) => ({ '--person': COLORS[assigned.get(id
 const initial = (name: string) => (name[0] ?? '?').toUpperCase()
 
 export function Avatar({ id, name, online }: { id: string; name: string; online?: boolean }) {
-  return <span className={'avatar' + (online ? ' online' : '')} style={personStyle(id)} aria-hidden="true">
+  return <span className={'avatar' + (online ? ' online ' + (states.get(id) ?? '') : '')} style={personStyle(id)} aria-hidden="true">
     {photos.get(id) ? <img src={`/api/avatars/${id}?v=${photos.get(id)}`} alt="" /> : initial(name)}
   </span>
 }

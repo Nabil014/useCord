@@ -1,6 +1,6 @@
 // Your profile and the security of your account, and the administrators' log.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { LogEntry, Member } from '../shared/schema.ts'
+import { AVAILABILITY, type LogEntry, type Member } from '../shared/schema.ts'
 import { Dialog } from './Admin.tsx'
 import { api, messageOf } from './api.ts'
 import { time } from './Message.tsx'
@@ -122,9 +122,13 @@ export function AccountDialog({ me, onClose }: { me: Member; onClose: () => void
       <h2>Mi cuenta</h2>
       <Photo me={me} />
       <Section title="Perfil" submit="Guardar perfil" done="Perfil guardado."
-        onSubmit={(data) => api('/me', { method: 'PATCH', body: { name: data.get('name'), status: data.get('status') } })}>
+        onSubmit={(data) => api('/me', { method: 'PATCH', body: { name: data.get('name'), status: data.get('status'), availability: data.get('availability') } })}>
         <label>Nombre<input name="name" defaultValue={me.name} required maxLength={32} autoComplete="username" /></label>
-        <label>Estado<input name="status" defaultValue={me.status} maxLength={80} placeholder="En qué estás" /></label>
+        <label>Estado<select name="availability" aria-label="Estado" defaultValue={me.availability}>
+          {Object.entries(AVAILABILITY).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select></label>
+        <label>Mensaje de estado<input name="status" defaultValue={me.status} maxLength={80} placeholder="En qué estás" /></label>
+        <p className="hint">Con «No molestar» no suenan ni avisan las menciones, los mensajes privados ni las llamadas.</p>
       </Section>
       <div className="sounds" role="group" aria-label="Sonidos"><h3>Sonidos</h3><label className="check"><input type="checkbox" checked={sounds} onChange={(e) => { setSounds(e.target.checked); setOn(e.target.checked); play('join') }} />Sonidos en este navegador</label></div>
       <Section title="Contraseña" submit="Cambiar contraseña" done="Contraseña cambiada. Se cerraron tus otras sesiones."

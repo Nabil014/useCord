@@ -386,6 +386,12 @@ try {
   // The server's icon carries a speaker only while you are in one of its rooms.
   const speaker = ana.getByRole('button', { name: 'useCord', exact: true }).locator('.in-voice')
   assert.equal(await speaker.count(), 0)
+  // Only who is inside writes the room's status; everyone who sees the room reads it.
+  assert.equal(await ana.getByRole('button', { name: 'Poner estado' }).count(), 0)
+  await beto.getByRole('button', { name: 'Poner estado' }).click()
+  await beto.getByRole('dialog').getByLabel('¿Qué está pasando en la sala?').fill('Revisando el diseño')
+  await beto.getByRole('button', { name: 'Guardar' }).click()
+  await ana.locator('p.topic', { hasText: 'Revisando el diseño' }).waitFor()
   await t.join(ana)
   await ana.getByText('2 en la sala').waitFor()
   await speaker.waitFor()
@@ -466,11 +472,14 @@ try {
   const account = beto.getByRole('dialog', { name: 'Mi cuenta' })
   await account.getByLabel('Foto de perfil').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: png })
   await account.locator('.photo img').waitFor()
-  await account.getByLabel('Estado').fill('En la daily')
+  await account.getByLabel('Estado', { exact: true }).selectOption('dnd')
+  await account.getByLabel('Mensaje de estado').fill('En la daily')
   await account.getByRole('button', { name: 'Guardar perfil' }).click()
   await account.getByText('Perfil guardado.').waitFor()
   await ana.getByText('En la daily').first().waitFor()
   await ana.locator('.member img[src*="/api/avatars/"]').waitFor()
+  await ana.locator('.member .avatar.dnd').waitFor()
+  await ana.getByText('No molestar', { exact: true }).waitFor()
   step('foto, nombre y estado')
 
   const password = account.getByRole('form', { name: 'Contraseña', exact: true })

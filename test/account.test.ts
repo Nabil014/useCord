@@ -42,7 +42,10 @@ test('profile: name, status and a photo that really is one', async () => {
   assert.equal((await api.call(null, 'GET', `/api/avatars/${betoId}`)).status, 401)
   await api.call(beto, 'DELETE', '/api/me/avatar')
   assert.equal((await api.call(admin, 'GET', `/api/avatars/${betoId}`)).status, 404)
-  await api.call(beto, 'PATCH', '/api/me', { name: 'Beto', status: '' })
+  assert.equal((await api.call(beto, 'PATCH', '/api/me', { name: 'Beto', status: '', availability: 'dnd' })).status, 200)
+  assert.equal((await api.call(beto, 'PATCH', '/api/me', { name: 'Beto', status: '', availability: 'fiesta' })).status, 400)
+  assert.equal((await api.call(beto, 'PATCH', '/api/me', { name: 'Beto', status: '' })).status, 200) // Not sent: it stays.
+  assert.equal((await api.call(beto, 'GET', '/api/me')).data.members.find((m: { name: string }) => m.name === 'Beto').availability, 'dnd')
 })
 
 test('changing the password closes the other sessions', async () => {

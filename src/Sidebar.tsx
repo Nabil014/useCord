@@ -30,11 +30,13 @@ interface Props {
   live: Record<string, Live>
   /** Microphone or sound off, in any room you can see. */
   muted: string[]; deaf: string[]
+  /** Each voice room's status, which whoever is inside can change. */
+  topics: Record<string, string>; onTopic: (c: Channel) => void
   onOpen: (c: Channel) => void; onChat: (c: Channel) => void; onEdit: (c: Channel) => void; onAdd: (categoryId: string | null) => void
   onEditCategory: (g: Category) => void; onLayout: (layout: Layout) => void
 }
 
-export function Sidebar({ categories, channels, admin, current, callId, unread, inside, live, muted, deaf, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
+export function Sidebar({ categories, channels, admin, current, callId, unread, inside, live, muted, deaf, topics, onTopic, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
   const [closed, setClosed] = useState(closedBefore)
   const toggle = (id: string) => setClosed((list) => {
     const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
@@ -75,6 +77,9 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
           {c.type === 'voice' && <button className="icon remove peek" aria-label={`Abrir chat de ${c.name}`} title="Abrir chat" onClick={() => onChat(c)}><Icon name="chat" size={16} /></button>}
           {(admin || c.manage) && <button className="icon remove" aria-label={`Editar ${c.name}`} onClick={() => onEdit(c)}><Icon name="edit" size={16} /></button>}
         </div>
+        {c.type === 'voice' && (callId === c.id
+          ? <button className="topic" aria-label={topics[c.id] ? `Cambiar estado: ${topics[c.id]}` : undefined} onClick={() => onTopic(c)}>{topics[c.id] ?? 'Poner estado'}</button>
+          : topics[c.id] && <p className="topic">{topics[c.id]}</p>)}
         {!!here.length && <ul className="inside" aria-label={`En ${c.name}`}>{here.map((m) => {
           const now = callId === c.id ? live[m.id] : undefined
           return (
