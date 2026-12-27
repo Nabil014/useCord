@@ -5,6 +5,7 @@ import { Dialog } from './Admin.tsx'
 import { api, messageOf } from './api.ts'
 import { time } from './Message.tsx'
 import { Icon } from './Icon.tsx'
+import { Password } from './Password.tsx'
 import { Avatar, personStyle } from './Person.tsx'
 import { play, setSounds, soundsOn } from './sounds.ts'
 
@@ -84,7 +85,7 @@ function TwoStep({ on }: { on: boolean }) {
       <Section key="off" title="Verificación en dos pasos" submit="Desactivar dos pasos" done=""
         onSubmit={(data) => api('/me/2fa/disable', { method: 'POST', body: { password: data.get('password') } })}>
         <p className="ok">Activada.</p>
-        <label>Contraseña actual<input name="password" type="password" autoComplete="current-password" required /></label>
+        <Password label="Contraseña actual" name="password" autoComplete="current-password" required />
       </Section>
     )
   }
@@ -101,7 +102,7 @@ function TwoStep({ on }: { on: boolean }) {
   ) : (
     <Section key="start" title="Verificación en dos pasos" submit="Configurar" done="" onSubmit={async (data) =>
       setSetup(await api('/me/2fa/setup', { method: 'POST', body: { password: data.get('password') } }))}>
-      <label>Contraseña actual<input name="password" type="password" autoComplete="current-password" required /></label>
+      <Password label="Contraseña actual" name="password" autoComplete="current-password" required />
     </Section>
   )
 }
@@ -131,8 +132,8 @@ export function AccountDialog({ me, onClose }: { me: Member; onClose: () => void
           await api('/me/password', { method: 'POST', body: { current: data.get('current'), next: data.get('next') } })
           form.reset()
         }}>
-        <label>Contraseña actual<input name="current" type="password" autoComplete="current-password" required /></label>
-        <label>Contraseña nueva<input name="next" type="password" autoComplete="new-password" required minLength={8} /></label>
+        <Password label="Contraseña actual" name="current" autoComplete="current-password" required />
+        <Password label="Contraseña nueva" name="next" autoComplete="new-password" required minLength={8} />
       </Section>
       <TwoStep on={!!me.twoStep} />
       </div>

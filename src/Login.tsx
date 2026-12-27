@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError, messageOf } from './api.ts'
 import { Logo } from './Icon.tsx'
+import { Password } from './Password.tsx'
 
 export function Login({ onDone }: { onDone: () => void }) {
   const invited = new URLSearchParams(location.hash.slice(1)).get('invite') ?? ''
@@ -47,7 +48,7 @@ export function Login({ onDone }: { onDone: () => void }) {
         {recovery ? (
           <form key="reset" onSubmit={submit}>
             <h1>Elige otra contraseña</h1>
-            <label>Contraseña nueva<input name="password" type="password" autoComplete="new-password" required minLength={8} autoFocus /></label>
+            <Password label="Contraseña nueva" name="password" autoComplete="new-password" required minLength={8} autoFocus />
             {error && <p className="error" role="alert">{error}</p>}
             <button className="primary" disabled={busy}>Cambiar contraseña</button>
           </form>
@@ -56,10 +57,8 @@ export function Login({ onDone }: { onDone: () => void }) {
             <h1>{join ? 'Crea tu cuenta' : 'Hola de nuevo'}</h1>
             {recovered && <p className="ok" role="status">Contraseña cambiada. Ya puedes entrar.</p>}
             <label>Nombre<input name="name" defaultValue={recovered} autoComplete="username" required maxLength={32} autoFocus /></label>
-            <label>Contraseña
-              <input name="password" type="password" autoComplete={join ? 'new-password' : 'current-password'} required minLength={join ? 8 : 1}
-                placeholder={join ? 'Mínimo 8 caracteres' : undefined} />
-            </label>
+            <Password label="Contraseña" name="password" autoComplete={join ? 'new-password' : 'current-password'} required minLength={join ? 8 : 1}
+              placeholder={join ? 'Mínimo 8 caracteres' : undefined} />
             {join && <label>Invitación<input name="invite" defaultValue={invited} required autoComplete="off" /></label>}
             {needCode && !join && <label>Código de verificación<input name="code" autoComplete="one-time-code" required maxLength={32} autoFocus /></label>}
             {error && <p className="error" role="alert">{error}</p>}

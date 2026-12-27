@@ -448,12 +448,12 @@ try {
   step('foto, nombre y estado')
 
   const password = account.getByRole('form', { name: 'Contraseña', exact: true })
-  await password.getByLabel('Contraseña actual').fill('contraseña-de-prueba')
-  await password.getByLabel('Contraseña nueva').fill('otra-clave-de-prueba')
+  await password.getByLabel('Contraseña actual', { exact: true }).fill('contraseña-de-prueba')
+  await password.getByLabel('Contraseña nueva', { exact: true }).fill('otra-clave-de-prueba')
   await password.getByRole('button', { name: 'Cambiar contraseña' }).click()
   await account.getByText('Contraseña cambiada.').waitFor()
   const twoStep = account.getByRole('form', { name: 'Verificación en dos pasos' })
-  await twoStep.getByLabel('Contraseña actual').fill('otra-clave-de-prueba')
+  await twoStep.getByLabel('Contraseña actual', { exact: true }).fill('otra-clave-de-prueba')
   await twoStep.getByRole('button', { name: 'Configurar' }).click()
   const secret = (await account.locator('code.secret').innerText()).replace(/\s/g, '')
   await account.getByLabel('Código de 6 cifras').fill(codeAt(secret, stepOf()))
@@ -465,7 +465,7 @@ try {
 
   const signIn = async (p: typeof ana, secretCode: string, pass: string) => {
     await p.getByLabel('Nombre').fill('Beto')
-    await p.getByLabel('Contraseña').fill(pass)
+    await p.getByLabel('Contraseña', { exact: true }).fill(pass)
     await p.getByRole('button', { name: 'Entrar' }).click()
     await p.getByLabel('Código de verificación').fill(secretCode)
     await p.getByRole('button', { name: 'Entrar' }).click()
@@ -489,7 +489,7 @@ try {
     if (shots) await mobile.screenshot({ path: join(shots, `movil-${where}.png`) })
   }
   await mobile.goto(link)
-  await mobile.getByLabel('Contraseña nueva').fill('tercera-clave-de-prueba')
+  await mobile.getByLabel('Contraseña nueva', { exact: true }).fill('tercera-clave-de-prueba')
   await check('recuperar')
   await mobile.getByRole('button', { name: 'Cambiar contraseña' }).click()
   await mobile.getByText('Contraseña cambiada. Ya puedes entrar.').waitFor()

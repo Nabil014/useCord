@@ -41,7 +41,7 @@ export async function start(args: string[] = []) {
     page.on('dialog', (d) => d.accept())
     await page.goto(`${base}/#invite=${invite}`)
     await page.getByLabel('Nombre').fill(name)
-    await page.getByLabel('Contraseña').fill('contraseña-de-prueba')
+    await page.getByLabel('Contraseña', { exact: true }).fill('contraseña-de-prueba')
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
     await page.getByLabel('Mensaje', { exact: true }).waitFor()
     return page

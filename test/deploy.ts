@@ -87,7 +87,7 @@ try {
     page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`))
     await page.goto(`${base}/#invite=${invite}`)
     await page.getByLabel('Nombre').fill(name)
-    await page.getByLabel('Contraseña').fill('contraseña-de-prueba')
+    await page.getByLabel('Contraseña', { exact: true }).fill('contraseña-de-prueba')
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
     await page.getByLabel('Mensaje', { exact: true }).waitFor()
     return page
