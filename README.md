@@ -112,6 +112,10 @@ Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, *
 
 Cada sala de voz tiene su propio chat, con los mismos permisos que la sala. Se abre con el botón de chat de arriba, o desde el menú para leerlo sin entrar. Una sala temporal borra su chat al borrarse.
 
+## Silenciado y ensordecido
+
+La lista de canales muestra quién tiene el micrófono o el sonido apagado, también a quien no está en la sala (y puede verla). «Ensordecer» apaga además el micrófono. Cada app informa de su estado por el WebSocket. Con pulsar para hablar no se cuenta como silenciado.
+
 ## Sonidos
 
 `src/sounds.ts` genera tonos propios (sin archivos de audio) al entrar y salir, compartir pantalla, silenciar, recibir menciones o mensajes privados y en una llamada entrante. Se apagan en «Mi cuenta».

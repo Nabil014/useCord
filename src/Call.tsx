@@ -54,7 +54,7 @@ function Media({ track, muted, className }: { track: LocalTrack | RemoteTrack; m
     : <video ref={ref as React.RefObject<HTMLVideoElement>} className={className} autoPlay playsInline muted={muted} />
 }
 
-function Tile({ participant: p, local }: { participant: Participant; local: boolean }) {
+function Tile({ participant: p, local, deaf }: { participant: Participant; local: boolean; deaf: boolean }) {
   const camera = p.getTrackPublication(Camera)
   const mic = p.getTrackPublication(Microphone)
   const on = camera && !camera.isMuted
@@ -62,7 +62,7 @@ function Tile({ participant: p, local }: { participant: Participant; local: bool
   return (
     <figure className={'tile' + (p.isSpeaking ? ' speaking' : '')} style={personStyle(p.identity)}>
       {on && camera.track ? <Media track={camera.track as RemoteTrack} muted className={local ? 'mirror' : ''} /> : <Avatar id={p.identity} name={name} />}
-      <figcaption>{(!mic || mic.isMuted) && <span className="muted" role="img" aria-label="Sin micro"><Icon name="micOff" size={15} /></span>}{name}{local && ' (tú)'}</figcaption>
+      <figcaption>{(!mic || mic.isMuted) && <span className="muted" role="img" aria-label="Sin micro"><Icon name="micOff" size={15} /></span>}{deaf && <span className="muted" role="img" aria-label="Ensordecido"><Icon name="deaf" size={15} /></span>}{name}{local && ' (tú)'}</figcaption>
     </figure>
   )
 }
@@ -98,6 +98,10 @@ interface CallProps {
   channelId: string; name: string; visible: boolean; onShow: () => void; onLeave: (message?: string) => void
   /** Who is talking, muted or sharing, for the channel list. */
   onPeople: (people: Record<string, Live>) => void
+  /** Your own microphone and sound, for those outside the room. */
+  onMic: (mic: { muted: boolean; deaf: boolean }) => void
+  /** Who has their sound off. */
+  deafened: string[]
   /** Administrators moderate, except in private calls. */
   moderate: boolean
   /** Where a moderator can move people. */
@@ -107,7 +111,7 @@ interface CallProps {
 const saved = (kind: MediaDeviceKind): string | undefined => localStorage[kind] || undefined
 const savedPtt = (): PushToTalk => ({ enabled: localStorage.ptt === '1', key: localStorage.pttKey || 'Space' })
 
-export function Call({ channelId, name, visible, onShow, onLeave, onPeople, moderate, rooms }: CallProps) {
+export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMic, deafened, moderate, rooms }: CallProps) {
   // Dynacast stops sending the sizes nobody watches; adaptiveStream asks for the size each tile needs.
   const room = useMemo(() => new Room({
     adaptiveStream: { pixelDensity: 'screen' },
@@ -132,7 +136,11 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, mode
   const [ptt, setPtt] = useState(savedPtt)
   const [dialog, setDialog] = useState<'devices' | 'people' | null>(null)
   const [joined, setJoined] = useState(false)
-  const talk = usePushToTalk(room, ptt.enabled && joined, ptt.key)
+  /** The microphone was opened, or couldn't be: from here on, off means muted. */
+  const [tried, setTried] = useState(false)
+  const [deaf, setDeaf] = useState(false)
+  const micBefore = useRef(false)
+  const talk = usePushToTalk(room, ptt.enabled && joined && !deaf, ptt.key)
   const changePtt = (next: PushToTalk) => {
     localStorage.ptt = next.enabled ? '1' : '0'
     localStorage.pttKey = next.key
@@ -202,6 +210,7 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, mode
       } catch (e) {
         if (!stopped) setError(e instanceof Error && e.name === 'NotAllowedError' ? 'Sin permiso para el micrófono: puedes escuchar, pero no hablar.' : `No se pudo usar el micrófono: ${messageOf(e)}`)
       }
+      if (!stopped) setTried(true)
       update()
     })()
     return () => {
@@ -226,6 +235,9 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, mode
   const people = JSON.stringify(Object.fromEntries(everyone.filter((p) => p.identity).map((p): [string, Live] => [p.identity,
     { muted: !p.isMicrophoneEnabled, speaking: p.isSpeaking, sharing: !!p.getTrackPublication(ScreenShare) }])))
   useEffect(() => onPeople(JSON.parse(people)), [people])
+  // With push to talk the microphone is closed most of the time: that isn't being muted.
+  const muted = deaf || (tried && !ptt.enabled && !room.localParticipant.isMicrophoneEnabled)
+  useEffect(() => onMic({ muted, deaf }), [muted, deaf])
 
   // Everyone's microphone, the cameras on this page, and the one screen being watched.
   useEffect(() => {
@@ -288,18 +300,37 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, mode
     }
   }
 
+  // As in Discord: turning your sound off closes the microphone too, and turning it back on restores it.
+  const toggleDeaf = () => act(async () => {
+    if (!deaf) {
+      micBefore.current = me.isMicrophoneEnabled
+      setDeaf(true)
+      if (me.isMicrophoneEnabled) await me.setMicrophoneEnabled(false)
+    } else {
+      setDeaf(false)
+      if (micBefore.current && !ptt.enabled) await me.setMicrophoneEnabled(true)
+    }
+  }, 'el micrófono')
+  const toggleMic = () => act(async () => {
+    setDeaf(false) // Speaking again means listening again.
+    await me.setMicrophoneEnabled(!me.isMicrophoneEnabled)
+  }, 'el micrófono')
+
   const state = room.state
   const audio = [...room.remoteParticipants.values()].flatMap((p) => [...p.trackPublications.values()]).filter((t) => t.kind === 'audio' && t.track)
   const controls = (
     <div className="controls">
       {ptt.enabled
-        ? <button className={me.isMicrophoneEnabled ? 'on' : 'off'} {...named(`Mantén para hablar (${keyName(ptt.key)})`)} aria-pressed={me.isMicrophoneEnabled}
+        ? <button className={me.isMicrophoneEnabled ? 'on' : 'off'} {...named(`Mantén para hablar (${keyName(ptt.key)})`)} aria-pressed={me.isMicrophoneEnabled} disabled={deaf}
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); talk(true) }} onPointerUp={() => talk(false)} onPointerCancel={() => talk(false)}>
           <Icon name={me.isMicrophoneEnabled ? 'mic' : 'micOff'} size={23} />
         </button>
-        : <button className={me.isMicrophoneEnabled ? '' : 'off'} {...named(me.isMicrophoneEnabled ? 'Silenciar' : 'Activar micro')} disabled={busy} onClick={() => act(() => me.setMicrophoneEnabled(!me.isMicrophoneEnabled), 'el micrófono')}>
+        : <button className={me.isMicrophoneEnabled ? '' : 'off'} {...named(me.isMicrophoneEnabled ? 'Silenciar' : 'Activar micro')} disabled={busy} onClick={toggleMic}>
           <Icon name={me.isMicrophoneEnabled ? 'mic' : 'micOff'} size={23} />
         </button>}
+      <button className={deaf ? 'off' : ''} {...named(deaf ? 'Dejar de ensordecer' : 'Ensordecer')} disabled={busy} onClick={toggleDeaf}>
+        <Icon name={deaf ? 'deaf' : 'headphones'} size={23} />
+      </button>
       {visible && <>
         <button className={me.isCameraEnabled ? 'on' : ''} {...named(me.isCameraEnabled ? 'Apagar cámara' : 'Encender cámara')} disabled={busy} onClick={() => act(() => me.setCameraEnabled(!me.isCameraEnabled), 'la cámara')}>
           <Icon name="cam" size={23} />
@@ -321,7 +352,7 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, mode
 
   return (
     <div className={'call' + (visible ? '' : ' docked')}>
-      {audio.map((t) => <Media key={t.trackSid} track={t.track as RemoteTrack} />)}
+      {!deaf && audio.map((t) => <Media key={t.trackSid} track={t.track as RemoteTrack} />)}
       {error && <p className="notice" role="alert">{error}<button className="icon" aria-label="Cerrar aviso" onClick={() => setError('')}><Icon name="close" size={16} /></button></p>}
       {!room.canPlaybackAudio && <button className="primary" onClick={() => room.startAudio()}>Activar el sonido</button>}
       {!visible && <button className="back" onClick={onShow}><Icon name="bars" /><span>En llamada: {name}</span></button>}
@@ -342,7 +373,7 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, mode
       )}
       <div className={'grid' + (shown ? ' strip' : '')} ref={grid}
         style={{ '--cols': onPage.length, '--tile': tileWidth(onPage.length, area.width, area.height) + 'px' } as CSSProperties}>
-        {visible && onPage.map((p) => <Tile key={p.identity} participant={p} local={p === me} />)}
+        {visible && onPage.map((p) => <Tile key={p.identity} participant={p} local={p === me} deaf={p === me ? deaf : deafened.includes(p.identity)} />)}
       </div>
       </div>
       {visible && <div className="pager">

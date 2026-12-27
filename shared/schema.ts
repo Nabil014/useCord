@@ -63,7 +63,8 @@ export const history = z.object({
 export const upload = z.object({ name: z.string().default('archivo') })
 export const byId = z.object({ id })
 export const byMessage = z.object({ id: z.coerce.number('Identificador no válido.').int().positive() })
-export const clientEvent = z.object({ t: z.literal('voice'), channelId: id.nullable() })
+/** Which room you are in, and whether your microphone and your sound are off there. */
+export const clientEvent = z.object({ t: z.literal('voice'), channelId: id.nullable(), muted: z.boolean().default(false), deaf: z.boolean().default(false) })
 
 export type ChannelType = z.infer<typeof channelType>
 export type ClientEvent = z.infer<typeof clientEvent>
@@ -97,7 +98,8 @@ export interface Message {
 export interface Unread { count: number; mentions: number }
 export type SearchResult = Message
 export interface Me { user: User & { twoStep: number }; channels: Channel[]; categories: Category[]; roles: Role[]; positions: Position[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
-export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string> }
+/** `muted` and `deaf` only list people whose room you can see. */
+export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[] }
 export type ServerEvent =
   | Presence
   | { t: 'channels'; channels: Channel[]; categories: Category[] }

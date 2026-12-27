@@ -28,11 +28,13 @@ interface Props {
   unread: Record<string, Unread>; inside: (channelId: string) => Member[]
   /** By person, only for the room you are in. */
   live: Record<string, Live>
+  /** Microphone or sound off, in any room you can see. */
+  muted: string[]; deaf: string[]
   onOpen: (c: Channel) => void; onChat: (c: Channel) => void; onEdit: (c: Channel) => void; onAdd: (categoryId: string | null) => void
   onEditCategory: (g: Category) => void; onLayout: (layout: Layout) => void
 }
 
-export function Sidebar({ categories, channels, admin, current, callId, unread, inside, live, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
+export function Sidebar({ categories, channels, admin, current, callId, unread, inside, live, muted, deaf, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
   const [closed, setClosed] = useState(closedBefore)
   const toggle = (id: string) => setClosed((list) => {
     const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
@@ -79,7 +81,8 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
             <li key={m.id} className={now?.speaking ? 'speaking' : ''}>
               <Avatar id={m.id} name={m.name} /><span className="name">{m.name}</span>
               {now?.sharing && <b className="on-air">En vivo</b>}
-              {now?.muted && <span role="img" aria-label="Sin micro"><Icon name="micOff" size={16} /></span>}
+              {(now ? now.muted : muted.includes(m.id)) && <span role="img" aria-label="Sin micro" title="Sin micro"><Icon name="micOff" size={16} /></span>}
+              {deaf.includes(m.id) && <span role="img" aria-label="Ensordecido" title="Ensordecido"><Icon name="deaf" size={16} /></span>}
             </li>
           )
         })}</ul>}

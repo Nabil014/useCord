@@ -366,6 +366,27 @@ try {
   const open = async (p: typeof ana, name: string) => p.getByRole('button', { name, exact: true }).click()
   const betoMuted = ana.locator('figure', { hasText: 'Beto' }).getByRole('img', { name: 'Sin micro' })
 
+  // Whoever is outside the room sees who has the microphone or the sound off.
+  await hang(ana)
+  const listed = ana.getByRole('list', { name: 'En Sala principal' }).getByRole('listitem').filter({ hasText: 'Beto' })
+  const off = listed.getByRole('img', { name: 'Sin micro' }), deafened = listed.getByRole('img', { name: 'Ensordecido' })
+  await listed.waitFor()
+  await beto.getByRole('button', { name: 'Silenciar', exact: true }).click()
+  await off.waitFor()
+  await beto.getByRole('button', { name: 'Activar micro' }).click()
+  await off.waitFor({ state: 'detached' })
+  await beto.getByRole('button', { name: 'Ensordecer', exact: true }).click()
+  await deafened.waitFor()
+  await off.waitFor()
+  assert.equal(await beto.locator('.call audio').count(), 0)
+  if (shots) await ana.screenshot({ path: join(shots, 'ensordecido.png') })
+  await beto.getByRole('button', { name: 'Dejar de ensordecer' }).click()
+  await deafened.waitFor({ state: 'detached' })
+  await off.waitFor({ state: 'detached' })
+  await t.join(ana)
+  await ana.getByText('2 en la sala').waitFor()
+  step('quien está fuera ve quién está silenciado o ensordecido')
+
   await open(beto, 'Dispositivos')
   for (const label of ['Micrófono', 'Cámara', 'Altavoz']) {
     const select = beto.getByRole('dialog').getByLabel(label)

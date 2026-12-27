@@ -25,7 +25,7 @@ declare global {
   namespace Express { interface Request { user: SessionUser } }
 }
 type SessionUser = User & { session: string }
-type Client = WebSocket & { userId: string; session: string; voice: string | null; alive: boolean }
+type Client = WebSocket & { userId: string; session: string; voice: string | null; muted: boolean; deaf: boolean; alive: boolean }
 
 export interface Options {
   dataDir: string
@@ -207,13 +207,16 @@ export async function createApp(options: Options) {
     for (const ws of clients()) if (!channelId || channelFor(ws.userId, channelId)) send(ws, event)
   }
   const presenceFor = (userId: string): Presence => {
-    const online = new Set<string>(), voice: Record<string, string> = {}
+    const online = new Set<string>(), voice: Record<string, string> = {}, muted: string[] = [], deaf: string[] = []
     for (const ws of clients()) {
       if (ws.readyState !== 1) continue
       online.add(ws.userId)
-      if (ws.voice && channelFor(userId, ws.voice)) voice[ws.userId] = ws.voice
+      if (!ws.voice || !channelFor(userId, ws.voice)) continue
+      voice[ws.userId] = ws.voice
+      if (ws.muted) muted.push(ws.userId)
+      if (ws.deaf) deaf.push(ws.userId)
     }
-    return { t: 'presence', online: [...online], voice }
+    return { t: 'presence', online: [...online], voice, muted, deaf }
   }
   const sendPresence = () => { for (const ws of clients()) send(ws, presenceFor(ws.userId)) }
   const sendLayout = () => { for (const ws of clients()) send(ws, { t: 'channels', ...layoutFor(ws.userId) }) }
@@ -928,7 +931,7 @@ export async function createApp(options: Options) {
     const user = req.url === '/ws' && sameOrigin ? userFrom(req) : null
     if (!user) return socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
     wss.handleUpgrade(req, socket, head, (socket) => {
-      const ws = Object.assign(socket, { userId: user.id, session: user.session, voice: null as string | null, alive: true })
+      const ws = Object.assign(socket, { userId: user.id, session: user.session, voice: null as string | null, muted: false, deaf: false, alive: true })
       ws.on('pong', () => { ws.alive = true })
       ws.on('error', () => ws.terminate())
       ws.on('close', sendPresence)
@@ -940,6 +943,8 @@ export async function createApp(options: Options) {
         const { channelId } = event.data
         const ok = channelId && callable(ws.userId, channelId)
         ws.voice = ok ? channelId : null
+        ws.muted = !!ok && event.data.muted
+        ws.deaf = !!ok && event.data.deaf
         sendPresence()
       })
       sendPresence()

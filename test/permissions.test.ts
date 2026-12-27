@@ -58,13 +58,14 @@ test('messages, files and calls are closed to outsiders', async () => {
 
 test('live events and presence do not leak', async () => {
   const [mine, theirs] = [await api.socket(inside), await api.socket(outside)]
-  mine.send(JSON.stringify({ t: 'voice', channelId: secretVoice }))
+  mine.send(JSON.stringify({ t: 'voice', channelId: secretVoice, muted: true, deaf: true }))
   theirs.send(JSON.stringify({ t: 'voice', channelId: secretVoice })) // Claiming to be there.
   const sent = await api.call(inside, 'POST', `/api/channels/${secret}/messages`, { text: 'secreto' })
   await api.call(inside, 'DELETE', `/api/messages/${sent.data.id}`)
   await api.call(admin, 'PATCH', `/api/channels/${secret}`, { name: 'env-nuevo' })
   await until(() => mine.events.some((e) => e.t === 'message-deleted') && theirs.events.some((e) => e.t === 'channels'))
-  assert.ok(mine.events.some((e) => e.t === 'presence' && e.voice[insideId] === secretVoice))
+  assert.ok(mine.events.some((e) => e.t === 'presence' && e.voice[insideId] === secretVoice && e.muted.includes(insideId) && e.deaf.includes(insideId)))
+  assert.ok(theirs.events.every((e) => e.t !== 'presence' || (!e.muted.includes(insideId) && !e.deaf.includes(insideId))))
   const seen = JSON.stringify(theirs.events)
   for (const hidden of [secret, secretVoice, 'secreto', 'env-nuevo', 'Reservado']) assert.ok(!seen.includes(hidden), hidden)
   mine.close(); theirs.close()
