@@ -498,6 +498,19 @@ try {
   await card.getByRole('button', { name: 'Todos los ajustes' }).click()
   step('cambiar estado y mensaje desde el mini perfil')
 
+  // Anyone's profile, from the member list or from their message.
+  await ana.getByRole('button', { name: 'Ver perfil de Beto' }).first().click()
+  const other = ana.getByRole('dialog', { name: 'Perfil de Beto' })
+  await other.getByText('Con un cliente').waitFor()
+  await other.getByText('Ocupado').waitFor()
+  if (shots) await ana.screenshot({ path: join(shots, 'perfil-ajeno.png') })
+  await other.getByRole('button', { name: 'Enviar mensaje' }).click()
+  await other.waitFor({ state: 'detached' })
+  await ana.getByRole('main').getByRole('heading', { name: 'Beto' }).first().waitFor()
+  await ana.getByRole('log').getByRole('button', { name: 'Ana', exact: true }).first().click()
+  await ana.getByRole('dialog', { name: 'Mi perfil' }).getByRole('button', { name: 'Cerrar' }).click() // Your own is the editable one.
+  step('ver el perfil de otra persona')
+
   const password = account.getByRole('form', { name: 'Contraseña', exact: true })
   await password.getByLabel('Contraseña actual', { exact: true }).fill('contraseña-de-prueba')
   await password.getByLabel('Contraseña nueva', { exact: true }).fill('otra-clave-de-prueba')

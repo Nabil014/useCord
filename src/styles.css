@@ -127,7 +127,7 @@ aside { min-height: 0; overflow-y: auto; background: var(--side); padding: 10px 
 .group h3 { font-size: 13px; font-weight: 600; color: var(--dim); padding: 16px 8px 5px; overflow-wrap: anywhere; }
 .member { position: relative; display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 4px 8px; border-radius: 7px; }
 .member:hover { background: var(--raised); }
-.member > span:nth-child(2) { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.member .who > span:nth-child(2) { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
 .member strong { font-weight: 600; color: var(--person); }
 .member small { display: block; }
 .member em { font-style: normal; font-size: 11px; font-weight: 600; background: var(--high); border-radius: 5px; padding: 1px 5px; margin-left: 6px; }
@@ -324,6 +324,21 @@ dialog.mini::backdrop { background: #0006; }
 .mini h3 { display: none; }
 .mini .actions button { display: flex; align-items: center; gap: 6px; }
 @media (max-width: 760px) { dialog.mini { margin: auto; } }
+/* Names that open a profile look like the text they were. */
+button.who { background: none; padding: 0; text-align: left; color: inherit; font: inherit; border-radius: 6px; }
+.member .who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; font-weight: 400; }
+.inside .who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+article h3 .who { min-height: 0; }
+/* A finger needs a taller target; the negative margin keeps the line where it was. */
+@media (pointer: coarse) { article h3 .who { min-width: 40px; min-height: 40px; margin: -11px 0; } }
+button.face { display: contents; }
+dialog.person-card { width: min(340px, calc(100vw - 32px)); padding: 14px; }
+dialog.person-card[open] { display: grid; gap: 12px; }
+.person-card .photo { margin-top: 0; }
+.person-card p { overflow-wrap: anywhere; }
+.person-card .availability { font-size: 13px; font-weight: 600; color: var(--dim); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tags li { font-size: 12px; font-weight: 600; background: var(--high); border-radius: 5px; padding: 2px 8px; }
 .secret { display: block; background: var(--rail); border-radius: 8px; padding: 12px; font-size: 16px; overflow-wrap: anywhere; user-select: all; }
 .codes { display: grid; gap: 10px; }
 .codes ul { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

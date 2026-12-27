@@ -1,4 +1,8 @@
+import { createContext } from 'react'
 import type { CSSProperties } from 'react'
+
+/** Opens someone's profile, from wherever their name shows. */
+export const ShowProfile = createContext<(userId: string) => void>(() => {})
 
 const COLORS = ['#ff8a3d', '#6cc5ff', '#b7a2ff', '#5fdca0', '#ff9dc0', '#ffd34e', '#ff7364', '#7fd6d6', '#cbe45c', '#e79bff', '#8fb0ff', '#f0b98f']
 

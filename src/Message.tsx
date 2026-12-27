@@ -1,10 +1,10 @@
 // One message: its text, quote, attachment, reactions and what you can do with it.
-import { useState, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { REACTIONS } from '../shared/schema.ts'
 import type { Message, User } from '../shared/schema.ts'
 import { api, size } from './api.ts'
 import { Icon } from './Icon.tsx'
-import { Avatar, personStyle } from './Person.tsx'
+import { Avatar, personStyle, ShowProfile } from './Person.tsx'
 
 export const time = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
 const hour = new Intl.DateTimeFormat('es', { timeStyle: 'short' })
@@ -36,6 +36,7 @@ interface Props {
 export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply, onJump, onError }: Props) {
   const [draft, setDraft] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
+  const show = useContext(ShowProfile)
   const react = (emoji: string) => { setPicking(false); api(`/messages/${m.id}/reactions`, { method: 'POST', body: { emoji } }).catch(onError) }
   const save = () => api('/messages/' + m.id, { method: 'PATCH', body: { text: draft } }).then(() => setDraft(null), onError)
   const full = !same || !!m.replyTo
@@ -44,8 +45,11 @@ export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply
       {m.replyTo && (m.replyAuthor
         ? <button className="quote" onClick={() => onJump(m.replyTo!)}><b>{m.replyAuthor}</b> {m.replyText}</button>
         : <p className="quote">Respuesta a un mensaje borrado</p>)}
-      {full && <Avatar id={m.userId} name={nameOf(m.userId) || m.author} />}
-      {full && <h3>{nameOf(m.userId) || m.author} <time title={time.format(m.created)}>{hour.format(m.created)}</time></h3>}
+      {/* The name is the button for the keyboard; the photo does the same for the pointer. */}
+      {full && <button type="button" className="face" tabIndex={-1} aria-hidden="true" onClick={() => show(m.userId)}><Avatar id={m.userId} name={nameOf(m.userId) || m.author} /></button>}
+      {full && <h3>{nameOf(m.userId) // Someone who was removed has no profile left.
+        ? <button type="button" className="who" title="Ver perfil" onClick={() => show(m.userId)}>{nameOf(m.userId)}</button>
+        : m.author} <time title={time.format(m.created)}>{hour.format(m.created)}</time></h3>}
       {draft === null ? (m.text && <p><Text text={m.text} mentioned={m.mentions.map(nameOf).filter(Boolean)} />
         {m.edited && <small title={time.format(m.edited)}> (editado)</small>}</p>) : (
         <div className="edit">

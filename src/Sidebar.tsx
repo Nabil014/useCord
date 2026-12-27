@@ -1,8 +1,8 @@
 // The channel list: collapsible categories that mix text and voice, which administrators reorder by dragging.
-import { useState, type DragEvent } from 'react'
+import { useContext, useState, type DragEvent } from 'react'
 import type { Category, Channel, Member, Unread } from '../shared/schema.ts'
 import { Icon } from './Icon.tsx'
-import { Avatar } from './Person.tsx'
+import { Avatar, ShowProfile } from './Person.tsx'
 
 /** What the call you are in knows about each person. */
 export interface Live { muted: boolean; speaking: boolean; sharing: boolean }
@@ -37,6 +37,7 @@ interface Props {
 }
 
 export function Sidebar({ categories, channels, admin, current, callId, unread, inside, live, muted, deaf, topics, onTopic, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
+  const show = useContext(ShowProfile)
   const [closed, setClosed] = useState(closedBefore)
   const toggle = (id: string) => setClosed((list) => {
     const next = list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
@@ -84,7 +85,9 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
           const now = callId === c.id ? live[m.id] : undefined
           return (
             <li key={m.id} className={now?.speaking ? 'speaking' : ''}>
-              <Avatar id={m.id} name={m.name} /><span className="name">{m.name}</span>
+              <button type="button" className="who" aria-label={`Ver perfil de ${m.name}`} onClick={() => show(m.id)}>
+                <Avatar id={m.id} name={m.name} /><span className="name">{m.name}</span>
+              </button>
               {now?.sharing && <b className="on-air">En vivo</b>}
               {(now ? now.muted : muted.includes(m.id)) && <span role="img" aria-label="Sin micro" title="Sin micro"><Icon name="micOff" size={16} /></span>}
               {deaf.includes(m.id) && <span role="img" aria-label="Ensordecido" title="Ensordecido"><Icon name="deaf" size={16} /></span>}

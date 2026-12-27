@@ -1,8 +1,9 @@
 // Everyone in the team, grouped by their first team, with who is offline at the end.
 import { AVAILABILITY } from '../shared/schema.ts'
+import { useContext } from 'react'
 import type { Channel, Member, Position, Presence, Role } from '../shared/schema.ts'
 import { Icon } from './Icon.tsx'
-import { Avatar, personStyle } from './Person.tsx'
+import { Avatar, personStyle, ShowProfile } from './Person.tsx'
 
 interface Props {
   members: Member[]; roles: Role[]; channels: Channel[]; online: Set<string>; voice: Presence['voice']; self: string; admin: boolean
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function Members({ members, roles, channels, online, voice, self, admin, positions, leader, onMessage, onManage, onRemove }: Props) {
+  const show = useContext(ShowProfile)
   const position = (m: Member, team: string) => positions.find((p) => p.id === m.positions[team])?.name
   const present = members.filter((m) => online.has(m.id))
   const teamOf = (m: Member) => roles.find((r) => m.roles.includes(r.id))?.id
@@ -27,6 +29,7 @@ export function Members({ members, roles, channels, online, voice, self, admin, 
         const room = channels.find((c) => c.id === voice[m.id])
         return (
           <li key={m.id} className={'member' + (online.has(m.id) ? ' online' : '')} style={personStyle(m.id)}>
+            <button type="button" className="who" aria-label={`Ver perfil de ${m.name}`} onClick={() => show(m.id)}>
             <Avatar id={m.id} name={m.name} online={online.has(m.id)} />
             <span><strong>{m.name}</strong>{!!m.admin && <em className="admin">Admin</em>}
               {roles.filter((r) => m.roles.includes(r.id)).map((r) => {
@@ -37,6 +40,7 @@ export function Members({ members, roles, channels, online, voice, self, admin, 
               {online.has(m.id) && m.availability !== 'available' && <small>{AVAILABILITY[m.availability]}</small>}
               {room && <small>{room.direct ? 'En llamada' : `En ${room.name}`}</small>}
               {m.status && <small className="says">{m.status}</small>}</span>
+            </button>
             <span className="member-actions">
               {m.id !== self && <button className="icon remove" aria-label={`Mensaje a ${m.name}`} title="Mensaje privado" onClick={() => onMessage(m)}><Icon name="chat" size={16} /></button>}
               {(admin || leader) && <button className="icon remove" aria-label={`Gestionar a ${m.name}`} title="Gestionar" onClick={() => onManage(m)}><Icon name="edit" size={16} /></button>}

@@ -10,8 +10,8 @@ import { IncomingCall } from './IncomingCall.tsx'
 import { Icon, Logo } from './Icon.tsx'
 import { Login } from './Login.tsx'
 import { Members } from './Members.tsx'
-import { assignPeople, Avatar } from './Person.tsx'
-import { ProfileDialog } from './Profile.tsx'
+import { assignPeople, Avatar, ShowProfile } from './Person.tsx'
+import { MemberCard, ProfileDialog } from './Profile.tsx'
 import { Rail, type View } from './Rail.tsx'
 import { Search } from './Search.tsx'
 import { moveChannel, Sidebar, type Layout, type Live } from './Sidebar.tsx'
@@ -21,6 +21,7 @@ type Editing =
   | { kind: 'channel'; channel?: Channel; categoryId: string | null }
   | { kind: 'category'; category?: Category }
   | { kind: 'profile' }
+  | { kind: 'person'; id: string }
   | { kind: 'topic'; channel: Channel }
   | { kind: 'teams' }
   | { kind: 'account' }
@@ -233,6 +234,9 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
     updateChannels([...known.current.filter((c) => c.id !== talk.id), talk])
     open(talk)
   })
+  const showProfile = useCallback((id: string) => setEditing(id === user.id ? { kind: 'profile' } : { kind: 'person', id }), [user.id])
+  const person = editing?.kind === 'person' ? members.find((m) => m.id === editing.id) : undefined
+  const personRoom = person && channels.find((c) => c.id === presence.voice[person.id])
   const temporaryRoom = () => attempt(async () => {
     const room = await api<Channel>('/channels', { method: 'POST', body: { name: `Sala de ${user.name}`.slice(0, 40), type: 'voice', temporary: true } })
     updateChannels([...known.current.filter((c) => c.id !== room.id), room])
@@ -243,6 +247,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const calling = !!callId && callId === channel?.id
 
   return (
+    <ShowProfile value={showProfile}>
     <div className={'home' + (menu ? ' menu-open' : '') + (people[kind] ? ' people-open' : '') + (callId && !calling ? ' has-dock' : '')}>
       <a className="skip" href="#content" onClick={(e) => { e.preventDefault(); document.getElementById('content')!.focus() }}>Saltar al contenido</a>
       <nav aria-label="Canales">
@@ -343,6 +348,9 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         <label>¿Qué está pasando en la sala?<input name="status" defaultValue={presence.topics[editing.channel.id] ?? ''} maxLength={60} autoFocus /></label>
         <p className="hint">Lo ve quien puede ver la sala. Se borra cuando queda vacía; déjalo en blanco para quitarlo.</p>
       </Dialog>}
+      {person && <MemberCard key={person.id} member={person} online={online.has(person.id)} roles={roles} positions={positions}
+        room={personRoom && (personRoom.direct ? 'En llamada' : `En ${personRoom.name}`)}
+        onMessage={() => { setEditing(null); setMenu(false); message(person) }} onClose={() => setEditing(null)} />}
       {editing?.kind === 'profile' && <ProfileDialog me={user} onSettings={() => setEditing({ kind: 'account' })} onClose={() => setEditing(null)} />}
       {editing?.kind === 'account' && <AccountDialog me={user} onClose={() => setEditing(null)} />}
       {editing?.kind === 'log' && <LogDialog onClose={() => setEditing(null)} />}
@@ -351,5 +359,6 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         ? <MemberDialog member={members.find((m) => m.id === editing.member.id) ?? editing.member} self={editing.member.id === user.id} roles={roles} positions={positions} onClose={() => setEditing(null)} />
         : <TeamMemberDialog member={members.find((m) => m.id === editing.member.id) ?? editing.member} roles={roles.filter((r) => led.includes(r.id))} positions={positions} onClose={() => setEditing(null)} />)}
     </div>
+    </ShowProfile>
   )
 }
