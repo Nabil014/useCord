@@ -3,8 +3,11 @@ const lib = () => import('@livekit/track-processors') // Only downloaded by whoe
 
 export const canBlur = () => lib().then((m) => m.supportsBackgroundProcessors(), () => false)
 
-export const blurProcessor = async () => (await lib()).BackgroundProcessor({
+/** How much to blur; 0 is not at all. */
+export const BLUR = { none: 0, soft: 5, strong: 12 }
+
+export const blurProcessor = async (blurRadius: number) => (await lib()).BackgroundProcessor({
   mode: 'background-blur',
-  blurRadius: 12,
+  blurRadius,
   assetPaths: { tasksVisionFileSet: '/mediapipe/wasm', modelAssetPath: '/mediapipe/selfie_segmenter.tflite' },
 })

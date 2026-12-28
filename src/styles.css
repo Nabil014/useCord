@@ -241,6 +241,12 @@ figcaption { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 
 .controls .off { background: #4d2429; color: #ffc4c8; }
 .controls .danger { width: 68px; background: var(--red); color: #fff; }
 .share { display: flex; }
+.cam { display: flex; position: relative; }
+.controls .cam > button:first-child { border-radius: 12px 0 0 12px; }
+.controls .cam > .more { width: 28px; border-left: 1px solid var(--stage); border-radius: 0 12px 12px 0; }
+.cam .menu { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 5; display: grid; gap: 2px; width: max-content; padding: 6px; border-radius: 10px; background: var(--rail); box-shadow: 0 8px 24px #000a; }
+.controls .cam .menu button, .cam .menu label { display: flex; align-items: center; gap: 10px; width: auto; height: auto; min-height: 44px; padding: 0 12px; border-radius: 7px; background: none; font-size: 14px; font-weight: 600; }
+.controls .cam .menu button:hover, .cam .menu label:hover { background: var(--raised); }
 .share button { border-radius: 12px 0 0 12px; }
 .share select { height: 48px; max-width: 250px; background: var(--raised); border-left: 1px solid var(--stage); border-radius: 0 12px 12px 0; }
 /* The call you are in while you look at something else: above your name, in the sidebar. */
