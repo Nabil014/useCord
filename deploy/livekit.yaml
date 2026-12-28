@@ -5,3 +5,18 @@ rtc:
 room:
   max_participants: 100
   empty_timeout: 60
+  # LiveKit's own list plus H.264 Baseline (42001f), which is off by default. Without it Chrome encodes the shared
+  # screen on the processor instead of the graphics card, and starts at a very low quality. This list replaces the
+  # default one: a codec missing here stops working. Keep deploy/livekit.yaml and compose.prod.yml the same.
+  enabled_codecs:
+    - mime: audio/PCMU
+    - mime: audio/PCMA
+    - mime: audio/opus
+    - mime: audio/red
+    - mime: video/VP8
+    - mime: video/H264
+    - { mime: video/H264, fmtp_line: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f" }
+    - mime: video/VP9
+    - mime: video/AV1
+    - mime: video/H265
+    - mime: video/rtx
