@@ -2,7 +2,7 @@ import {
   ConnectionState, DisconnectReason, Room, RoomEvent, Track, VideoPreset, VideoPresets,
   type LocalTrack, type Participant, type RemoteTrack,
 } from 'livekit-client'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Channel } from '../shared/schema.ts'
 import { api, messageOf } from './api.ts'
 import { applyVolume, DevicesDialog, keyName, PeopleDialog, type PushToTalk } from './CallDialogs.tsx'
@@ -92,6 +92,26 @@ function Stats({ track }: { track: LocalTrack | RemoteTrack }) {
     return () => clearInterval(timer)
   }, [track])
   return text && <span className="quality">{text}</span>
+}
+
+/** The shared screen, with the shape of what is shared: a window can have any, and change it while it is shared. */
+function Screen({ track, children }: { track: LocalTrack | RemoteTrack | undefined; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [ratio, setRatio] = useState(16 / 9)
+  useEffect(() => {
+    const video = box.current!.querySelector('video')
+    if (!video) return
+    const fit = () => { if (video.videoWidth && video.videoHeight) setRatio(video.videoWidth / video.videoHeight) }
+    fit()
+    video.addEventListener('resize', fit)
+    return () => video.removeEventListener('resize', fit)
+  }, [track])
+  return (
+    <div className="screen" ref={box} style={{ '--ratio': ratio } as CSSProperties}>
+      {track && <><Media track={track} muted /><Stats track={track} /></>}
+      {children}
+    </div>
+  )
 }
 
 interface CallProps {
@@ -360,7 +380,7 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMi
       <div className={'view' + (shown ? ' sharing' : '')} hidden={!visible}>
       {visible && shown && (
         <div className="stage" ref={stage}>
-          {screenPub?.track && <><Media key={screenPub.trackSid} track={screenPub.track as RemoteTrack} muted /><Stats key={'q' + screenPub.trackSid} track={screenPub.track as RemoteTrack} /></>}
+          <Screen key={screenPub?.trackSid} track={screenPub?.track as RemoteTrack | undefined}>
           <div className="stage-bar">
             {screens.length > 1
               ? <select aria-label="Pantalla que ves" value={shown.identity} onChange={(e) => setScreenId(e.target.value)}>
@@ -369,6 +389,7 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMi
               : <span>Pantalla de {shown.name}</span>}
             <button onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen())} {...named('Pantalla completa')}><Icon name="full" /></button>
           </div>
+          </Screen>
         </div>
       )}
       <div className={'grid' + (shown ? ' strip' : '')} ref={grid}
