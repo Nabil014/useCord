@@ -76,6 +76,7 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/Login.tsx`, `src/Account.tsx` | Entrada, «Mi cuenta» y registro |
 | `src/Profile.tsx`, `src/ProfileEditor.tsx` | Tarjeta, perfil completo y su editor |
 | `server/totp.ts` | Códigos de verificación |
+| `server/google.ts` | Validación de la identidad de Google con `node:crypto` |
 | `src/layout.ts` | Qué cámaras se ven y en qué orden |
 | `test/` | Pruebas; `harness.ts` es la base de las de navegador |
 | `deploy/livekit.yaml`, `compose.yml` | LiveKit local, solo accesible desde tu máquina |

@@ -10,7 +10,9 @@ export const credentials = z.object({ name, password })
 const invite = z.string('Falta la invitación.').trim().min(1, 'Falta la invitación.').max(64)
 const email = z.string('Falta el correo electrónico.').trim().toLowerCase().max(254).pipe(z.email('Correo electrónico no válido.'))
 export const registration = credentials.extend({ invite, email })
+export const googleHeader = z.object({ alg: z.literal('RS256'), kid: z.string().min(1).max(255), crit: z.undefined().optional() })
 export const googleIdentity = z.object({
+  iss: z.enum(['https://accounts.google.com', 'accounts.google.com']), aud: z.string(), exp: z.number(), iat: z.number(),
   sub: z.string().min(1).max(255), email, email_verified: z.literal(true), nonce: z.string().length(64),
 })
 export const googleProof = z.object({ credential: z.string().min(1).max(8192) })

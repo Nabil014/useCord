@@ -1,19 +1,16 @@
 // Run after building. Only the Google popup and its signing key are simulated.
 import assert from 'node:assert/strict'
-import { generateKeyPair, SignJWT } from 'jose'
 import { codeAt, stepOf } from '../server/totp.ts'
 import { problems } from './a11y.ts'
+import { googleSigner } from './google-token.ts'
 import { start, step } from './harness.ts'
 
-const { publicKey, privateKey } = await generateKeyPair('RS256')
-const t = await start([], { googleClientId: 'test', googleKeys: async () => publicKey })
+const signer = googleSigner('test')
+const t = await start([], { googleClientId: 'test', googleKeys: signer.findKey })
 try {
   const page = await t.browser.newPage({ viewport: { width: 375, height: 812 } })
   page.setDefaultTimeout(5000)
-  await page.exposeFunction('signTestIdentity', (nonce: string) => new SignJWT({
-    nonce, email: 'olga@example.com', email_verified: true, sub: 'olga-id',
-  }).setIssuer('https://accounts.google.com').setAudience('test').setIssuedAt().setExpirationTime('5m')
-    .setProtectedHeader({ alg: 'RS256' }).sign(privateKey))
+  await page.exposeFunction('signTestIdentity', (nonce: string) => signer.sign({ nonce }))
   await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({
     contentType: 'application/javascript', body: `
       window.google = { accounts: { id: {

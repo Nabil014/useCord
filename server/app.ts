@@ -13,7 +13,7 @@ import { z } from 'zod'
 import { pieces } from '../shared/code.ts'
 import * as input from '../shared/schema.ts'
 import type { BoardSound, Category, Channel, LogEntry, Member, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
-import { verifyGoogle } from './google.ts'
+import { verifyGoogle, type FindKey } from './google.ts'
 import { openDb } from './db.ts'
 import { newSecret, verify } from './totp.ts'
 
@@ -31,7 +31,7 @@ type Client = WebSocket & { userId: string; session: string; voice: string | nul
 
 export interface Options {
   googleClientId?: string
-  googleKeys?: Parameters<typeof verifyGoogle>[2]
+  googleKeys?: FindKey
   dataDir: string
   livekit: { url: string; internalUrl: string; key: string; secret: string }
   maxUpload?: number

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { generateKeyPair, SignJWT } from 'jose'
+import { createHmac } from 'node:crypto'
 import { startApi } from './api-harness.ts'
+import { googleSigner } from './google-token.ts'
+import { googleKeyFinder, verifyGoogle } from '../server/google.ts'
 import { codeAt, stepOf } from '../server/totp.ts'
 
 test('local email is required, normalized, private and usable for login', async t => {
@@ -22,17 +24,14 @@ test('local email is required, normalized, private and usable for login', async 
 })
 
 test('Google verifies signed identity, invitation, browser binding and two steps', async t => {
-  const { privateKey, publicKey } = await generateKeyPair('RS256')
-  const { call, admin, close } = await startApi({ googleClientId: 'client', googleKeys: async () => publicKey })
+  const { sign, findKey } = googleSigner('client')
+  const { call, admin, close } = await startApi({ googleClientId: 'client', googleKeys: findKey })
   t.after(close)
   const invite = (await call(admin, 'POST', '/api/invites', { uses: 1 })).data.code
   const registration = { name: 'Olga', invite }
   const proof = async (claims = {}) => {
     const { data, cookie } = await call(null, 'GET', '/api/google')
-    const credential = await new SignJWT({
-      sub: 'google-id', email: 'olga@example.com', email_verified: true, nonce: data.nonce,
-      iss: 'https://accounts.google.com', aud: 'client', ...claims,
-    }).setProtectedHeader({ alg: 'RS256' }).setIssuedAt().setExpirationTime('5m').sign(privateKey)
+    const credential = sign({ sub: 'google-id', nonce: data.nonce, ...claims })
     return { cookie, credential, login: (extra = {}) => call(cookie, 'POST', '/api/google', { credential, ...extra }) }
   }
   for (const claims of [{ aud: 'other' }, { email_verified: false }, { iss: 'other' }, { nonce: '0'.repeat(64) }]) {
@@ -66,4 +65,64 @@ test('Google verifies signed identity, invitation, browser binding and two steps
   assert.equal((await (await proof()).login({ code: codes[0] })).status, 401)
   assert.equal((await call(admin, 'DELETE', '/api/members/' + user.id)).status, 200)
   assert.equal((await (await proof()).login()).status, 403)
+})
+
+test('only a fresh token signed by Google with RS256 is accepted', async () => {
+  const { sign, findKey, publicKey } = googleSigner('client')
+  const nonce = 'n'.repeat(64)
+  const now = Math.floor(Date.now() / 1000)
+  const check = (token: string) => verifyGoogle(token, 'client', findKey)
+  const good = sign({ nonce })
+  assert.equal((await check(good)).sub, 'olga-id')
+  assert.equal((await check(sign({ nonce, iat: now + 30 }))).sub, 'olga-id')
+
+  const [header, , signature] = good.split('.') as [string, string, string]
+  const [, otherPayload] = sign({ nonce, sub: 'otra' }).split('.')
+  const encode = (data: object) => Buffer.from(JSON.stringify(data)).toString('base64url')
+  const hmac = encode({ alg: 'HS256', kid: 'test' }) + '.' + otherPayload
+  const bad = {
+    'changed payload': `${header}.${otherPayload}.${signature}`,
+    'no signature': good.slice(0, good.lastIndexOf('.') + 1),
+    'alg none': `${encode({ alg: 'none', kid: 'test' })}.${otherPayload}.${signature}`,
+    'public key used as an HMAC secret': hmac + '.' + createHmac('sha256', publicKey.export({ type: 'spki', format: 'pem' })).update(hmac).digest('base64url'),
+    'another algorithm': sign({ nonce }, { alg: 'RS512' }),
+    'signed by someone else': googleSigner('client').sign({ nonce }),
+    'unknown key': sign({ nonce }, { kid: 'otra' }),
+    'critical extension': sign({ nonce }, { crit: ['exp'] }),
+    'expired': sign({ nonce, exp: now - 1 }),
+    'no expiry': sign({ nonce, exp: undefined }),
+    'too old': sign({ nonce, iat: now - 660 }),
+    'from the future': sign({ nonce, iat: now + 120 }),
+    'other client': sign({ nonce, aud: 'other' }),
+    'other issuer': sign({ nonce, iss: 'other' }),
+    'extra part': good + '.x',
+    'not a token': 'hola',
+  }
+  for (const [name, token] of Object.entries(bad)) await assert.rejects(check(token), name)
+})
+
+test('Google keys are cached and asked for again when the id is unknown', async t => {
+  const { publicKey } = googleSigner('client')
+  let kid = 'one'
+  let ok = true
+  const fetched = t.mock.method(globalThis, 'fetch', async () => ok
+    ? Response.json({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid }] }) : new Response('', { status: 503 }))
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  const find = googleKeyFinder()
+  ok = false
+  await assert.rejects(find('one'))
+  ok = true
+  const [first, second] = await Promise.all([find('one'), find('one')])
+  assert.ok(first?.equals(publicKey) && second?.equals(publicKey))
+  assert.equal(fetched.mock.callCount(), 2)
+  kid = 'two'
+  assert.equal(await find('two'), undefined)
+  assert.equal(fetched.mock.callCount(), 2)
+  t.mock.timers.tick(31_000)
+  assert.ok(await find('two'))
+  assert.equal(await find('one'), undefined)
+  assert.equal(fetched.mock.callCount(), 3)
+  t.mock.timers.tick(601_000)
+  assert.ok(await find('two'))
+  assert.equal(fetched.mock.callCount(), 4)
 })
