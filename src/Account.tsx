@@ -150,29 +150,39 @@ export async function sendImage(body: Blob, path: string) {
 export const fromCanvas = (canvas: HTMLCanvasElement) => new Promise<Blob>((done, fail) => canvas.toBlob(
   blob => blob ? done(blob) : fail(new Error('No se pudo procesar la imagen.')), 'image/webp', .85))
 
-/** Your card as others see it, with what changes your photo. The rest is in the profile editor. */
-export function Photo({ me, onStyle }: { me: Member; onStyle: () => void }) {
-  const theme = themeOf(me)
+/** Changing your photo. `parts` goes anywhere in the page: the file field and the crop dialog. */
+export function usePhoto(me: Member) {
   const picker = useRef<HTMLInputElement>(null)
   const { photo, setPhoto, canvas, error, setError, reading, choose } = usePhotoCrop(`/api/avatars/${me.id}?v=${me.avatar}`)
+  const parts = <>
+    <input type="file" hidden ref={picker} accept="image/png,image/jpeg,image/webp" aria-label="Foto de perfil"
+      onChange={(e) => { const f = e.target.files?.[0]; if (f) choose(f); e.target.value = '' }} />
+    {error && <p className="error" role="alert">{error}</p>}
+    {photo && createPortal(
+      <Dialog title="Ajustar foto de perfil" onClose={() => setPhoto(null)} onSave={async () => sendImage(await fromCanvas(canvas.current!), '/me/avatar')}>
+        <CropPhoto image={photo} canvas={canvas} round />
+      </Dialog>, document.body)}
+  </>
+  return { parts, reading, pick: () => picker.current!.click(), adjust: () => choose(),
+    remove: () => api('/me/avatar', { method: 'DELETE' }).catch((e) => setError(messageOf(e))) }
+}
+
+/** Your card as others see it, with what changes your photo. The rest is in the profile editor. */
+function Photo({ me, onStyle }: { me: Member; onStyle: () => void }) {
+  const theme = themeOf(me)
+  const { parts, reading, pick, adjust, remove } = usePhoto(me)
   return (
     <div className={'photo' + theme.className} style={theme.style}>
       <Identity member={me} />
       <div className="images">
         <button type="button" className="primary" onClick={onStyle}>Personalizar perfil</button>
-        <button type="button" disabled={reading} onClick={() => picker.current!.click()}>Cambiar foto</button>
+        <button type="button" disabled={reading} onClick={pick}>Cambiar foto</button>
         {!!me.avatar && <>
-          <button type="button" disabled={reading} onClick={() => choose()}>Ajustar foto</button>
-          <button type="button" disabled={reading} onClick={() => api('/me/avatar', { method: 'DELETE' }).catch((e) => setError(messageOf(e)))}>Quitar foto</button>
+          <button type="button" disabled={reading} onClick={adjust}>Ajustar foto</button>
+          <button type="button" disabled={reading} onClick={remove}>Quitar foto</button>
         </>}
-        <input type="file" hidden ref={picker} accept="image/png,image/jpeg,image/webp" aria-label="Foto de perfil"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) choose(f); e.target.value = '' }} />
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      {photo && createPortal(
-        <Dialog title="Ajustar foto de perfil" onClose={() => setPhoto(null)} onSave={async () => sendImage(await fromCanvas(canvas.current!), '/me/avatar')}>
-          <CropPhoto image={photo} canvas={canvas} round />
-        </Dialog>, document.body)}
+      {parts}
     </div>
   )
 }
