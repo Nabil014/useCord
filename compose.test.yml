@@ -10,7 +10,7 @@ services:
       - "127.0.0.1:443:443/tcp" # TURN over TLS
       - "127.0.0.1:443:443/udp"
       - "127.0.0.1:17881:17881"
-      - "127.0.0.1:50000-50020:50000-50020/udp"
+      - "127.0.0.1:41000-41020:41000-41020/udp"
   app: { network_mode: "service:net" }
   backup: { network_mode: "service:net" }
   monitor: { network_mode: "service:net" }
