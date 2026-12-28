@@ -71,7 +71,9 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/Call.tsx` | Llamada, cámaras y pantalla compartida |
 | `src/CallDialogs.tsx` | Dispositivos, volumen y moderación |
 | `src/usePushToTalk.ts` | Pulsar para hablar |
+| `src/Soundboard.tsx`, `src/soundboard.ts` | Panel de sonidos y su audio |
 | `src/Login.tsx`, `src/Account.tsx` | Entrada, «Mi cuenta» y registro |
+| `src/Profile.tsx`, `src/ProfileEditor.tsx` | Tarjeta, perfil completo y su editor |
 | `server/totp.ts` | Códigos de verificación |
 | `src/layout.ts` | Qué cámaras se ven y en qué orden |
 | `test/` | Pruebas; `harness.ts` es la base de las de navegador |
@@ -129,11 +131,21 @@ Cada sala de voz tiene su propio chat, con los mismos permisos que la sala. Se a
 
 Entre comillas invertidas se muestra como código: `` `así` `` en la línea, o entre ``` ``` ``` en un bloque con botón «Copiar» (opcionalmente con el lenguaje, por ejemplo ```` ```ts ````). Dentro de un bloque sin cerrar, Intro añade una línea en vez de enviar. En el código no hay enlaces ni menciones (`shared/code.ts`).
 
+## Panel de sonidos
+
+En una sala o llamada privada, el botón «Sonidos» abre un panel: al pulsar uno lo oye quien esté dentro y no esté ensordecido, y, mientras suena, quien lo puso lleva su emoji sobre la cámara y el borde verde de quien habla. Hay diez sonidos fijos y cualquiera puede añadir los suyos para todo el equipo: MP3, WAV u OGG de hasta 5 segundos y 512 KB, con un máximo de 48. Cada persona borra los suyos y un administrador, cualquiera. Los audios se guardan en la base de datos.
+
+Cada persona puede poner un sonido por segundo. El volumen del panel es solo para ti (0 % lo calla) y se suma al que hayas elegido para esa persona. El audio no pasa por LiveKit: el servidor avisa por el WebSocket y cada app lo reproduce. El servidor no comprueba la duración; cada app corta a los 5 segundos.
+
 ## Silenciado y ensordecido
 
 Antes de entrar a una sala o llamada privada, usa el micrófono o los auriculares junto a tu perfil. El rojo indica qué está apagado. La elección se conserva hasta que la cambies o recargues la página. Los controles dentro de la llamada solo afectan a esa llamada.
 
 La lista de canales muestra quién tiene el micrófono o el sonido apagado, también a quien no está en la sala (y puede verla). «Ensordecer» apaga además el micrófono. Cada app informa de su estado por el WebSocket. Con pulsar para hablar no se cuenta como silenciado.
+
+## Reloj de las salas
+
+Junto a cada sala de voz ocupada, la lista de canales muestra cuánto lleva con gente. Empieza al entrar la primera persona y se borra cuando sale la última. Vive en memoria: se reinicia con el servidor, o si la única persona que hay pierde la conexión o recarga.
 
 ## Estados
 
@@ -143,7 +155,9 @@ Quien está dentro de una sala de voz puede ponerle un estado (`PUT /api/voice/:
 
 ## Sonidos
 
-`src/sounds.ts` genera tonos propios (sin archivos de audio) al entrar y salir, compartir pantalla, silenciar, recibir menciones o mensajes privados y en una llamada entrante. Se apagan en «Mi cuenta».
+`npm run sounds` descarga a `public/sounds/` los sonidos de Discord: ocho avisos y seis del panel. Ejecútalo en cada instalación antes de `npm run build`. Son de Discord, así que la carpeta no se sube al repositorio. Si falta alguno, la app usa un tono propio en su lugar.
+
+`src/sounds.ts` suena al entrar y salir, compartir pantalla, silenciar, recibir menciones o mensajes privados y en una llamada entrante. Se apagan en «Mi cuenta».
 
 ## Roles dentro de un equipo
 
@@ -159,6 +173,19 @@ Un canal compartido entre varios equipos solo lo gestiona quien lleva todos. Añ
 ## Cuentas
 
 En «Mi cuenta» o «Mi perfil», elige «Cambiar foto» para cargar una imagen o «Ajustar foto» para editar la actual. Arrastra la imagen o usa las flechas y ajusta el zoom en la vista circular. «Guardar» sube solo el recorte y «Cancelar» conserva la foto anterior.
+
+«Personalizar perfil», en «Mi cuenta» y en «Mi perfil», abre el editor de tu tarjeta. A la izquierda se ve como la verá el equipo; nada cambia hasta pulsar «Guardar perfil». Puedes elegir:
+
+- **Banner:** uno de los once propios, que traen sus dos colores, o «Subir el tuyo». De una imagen fija se guarda un recorte de 960 × 320 píxeles; un GIF o WebP animado, de hasta 10 MB, se guarda entero, se muestra centrado y no se puede ajustar. Se guarda en `data/avatars/`, junto a las fotos.
+- **Estilo del nombre:** Normal, Píxel, Gótica, Neón, Cómic o Cartel.
+- **Marco de la foto:** Ninguno, Cordón, Órbita o Píxel.
+- **Colores:** dos, que tiñen la tarjeta. «Usar los del banner» los toma de la imagen.
+
+«Mezclar» propone una combinación al azar. Nada de esto cambia tu nombre en el chat ni en las llamadas, donde su color sirve para distinguir a las personas. Quien pide menos movimiento en su sistema ve los banners y los marcos quietos.
+
+Al pulsar el nombre de alguien sale su tarjeta. «Ver perfil completo» la amplía, con «Llamar» y, si está en una sala que puedes ver, «Unirse».
+
+Los banners están en `public/banners/`. `scripts/pixel-banners.ts` dibuja los cinco de píxeles y `scripts/banners.ts` los otros seis; para añadir otro, dibújalo en uno de los dos y ponle nombre y colores en `src/banners.ts`. Los estilos y los marcos están en `LETTERINGS` y `FRAMES` (`shared/schema.ts`), y se dibujan en `src/Person.tsx` y `src/styles.css`. Las letras son de Fontsource, con licencia OFL.
 
 - **Dos pasos:** códigos TOTP (`server/totp.ts`) y ocho códigos de respaldo de un solo uso. La clave se guarda sin cifrar en la base de datos, así que protege `data/` y sus copias.
 - **Recuperación:** un administrador crea un enlace de un uso, válido 24 horas. No salta los dos pasos; si alguien pierde el teléfono, el administrador puede quitarlos.

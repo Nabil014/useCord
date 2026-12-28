@@ -11,7 +11,8 @@ import { Icon, Logo } from './Icon.tsx'
 import { Login } from './Login.tsx'
 import { Members } from './Members.tsx'
 import { assignPeople, Avatar, ShowProfile } from './Person.tsx'
-import { MemberCard, ProfileDialog } from './Profile.tsx'
+import { MemberCard, ProfileDialog, teamsOf } from './Profile.tsx'
+import { ProfileEditor } from './ProfileEditor.tsx'
 import { Rail, type View } from './Rail.tsx'
 import { Search } from './Search.tsx'
 import { moveChannel, Sidebar, type Layout, type Live } from './Sidebar.tsx'
@@ -22,6 +23,7 @@ type Editing =
   | { kind: 'channel'; channel?: Channel; categoryId: string | null }
   | { kind: 'category'; category?: Category }
   | { kind: 'profile' }
+  | { kind: 'style' }
   | { kind: 'person'; id: string }
   | { kind: 'topic'; channel: Channel }
   | { kind: 'teams' }
@@ -59,10 +61,12 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const [members, setMembers] = useState(initial.members)
   // Your own name and photo change like anyone's.
   const user = members.find((m) => m.id === initial.user.id)
-    ?? { ...initial.user, roles: [], positions: {}, status: '', availability: 'available' as const, avatar: 0 }
+    ?? { ...initial.user, roles: [], positions: {}, status: '', availability: 'available' as const, avatar: 0, banner: 0, color: null, accent: null, lettering: 'normal' as const, frame: 'none' as const }
   const [editing, setEditing] = useState<Editing | null>(null)
   const known = useRef(initial.channels)
-  const [presence, setPresence] = useState<Omit<Presence, 't'>>({ online: [], voice: {}, muted: [], deaf: [], cameras: [], topics: {} })
+  const [presence, setPresence] = useState<Omit<Presence, 't'>>({ online: [], voice: {}, muted: [], deaf: [], cameras: [], topics: {}, ages: {} })
+  /** When each room got its first person, on this computer's clock. */
+  const [since, setSince] = useState<Record<string, number>>({})
   const [current, setCurrent] = useState(initial.channels.find((c) => c.type === 'text' && !c.direct)?.id)
   const [callId, setCallId] = useState<string | null>(null)
   const [entry, setEntry] = useState({ muted: false, deaf: false })
@@ -137,7 +141,10 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           setNotice('Un administrador te ha movido de sala.')
         }
         if (e.t === 'members') setMembers(e.members)
-        if (e.t === 'presence') setPresence(e)
+        if (e.t === 'presence') {
+          setPresence(e)
+          setSince(Object.fromEntries(Object.entries(e.ages).map(([id, age]) => [id, Date.now() - age])))
+        }
         if (e.t === 'message' && (e.message.channelId !== live.current.current || document.hidden) && e.message.userId !== user.id) {
           const { channelId, author, text, fileName } = e.message
           const mentioned = e.message.mentions.includes(user.id)
@@ -237,10 +244,10 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   useMemo(() => assignPeople(members), [members])
 
   const reorder = (layout: Layout) => attempt(() => api('/layout', { method: 'PUT', body: layout }))
-  const message = (m: Member) => attempt(async () => {
+  const message = (m: Member, then = open) => attempt(async () => {
     const talk = await api<Channel>('/direct/' + m.id, { method: 'POST' })
     updateChannels([...known.current.filter((c) => c.id !== talk.id), talk])
-    open(talk)
+    then(talk)
   })
   const showProfile = useCallback((id: string) => setEditing(id === user.id ? { kind: 'profile' } : { kind: 'person', id }), [user.id])
   const person = editing?.kind === 'person' ? members.find((m) => m.id === editing.id) : undefined
@@ -271,7 +278,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           </header>
           <div className="scroll">
             {view === 'team' ? <Sidebar categories={categories} channels={shared} admin={!!user.admin} current={channel?.id} callId={callId}
-              unread={unread} inside={inside} live={talking} muted={presence.muted} deaf={presence.deaf} cameras={presence.cameras} topics={presence.topics} onTopic={(channel) => setEditing({ kind: 'topic', channel })} onOpen={open} onChat={showChat} onLayout={reorder}
+              unread={unread} inside={inside} live={talking} muted={presence.muted} deaf={presence.deaf} cameras={presence.cameras} topics={presence.topics} since={since} onTopic={(channel) => setEditing({ kind: 'topic', channel })} onOpen={open} onChat={showChat} onLayout={reorder}
               onEdit={(c) => setEditing({ kind: 'channel', channel: c, categoryId: c.categoryId })}
               onAdd={(categoryId) => setEditing({ kind: 'channel', categoryId })}
               onEditCategory={(category) => setEditing({ kind: 'category', category })} />
@@ -332,7 +339,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
         )}
         {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} visible={channel?.id === callId && !(chatOpen && narrow())} // On a phone the chat takes the screen.
-          onShow={() => { setCurrent(callId); setRoomChat(null) }} onLeave={leave} onPeople={setTalking} entry={entry} onMedia={setMedia} deafened={presence.deaf} moderate={!!call?.manage}
+          onShow={() => { setCurrent(callId); setRoomChat(null) }} onLeave={leave} user={user} subscribe={subscribe} onPeople={setTalking} entry={entry} onMedia={setMedia} deafened={presence.deaf} moderate={!!call?.manage}
           rooms={shared.filter((c) => c.type === 'voice' && c.id !== callId && (user.admin || c.manage))} />}
       </main>
       {people[kind] && <aside aria-label="Miembros">
@@ -368,11 +375,14 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         <label>¿Qué está pasando en la sala?<input name="status" defaultValue={presence.topics[editing.channel.id] ?? ''} maxLength={60} autoFocus /></label>
         <p className="hint">Lo ve quien puede ver la sala. Se borra cuando queda vacía; déjalo en blanco para quitarlo.</p>
       </Dialog>}
-      {person && <MemberCard key={person.id} member={person} online={online.has(person.id)} roles={roles} positions={positions}
-        room={personRoom && (personRoom.direct ? 'En llamada' : `En ${personRoom.name}`)}
-        onMessage={() => { setEditing(null); setMenu(false); message(person) }} onClose={() => setEditing(null)} />}
-      {editing?.kind === 'profile' && <ProfileDialog me={user} onSettings={() => setEditing({ kind: 'account' })} onClose={() => setEditing(null)} />}
-      {editing?.kind === 'account' && <AccountDialog me={user} onClose={() => setEditing(null)} />}
+      {person && <MemberCard key={person.id} member={person} online={online.has(person.id)} teams={teamsOf(person, roles, positions)}
+        room={personRoom && { name: personRoom.direct ? 'En llamada' : `En ${personRoom.name}`, since: since[personRoom.id],
+          onJoin: personRoom.direct || personRoom.id === callId ? undefined : () => { setEditing(null); open(personRoom) } }}
+        onMessage={() => { setEditing(null); setMenu(false); message(person) }}
+        onCall={() => { setEditing(null); setMenu(false); message(person, startCall) }} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'profile' && <ProfileDialog me={user} onStyle={() => setEditing({ kind: 'style' })} onSettings={() => setEditing({ kind: 'account' })} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'account' && <AccountDialog me={user} onStyle={() => setEditing({ kind: 'style' })} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'style' && <ProfileEditor me={user} teams={teamsOf(user, roles, positions)} onClose={() => setEditing(null)} />}
       {editing?.kind === 'log' && <LogDialog onClose={() => setEditing(null)} />}
       {editing?.kind === 'teams' && <TeamsDialog roles={roles} positions={positions} onClose={() => setEditing(null)} />}
       {editing?.kind === 'member' && (user.admin

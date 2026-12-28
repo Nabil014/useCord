@@ -1,30 +1,47 @@
 // The profile cards: yours, to change what you change often, and everyone else's, to read.
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { AVAILABILITY } from '../shared/schema.ts'
 import type { Member, Position, Role } from '../shared/schema.ts'
 import { Photo, Section } from './Account.tsx'
 import { api, messageOf } from './api.ts'
 import { Icon } from './Icon.tsx'
-import { Avatar, personStyle } from './Person.tsx'
+import { Identity, themeOf } from './Person.tsx'
+import { RoomClock } from './Sidebar.tsx'
 
-function Card({ className, label, onClose, children }: { className: string; label: string; onClose: () => void; children: ReactNode }) {
+function Card({ className, style, label, onClose, children }: { className: string; style: CSSProperties; label: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current!.showModal() }, [])
   return (
-    <dialog ref={ref} className={className} onClose={onClose} aria-label={label} onClick={(e) => {
+    <dialog ref={ref} className={className} style={style} onClose={onClose} aria-label={label} onClick={(e) => {
       const box = ref.current!.getBoundingClientRect() // A click on the backdrop closes it.
       if (e.target === ref.current && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) onClose()
     }}>{children}</dialog>
   )
 }
 
-export function ProfileDialog({ me, onSettings, onClose }: { me: Member; onSettings: () => void; onClose: () => void }) {
+/** What each person says, and the teams they are in with the role they have there. */
+export function About({ member: m, teams }: { member: Member; teams: string[] }) {
+  return (
+    <div className="about">
+      {m.status && <p className="says">{m.status}</p>}
+      {(!!m.admin || !!teams.length) && <ul className="tags" aria-label="Equipos">
+        {!!m.admin && <li>Admin</li>}
+        {teams.map((t) => <li key={t}>{t}</li>)}
+      </ul>}
+    </div>
+  )
+}
+export const teamsOf = (m: Member, roles: Role[], positions: Position[]) => roles.filter((r) => m.roles.includes(r.id))
+  .map((r) => [r.name, positions.find((p) => p.id === m.positions[r.id])?.name].filter(Boolean).join(' · '))
+
+export function ProfileDialog({ me, onStyle, onSettings, onClose }: { me: Member; onStyle: () => void; onSettings: () => void; onClose: () => void }) {
   const [error, setError] = useState('')
   const save = (body: object) => api('/me', { method: 'PATCH', body: { name: me.name, status: me.status, ...body } })
+  const theme = themeOf(me)
   return (
-    <Card className="mini" label="Mi perfil" onClose={onClose}>
-      <Photo me={me} />
+    <Card className={'mini' + theme.className} style={theme.style} label="Mi perfil" onClose={onClose}>
+      <Photo me={me} onStyle={onStyle} />
       <label>Estado<select aria-label="Estado" value={me.availability} onChange={(e) => {
         setError('')
         save({ availability: e.target.value }).catch((err) => setError(messageOf(err)))
@@ -44,27 +61,33 @@ export function ProfileDialog({ me, onSettings, onClose }: { me: Member; onSetti
   )
 }
 
-/** Someone else's profile. `room` is where they are talking, if you can see it. */
-export function MemberCard({ member: m, online, room, roles, positions, onMessage, onClose }: {
-  member: Member; online: boolean; room: string | undefined; roles: Role[]; positions: Position[]; onMessage: () => void; onClose: () => void
+/** Someone else's profile: a card, or all of it. `room` is where they are talking, if you can see it. */
+export function MemberCard({ member: m, online, room, teams, onMessage, onCall, onClose }: {
+  member: Member; online: boolean; teams: string[]
+  /** Without `onJoin` you cannot enter: it is a private call, or you are already there. */
+  room: { name: string; since: number | undefined; onJoin?: () => void } | undefined
+  onMessage: () => void; onCall: () => void; onClose: () => void
 }) {
-  const teams = roles.filter((r) => m.roles.includes(r.id))
-    .map((r) => [r.name, positions.find((p) => p.id === m.positions[r.id])?.name].filter(Boolean).join(' · '))
+  const [full, setFull] = useState(false)
+  const shut = useRef<HTMLButtonElement>(null)
+  const theme = themeOf(m)
+  const note = online ? AVAILABILITY[m.availability] : 'Sin conexión'
   return (
-    <Card className="person-card" label={`Perfil de ${m.name}`} onClose={onClose}>
-      <div className="photo" style={personStyle(m.id)}>
-        <Avatar id={m.id} name={m.name} online={online} />
-        <strong>{m.name}</strong>
-      </div>
-      <p className="availability">{online ? AVAILABILITY[m.availability] : 'Sin conexión'}{room && ` · ${room}`}</p>
-      {m.status && <p className="says">{m.status}</p>}
-      {(!!m.admin || !!teams.length) && <ul className="tags" aria-label="Equipos">
-        {!!m.admin && <li>Admin</li>}
-        {teams.map((t) => <li key={t}>{t}</li>)}
-      </ul>}
-      <div className="actions">
-        <button type="button" onClick={onClose}>Cerrar</button>
-        <button type="button" className="primary" onClick={onMessage}>Enviar mensaje</button>
+    <Card className={'person-card' + (full ? ' full' : '') + theme.className} style={theme.style} label={`Perfil de ${m.name}`} onClose={onClose}>
+      <button type="button" ref={shut} className="shut" aria-label="Cerrar" title="Cerrar" onClick={onClose}><Icon name="close" /></button>
+      <Identity member={m} online={online} note={note + (room && !full ? ` · ${room.name}` : '')} />
+      <About member={m} teams={teams} />
+      <div className="reach">
+        {full && room && <section className="talking" aria-label="Llamada">
+          <span className="speaker"><Icon name="voice" size={22} /></span>
+          <p><strong>{room.name}</strong>{room.since !== undefined && <span>Con gente desde hace <RoomClock since={room.since} /></span>}</p>
+          {room.onJoin && <button type="button" onClick={room.onJoin}>Unirse</button>}
+        </section>}
+        <div className="actions">
+          <button type="button" className="primary" onClick={onMessage}>Enviar mensaje</button>
+          {full ? <button type="button" onClick={onCall}><Icon name="phone" size={18} />Llamar</button>
+            : <button type="button" onClick={() => { shut.current!.focus(); setFull(true) }}>Ver perfil completo</button>}
+        </div>
       </div>
     </Card>
   )

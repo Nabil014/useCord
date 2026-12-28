@@ -4,6 +4,8 @@ data
 data-copia
 data-tailscale
 backups
+# De Discord: los descarga npm run sounds.
+public/sounds
 .env
 .env.*
 spikes/*/target/

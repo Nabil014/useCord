@@ -12,7 +12,7 @@ import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
 import { pieces } from '../shared/code.ts'
 import * as input from '../shared/schema.ts'
-import type { Category, Channel, LogEntry, Member, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
+import type { BoardSound, Category, Channel, LogEntry, Member, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
 import { openDb } from './db.ts'
 import { newSecret, verify } from './totp.ts'
 
@@ -37,7 +37,10 @@ export interface Options {
   /** How often rooms are checked, and how long a temporary one may stay empty. */
   sweepMs?: number
   temporaryGraceMs?: number
+  /** How long each person waits between two sounds of the soundboard. */
+  soundGapMs?: number
 }
+const MAX_SOUNDS = 48
 const MAX_TEMPORARY = 20
 const BASE_SOURCES = [TrackSource.CAMERA, TrackSource.MICROPHONE]
 const SCREEN_SOURCES = [TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO]
@@ -54,6 +57,11 @@ function imageType(data: Buffer) {
   if (data.subarray(0, 3).equals(Buffer.from([255, 216, 255]))) return 'image/jpeg'
   if (data.subarray(0, 4).toString() === 'RIFF' && data.subarray(8, 12).toString() === 'WEBP') return 'image/webp'
   return null
+}
+function isAudio(data: Buffer) {
+  const start = data.subarray(0, 4).toString('latin1')
+  return start.startsWith('ID3') || start === 'OggS' || (start === 'RIFF' && data.subarray(8, 12).toString('latin1') === 'WAVE')
+    || (data[0] === 0xff && (data[1]! & 0xe0) === 0xe0) // An MP3 without a header.
 }
 function need(ok: unknown, status: number, message: string): asserts ok {
   if (!ok) throw new HttpError(status, message)
@@ -76,7 +84,7 @@ async function checkPassword(password: string, stored: string) {
 
 export async function createApp(options: Options) {
   const { dataDir, livekit, maxUpload = 200 * 1024 * 1024, secureCookie = false, trustProxy = false,
-    sweepMs = 10_000, temporaryGraceMs = 60_000 } = options
+    sweepMs = 10_000, temporaryGraceMs = 60_000, soundGapMs = 1000 } = options
   const moveMs = 3000
   const filesDir = resolve(dataDir, 'files')
   mkdirSync(filesDir, { recursive: true })
@@ -149,7 +157,7 @@ export async function createApp(options: Options) {
   const positions = () => all<Position>('SELECT id, name, manages FROM positions ORDER BY name')
   const members = (): Member[] => {
     const links = all<{ user: string; role: string; position: string | null }>('SELECT user_id user, role_id role, position_id position FROM user_roles')
-    return all<Member>('SELECT id, name, admin, status, availability, avatar, totp IS NOT NULL twoStep FROM users WHERE disabled = 0 ORDER BY name')
+    return all<Member>('SELECT id, name, admin, status, availability, avatar, banner, color, accent, lettering, frame, totp IS NOT NULL twoStep FROM users WHERE disabled = 0 ORDER BY name')
       .map((m) => {
         const mine = links.filter((l) => l.user === m.id)
         return { ...m, roles: mine.map((l) => l.role), positions: Object.fromEntries(mine.flatMap((l) => (l.position ? [[l.role, l.position]] : []))) }
@@ -211,6 +219,8 @@ export async function createApp(options: Options) {
   }
   /** What each voice room is doing, written by someone inside. */
   const topics = new Map<string, string>()
+  /** Since when each voice room has had someone in it. */
+  const occupied = new Map<string, number>()
   const presenceFor = (userId: string): Presence => {
     const online = new Set<string>(), voice: Record<string, string> = {}, muted: string[] = [], deaf: string[] = [], cameras: string[] = []
     for (const ws of clients()) {
@@ -223,11 +233,15 @@ export async function createApp(options: Options) {
       if (ws.camera) cameras.push(ws.userId)
     }
     const seen = Object.fromEntries([...topics].filter(([id]) => channelFor(userId, id)))
-    return { t: 'presence', online: [...online], voice, muted, deaf, cameras, topics: seen }
+    const now = Date.now()
+    const ages = Object.fromEntries([...occupied].filter(([id]) => channelFor(userId, id)).map(([id, since]) => [id, now - since]))
+    return { t: 'presence', online: [...online], voice, muted, deaf, cameras, topics: seen, ages }
   }
   const inRoom = (id: string, userId?: string) => [...clients()].some((ws) => ws.readyState === 1 && ws.voice === id && (!userId || ws.userId === userId))
   const sendPresence = () => {
     for (const id of topics.keys()) if (!inRoom(id)) topics.delete(id) // A room's status goes with its last person.
+    for (const id of occupied.keys()) if (!inRoom(id)) occupied.delete(id)
+    for (const ws of clients()) if (ws.readyState === 1 && ws.voice && !occupied.has(ws.voice)) occupied.set(ws.voice, Date.now())
     for (const ws of clients()) send(ws, presenceFor(ws.userId))
   }
   const sendLayout = () => { for (const ws of clients()) send(ws, { t: 'channels', ...layoutFor(ws.userId) }) }
@@ -445,6 +459,44 @@ export async function createApp(options: Options) {
     const { id } = parse(input.byId, req.params)
     res.set({ 'Cache-Control': 'private, max-age=60', 'Content-Type': 'application/octet-stream' })
     res.sendFile(id, { root: avatarDir }, (err) => err && next(new HttpError(404, 'No hay foto.')))
+  })
+  // Beside the photos, so the backups already include them.
+  const bannerFile = (id: string) => id + '.banner'
+  const isGif = (data: Buffer) => ['GIF87a', 'GIF89a'].includes(data.subarray(0, 6).toString('latin1'))
+  api.put('/me/banner', express.raw({ type: () => true, limit: input.MAX_BANNER_MB * 1048576 }), async (req, res) => {
+    need(Buffer.isBuffer(req.body) && (imageType(req.body) || isGif(req.body)), 400, 'El banner tiene que ser GIF, PNG, JPEG o WebP.')
+    await writeFile(join(avatarDir, bannerFile(req.user.id)), req.body)
+    run('UPDATE users SET banner = ? WHERE id = ?', Date.now(), req.user.id)
+    membersChanged()
+    res.json({ ok: true })
+  })
+  api.delete('/me/banner', async (req, res) => {
+    run('UPDATE users SET banner = 0 WHERE id = ?', req.user.id)
+    await rm(join(avatarDir, bannerFile(req.user.id)), { force: true })
+    membersChanged()
+    res.json({ ok: true })
+  })
+  api.get('/banners/:id', (req, res, next) => {
+    const { id } = parse(input.byId, req.params)
+    res.set({ 'Cache-Control': 'private, max-age=60', 'Content-Type': 'application/octet-stream' })
+    res.sendFile(bannerFile(id), { root: avatarDir }, (err) => err && next(new HttpError(404, 'No hay banner.')))
+  })
+  api.put('/me/colors', json, (req, res) => {
+    const { color, accent } = parse(input.profileColors, req.body)
+    run('UPDATE users SET color = ?, accent = ? WHERE id = ?', color, accent, req.user.id)
+    membersChanged()
+    res.json({ ok: true })
+  })
+  api.delete('/me/colors', (req, res) => {
+    run('UPDATE users SET color = NULL, accent = NULL WHERE id = ?', req.user.id)
+    membersChanged()
+    res.json({ ok: true })
+  })
+  api.put('/me/look', json, (req, res) => {
+    const { lettering, frame } = parse(input.profileLook, req.body)
+    run('UPDATE users SET lettering = ?, frame = ? WHERE id = ?', lettering, frame, req.user.id)
+    membersChanged()
+    res.json({ ok: true })
   })
   api.post('/me/password', json, async (req, res) => {
     const { current, next } = parse(input.passwordChange, req.body)
@@ -885,6 +937,49 @@ export async function createApp(options: Options) {
     if (status) topics.set(channel.id, status)
     else topics.delete(channel.id)
     sendPresence()
+    res.json({ ok: true })
+  })
+
+  // ---- soundboard. Every app in the room plays the sound by itself; nothing goes through LiveKit. ----
+  const sounds = () => all<BoardSound>('SELECT id, name, emoji, user_id userId FROM sounds ORDER BY created')
+  const soundsChanged = () => broadcast({ t: 'sounds', sounds: sounds() })
+  api.get('/sounds', (_req, res) => { res.json(sounds()) })
+  api.post('/sounds', express.raw({ type: () => true, limit: '1mb' }), (req, res) => {
+    const { name, emoji } = parse(input.newSound, req.query)
+    need(Buffer.isBuffer(req.body) && isAudio(req.body), 400, 'El sonido tiene que ser MP3, WAV u OGG.')
+    need(req.body.length <= input.MAX_SOUND_KB * 1024, 413, `El audio supera el límite de ${input.MAX_SOUND_KB} KB.`)
+    need(sounds().length < MAX_SOUNDS, 409, `Ya hay ${MAX_SOUNDS} sonidos, el máximo. Borra alguno antes.`)
+    const id = randomUUID()
+    run('INSERT INTO sounds VALUES (?,?,?,?,?,?)', id, name, emoji, req.user.id, req.body, Date.now())
+    soundsChanged()
+    res.status(201).json({ id })
+  })
+  api.get('/sounds/:id', (req, res) => {
+    const found = one<{ data: Uint8Array }>('SELECT data FROM sounds WHERE id = ?', parse(input.byId, req.params).id)
+    need(found, 404, 'Ese sonido ya no existe.')
+    res.set('Cache-Control', 'private, max-age=86400').type('application/octet-stream').send(Buffer.from(found.data))
+  })
+  api.delete('/sounds/:id', (req, res) => {
+    const { id } = parse(input.byId, req.params)
+    const sound = one<{ name: string; user_id: string }>('SELECT name, user_id FROM sounds WHERE id = ?', id)
+    need(sound, 404, 'Ese sonido ya no existe.')
+    need(req.user.admin || sound.user_id === req.user.id, 403, 'Solo puedes borrar tus sonidos.')
+    run('DELETE FROM sounds WHERE id = ?', id)
+    if (sound.user_id !== req.user.id) log(req, 'Borró un sonido de otra persona', `${sound.name} de ${nameOf('users', sound.user_id)}`)
+    soundsChanged()
+    res.json({ ok: true })
+  })
+  const lastSound = new Map<string, number>()
+  api.post('/voice/:id/sounds/:sound', (req, res) => {
+    const { id, sound } = parse(input.playSound, req.params)
+    const channel = room(req.user.id, id)
+    const inside = [...clients()].filter((ws) => ws.readyState === 1 && ws.voice === channel.id)
+    need(inside.some((ws) => ws.userId === req.user.id && !ws.deaf), 403, 'Para usar el panel, entra en la sala con el sonido activado.')
+    const found = sound in input.BOARD ? input.BOARD[sound as input.BoardId] : one<{ emoji: string }>('SELECT emoji FROM sounds WHERE id = ?', sound)
+    need(found, 404, 'Ese sonido ya no existe.')
+    need(Date.now() - (lastSound.get(req.user.id) ?? 0) >= soundGapMs, 429, 'Espera un segundo entre un sonido y otro.')
+    lastSound.set(req.user.id, Date.now())
+    for (const ws of inside) send(ws, { t: 'sound', channelId: channel.id, userId: req.user.id, id: sound, emoji: found.emoji })
     res.json({ ok: true })
   })
 
