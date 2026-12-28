@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
+import { openBlock } from '../shared/code.ts'
 import type { Channel, Member, Message, User } from '../shared/schema.ts'
 import { api, messageOf, size, upload } from './api.ts'
 import type { AppEvent, Subscribe } from './App.tsx'
@@ -197,7 +198,7 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
               if (e.key === 'Escape') return setDismissed(typed!.index)
             }
             if (e.key === 'Escape') setReplying(null)
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e)
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !openBlock(text.slice(0, e.currentTarget.selectionStart))) send(e)
           }} />
         <button className="square send" aria-label="Enviar" title="Enviar" disabled={progress !== null || (!text.trim() && !file)}><Icon name="send" size={22} /></button>
       </form>

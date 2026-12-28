@@ -125,6 +125,10 @@ Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, *
 
 Cada sala de voz tiene su propio chat, con los mismos permisos que la sala. Se abre con el botón de chat de arriba, o desde el menú para leerlo sin entrar. Una sala temporal borra su chat al borrarse.
 
+## Código en el chat
+
+Entre comillas invertidas se muestra como código: `` `así` `` en la línea, o entre ``` ``` ``` en un bloque con botón «Copiar» (opcionalmente con el lenguaje, por ejemplo ```` ```ts ````). Dentro de un bloque sin cerrar, Intro añade una línea en vez de enviar. En el código no hay enlaces ni menciones (`shared/code.ts`).
+
 ## Silenciado y ensordecido
 
 Antes de entrar a una sala o llamada privada, usa el micrófono o los auriculares junto a tu perfil. El rojo indica qué está apagado. La elección se conserva hasta que la cambies o recargues la página. Los controles dentro de la llamada solo afectan a esa llamada.
