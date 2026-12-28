@@ -1,7 +1,7 @@
 //! R3 of PLAN-RUST.md: a minimal call. Microphone with echo cancellation, camera, screen,
 //! up to 15 cameras and a volume per person. A throwaway spike, not the app.
 //!
-//! LIVEKIT_URL and LIVEKIT_TOKEN say which room. LLAMADA_CAMARA=1 starts with the camera on,
+//! LIVEKIT_URL and LIVEKIT_TOKEN say which room. LLAMADA_CAMARA=1 starts with the camera on (falsa: a drawn one),
 //! LLAMADA_PANTALLA=text|hd|game|max starts sharing.
 
 mod audio;
@@ -64,10 +64,12 @@ fn main() -> eframe::Result {
     let shared = Arc::new(Shared::default());
     let mixer = Arc::new(audio::Mixer::default());
     let (actions, inbox) = mpsc::unbounded_channel();
-    let camera = std::env::var("LLAMADA_CAMARA").is_ok_and(|v| v == "1");
+    let camera = std::env::var("LLAMADA_CAMARA").is_ok_and(|v| v == "1" || v == "falsa");
     let screen = std::env::var("LLAMADA_PANTALLA").ok().and_then(|v| SCREEN.iter().position(|q| q.0 == v));
     if camera {
-        nokhwa::nokhwa_initialize(|_| {});
+        if !video::fake() {
+            nokhwa::nokhwa_initialize(|_| {});
+        }
         let _ = actions.send(Action::Camera(true));
     }
     if screen.is_some() {

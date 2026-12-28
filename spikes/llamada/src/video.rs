@@ -29,8 +29,43 @@ fn send(source: &NativeVideoSource, buffer: I420Buffer, since: Instant) {
     source.capture_frame(&frame);
 }
 
+/// LLAMADA_CAMARA=falsa: a drawn camera, like the one Chrome simulates in test/measure.ts.
+pub fn fake() -> bool {
+    std::env::var("LLAMADA_CAMARA").is_ok_and(|v| v == "falsa")
+}
+
+fn fake_camera(source: NativeVideoSource, on: Arc<AtomicBool>, preview: impl Fn((usize, usize, Vec<u8>)) + Send + 'static) {
+    std::thread::spawn(move || {
+        let (w, h) = (1280usize, 720usize);
+        let since = Instant::now();
+        let mut next = since;
+        let mut n = 0;
+        while on.load(Ordering::Relaxed) {
+            let mut buffer = I420Buffer::new(w as u32, h as u32);
+            let (stride, _, _) = buffer.strides();
+            let (y, u, v) = buffer.data_mut();
+            y.fill(90);
+            u.fill(110);
+            v.fill(150);
+            // A square that crosses the picture.
+            let left = n * 8 % (w - 200);
+            for row in y.chunks_mut(stride as usize).skip(260).take(200) {
+                row[left..left + 200].fill(220);
+            }
+            n += 1;
+            preview(to_rgba(&buffer));
+            send(&source, buffer, since);
+            next += Duration::from_secs(1) / 30;
+            std::thread::sleep(next.saturating_duration_since(Instant::now()));
+        }
+    });
+}
+
 /// 720p at 30 fps, as the web app asks for.
 pub fn camera(source: NativeVideoSource, on: Arc<AtomicBool>, preview: impl Fn((usize, usize, Vec<u8>)) + Send + 'static) {
+    if fake() {
+        return fake_camera(source, on, preview);
+    }
     std::thread::spawn(move || {
         let format = CameraFormat::new(Resolution::new(1280, 720), FrameFormat::YUYV, 30);
         let requested = RequestedFormat::new::<RgbFormat>(RequestedFormatType::Closest(format));

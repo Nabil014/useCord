@@ -4,7 +4,7 @@ Prueba desechable de [PLAN-RUST.md](../../PLAN-RUST.md). No es la app.
 
 ## Probar en Windows
 
-Los comandos son para PowerShell. **Nunca se ha compilado ni ejecutado en Windows.**
+Los comandos son para PowerShell. Compilada y medida en Windows 11 el 27 dic 2026.
 
 ### Una vez
 
@@ -22,6 +22,16 @@ npm run setup
 ```
 
 Conecta el equipo a la corriente, desactiva la suspensión y abre Docker Desktop.
+
+### LiveKit sin Docker
+
+En el PC probado, Docker Desktop falseaba la pantalla compartida: el reloj de WSL no iba igual que el de Windows. Para medir, para el contenedor (`docker compose stop livekit`) y usa los programas oficiales para Windows de [LiveKit](https://github.com/livekit/livekit/releases) (v1.14.1) y [`lk`](https://github.com/livekit/livekit-cli/releases) (3.0.2). Con permiso de micrófono, Chrome no usa UDP hacia `127.0.0.1`: anuncia la IP de una tarjeta de red interna, como la de WSL, y limita LiveKit a ella con `rtc.ips.includes`. Después indica dónde está `lk`:
+
+```powershell
+$env:LK_CLI = 'C:\ruta\lk.exe'
+```
+
+Otras opciones: `SIN_RED=1`, `CALENTAR=35`, `SOLO` y `PANTALLA=1` en `test/measure.ts`; `CAMARA=falsa` y `PANTALLA=1` en `medir.ts`. Están explicadas al principio de cada archivo.
 
 ### Medir la web (R1)
 
@@ -42,7 +52,7 @@ cargo build --release
 node --env-file=../../.env medir.ts 3 30 | Tee-Object r3-windows.txt
 ```
 
-La primera compilación descarga WebRTC y tarda varios minutos. `medir.ts` enciende la cámara.
+La primera compilación descarga WebRTC y tarda varios minutos. Si falla con «Failed to move extracted WebRTC into place», busca en `target/release/build/scratch` la carpeta `.win-x64-release.tmp`, mueve la `win-x64-release` que tiene dentro un nivel más arriba y vuelve a compilar. `medir.ts` enciende la cámara.
 
 ### A mano: pantalla, sonido y eco
 

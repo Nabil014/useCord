@@ -40,9 +40,9 @@ En orden de ejecución: primero lo que puede tumbar el plan.
   - Sumar la memoria y el procesador de todos los procesos de Chrome (`test/load.ts` no los mide).
   - Fijar las cámaras simuladas, el contenido compartido, el tamaño de ventana y la duración, y repetir cada medida varias veces. R3 y R4 usan las mismas condiciones.
 
-  *Listo:* tabla con los números y las condiciones en este archivo. **Hecho en un Mac; falta Windows** (ver «Resultados»).
+  *Listo:* tabla con los números y las condiciones en este archivo. **Hecho en un Mac y en un PC con Windows (NVIDIA)** (ver «Resultados»).
 - [ ] **R4. Codificar con la tarjeta gráfica en Windows** (L). Media Foundation con H.264 ya codificado hacia LiveKit (`NativeVideoSource::new_encoded`), atendiendo las peticiones de fotograma clave y de cambio de tasa. Esta vía no admite simulcast: decidir entre publicar sin la copia de 720p, publicar una segunda pista y adaptar quién recibe cuál, o meter el codificador dentro del SDK. *Listo:* en las tarjetas gráficas que tenga la empresa, 1080p60 con como mucho un 10 % más de procesador que Chrome en R1, con los mismos fps y resolución recibidos; se ve bien si alguien entra a mitad de la emisión y si baja el ancho de banda; decisión sobre los 720p anotada.
-- [~] **R3. Llamada mínima en Rust** (L). Entrar en una sala real con micrófono, cámara y pantalla, y ver 15 cámaras (6 mientras se comparte pantalla, como la web); en Windows y Mac. Incluir volumen por persona con mezcla propia y comprobar con altavoces que la cancelación de eco sigue funcionando. *Listo:* medido igual que R1, y sin eco al cambiar el volumen de alguien. **Programada en `spikes/llamada` y medida en parte en Mac** (ver «Resultados»).
+- [~] **R3. Llamada mínima en Rust** (L). Entrar en una sala real con micrófono, cámara y pantalla, y ver 15 cámaras (6 mientras se comparte pantalla, como la web); en Windows y Mac. Incluir volumen por persona con mezcla propia y comprobar con altavoces que la cancelación de eco sigue funcionando. *Listo:* medido igual que R1, y sin eco al cambiar el volumen de alguien. **Programada en `spikes/llamada` y medida en parte en Mac y Windows** (ver «Resultados»).
 - [ ] **R2. Elegir la biblioteca de interfaz** (M). La misma pantalla de chat en egui y en Slint: 1.000 mensajes, texto seleccionable, acentos y teclado de otros idiomas, emojis en color, lector de pantalla y 15 videos en movimiento a la vez. Revisar la licencia de Slint. *Listo:* elección anotada con sus motivos. Se parte de egui, porque el ejemplo de video de LiveKit ya lo usa.
 - [ ] **R5. Decidir** (M). Antes, una prueba corta de Tauri 2 en Windows y Mac (memoria, procesador y si comparte pantalla), para no elegir la alternativa a ciegas. **Se sigue con Rust solo si**, frente a Chrome en R1:
   - usa como mucho la mitad de memoria en reposo;
@@ -74,7 +74,7 @@ En orden de ejecución: primero lo que puede tumbar el plan.
 - En llamada, la cámara propia es la simulada de Chrome, no una real.
 - Lo compartido es una pestaña animada de Chrome, no una pantalla real. Su coste está incluido.
 - El sistema decodifica y codifica video fuera de Chrome: sumó 0–2 % más.
-- **Chrome codificó la pantalla con el procesador (OpenH264)**, no con la tarjeta gráfica. En una prueba aparte en este Mac, a 1080p60, el perfil H.264 `42e01f` usó OpenH264 y los perfiles `42001f` y `4d001f` usaron VideoToolbox. Conviene revisarlo en la web, con o sin Rust, y medir en Windows cuál usa.
+- **Chrome codificó la pantalla con el procesador (OpenH264)**, no con la tarjeta gráfica. En una prueba aparte en este Mac, a 1080p60, el perfil H.264 `42e01f` usó OpenH264 y los perfiles `42001f` y `4d001f` usaron VideoToolbox. Arreglado después en la configuración de LiveKit (ver «Windows: R1 y R3»); falta volver a medir en Mac.
 
 Para repetir: `npm run livekit`, `npm run build` y `node --env-file=.env test/measure.ts`.
 
@@ -98,10 +98,58 @@ Comprobado: 6 y 15 cámaras a 15 fps, la cámara propia llega a otra copia de la
 
 Para repetir: en `spikes/llamada`, `cargo build --release` y `node --env-file=../../.env medir.ts`.
 
+#### Windows: R1 y R3
+
+**Equipo:** sobremesa con Ryzen 7 5700G (8 núcleos), NVIDIA RTX 4060, 32 GB, Windows 11; dos monitores (1920×1080 principal y 1360×768). Había otros programas abiertos. Chrome 159.0.8154.113.
+
+**Condiciones:** como en Mac (3 repeticiones de 30 s, mediana), con estas diferencias:
+
+- LiveKit 1.14.1 y `lk` 3.0.2 nativos, no en Docker: el reloj de WSL iba un 4 % más rápido que el de Windows y Chrome lo tomaba por una red lenta (60–160 kbps).
+- Al compartir en la web, RED desactivado (`SIN_RED=1`) y 35 s de espera antes de medir.
+- Este PC no tiene cámara: la de Rust es dibujada (`CAMARA=falsa`), como la que simula Chrome.
+- La memoria es el conjunto de trabajo privado: **no se compara con la de Mac**.
+
+| Escenario | Web (MB / CPU %) | Rust (MB / CPU %) |
+|---|---|---|
+| Reposo | 228 / 0 | 104 / 7 |
+| Llamada, 6 cámaras | 310 / 23 | 166 / 37 |
+| Llamada, 15 cámaras | 288 / 29 | 249 / 52 |
+
+Compartiendo el monitor de 1920×1080, con el mismo contenido animado en un Chrome aparte que no se mide:
+
+| Calidad | Web (MB / CPU %) | Web, recibido | Rust (MB / CPU %) | Rust, recibido |
+|---|---|---|---|---|
+| 1440p15 | 313 / 41 | 1080p, 15 fps | 193 / 38 | 1080p, 15 fps |
+| 1080p30 | 323 / 66 | 1080p, 29–30 fps | 200 / 73 | 1080p, 30 fps |
+| 1080p60 | 294 / 73 | 1080p, **37 fps** | 202 / 108 | 1080p, 60 fps |
+| 1440p60 | 295 / 70 | 1080p, **37–38 fps** | 196 / 107 | 1080p, 60 fps |
+
+Compartiendo una pestaña animada en la web (su coste está incluido; sola gasta 264 MB y 16 %): 1440p15, 325 / 58; 1080p30, 326 / 72; 1080p60, 299 / 101; 1440p60, 298 / 123. Llegan los fps pedidos; las de 1440p llegan a 2240×1262.
+
+**Frente a los límites de R5, en este equipo:**
+
+- Memoria en reposo: cumple (104 frente a un máximo de 114).
+- Llamada con 6 y 15 cámaras: **no cumple** (CPU un 61 % y un 79 % mayor), sin optimizar.
+- Compartir: 1440p15 cumple; 1080p30 queda justo en el límite; a 60 fps **no es comparable**, porque Rust gasta más pero entrega 60 fps y Chrome 37.
+- Una hora sin cortes: sin probar.
+
+**Hallazgos en la web, con o sin Rust:**
+
+- **Arreglado: al compartir, arrancaba con muy poca calidad y Chrome codificaba con el procesador.** Las dos cosas venían de que LiveKit no acepta por defecto el perfil H.264 `42001f`, el primero que ofrece Chrome. Chrome pasaba a `42e01f`, que codifica con OpenH264, y perdía la velocidad inicial que `livekit-client` apunta solo en el primer perfil. Se activa con `enabled_codecs` en `deploy/livekit.yaml` y `compose.prod.yml`; la app no cambia.
+  - Antes, 1080p60 con todo en el mismo Chrome: 720p–992p a 30 fps tras 24 s (3 de 3). Ahora: 1080p60 a los 5 s y codificando con la gráfica (3 de 3); sin gráfica, también 1080p60 (3 de 3).
+  - **RED no era la causa de fondo** y sigue activado, porque protege la voz cuando se pierden paquetes. Quitarlo solo lo disimulaba.
+  - Con red simulada (60 ms de ida y vuelta): 1080p60 a los 5 s; con un 2 % de pérdidas, 1080p60 con 0,8 s congelados en 20 s; con 1 Mbps de subida, baja a 720p30 sin congelarse. Un espectador que solo admite `42e01f` recibe 1080p60.
+  - El gasto apenas baja a 1080p60: pestaña, de 299 MB / 101 % a 343 / 92; pantalla real, de 294 / 73 a 353 / 72. **Las tablas de arriba son de antes del arreglo.**
+  - Sin probar: Firefox y Safari de punta a punta, y un servidor remoto de verdad.
+- **Pantalla real a 60 fps:** Chrome entregó unos 37, también codificando con la gráfica. No se ha buscado la causa.
+
+**Compilar en Windows:** `webrtc-sys` falló dos veces con «Acceso denegado» al renombrar la carpeta de WebRTC; el arreglo está en `spikes/llamada/README.md`.
+
 #### Lo que falta de la etapa A
 
-- **R1 en Windows** y R3 en Windows.
-- **R4:** necesita un PC con Windows.
+- **R1 y R3 en Windows:** equipos con Intel o AMD, y una cámara real.
+- **R3, a mano:** oír el audio, el eco, el volumen por persona y silenciar, en Windows y Mac.
+- **R4:** sin programar.
 - **R2:** sin empezar; según el orden, va después de R4.
 - **R5:** no se puede decidir todavía. La prueba de Tauri 2 tampoco se ha hecho.
 
