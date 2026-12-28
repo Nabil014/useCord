@@ -107,7 +107,8 @@ main > .notice { margin: 10px 16px 0; }
 .login { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: var(--accent) url("./assets/login.svg") center / cover; }
 .login-card { width: 100%; max-width: 800px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 36px; background: var(--side); border-radius: 14px; padding: 36px; }
 .google-button:empty { display: none; }
-.google-button { min-width: 0; }
+/* Google's frame is light: under a dark scheme the browser paints a white box behind it. */
+.google-button { min-width: 0; color-scheme: light; }
 .login form { display: grid; gap: 18px; align-content: start; }
 .login h1 { font-size: 26px; font-weight: 800; }
 .login label { display: grid; gap: 8px; font-size: 14px; font-weight: 600; color: var(--dim); }
