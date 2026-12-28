@@ -28,6 +28,8 @@ try {
   const google = () => click('Continuar con Google')
   await page.goto(t.base + '/#invite=' + t.app.firstInvite)
   await page.getByLabel('Correo electrónico').waitFor()
+  // The real button is a light frame, and a dark scheme would put a white box behind it.
+  assert.equal(await page.locator('.google-button').evaluate(el => getComputedStyle(el).colorScheme), 'light')
   assert.deepEqual(await problems(page, { touch: true }), [])
   await google()
   await page.getByLabel('Correo electrónico').waitFor({ state: 'detached' })
