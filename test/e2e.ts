@@ -439,6 +439,18 @@ try {
   await beto.getByText('(editado)').waitFor()
   step('responder, reaccionar y editar')
 
+  const composer = ana.getByLabel('Mensaje', { exact: true })
+  await composer.fill('```js')
+  await composer.press('Enter') // Inside an open block, a new line.
+  await composer.pressSequentially('  const hola = 1')
+  await composer.press('Enter')
+  await composer.pressSequentially('```')
+  await composer.press('Enter')
+  await beto.locator('article .code pre', { hasText: 'const hola = 1' }).waitFor()
+  assert.equal(await beto.locator('article .code pre').textContent(), '  const hola = 1')
+  if (shots) await beto.screenshot({ path: join(shots, 'code.png') })
+  step('enviar código')
+
   for (let i = 1; i <= 60; i++) await ana.request.post(`${t.base}/api/channels/${(await (await ana.request.get(t.base + '/api/me')).json()).channels.find((c: { name: string }) => c.name === 'general').id}/messages`, { data: { text: `relleno ${i}` } })
   await beto.getByText('relleno 60', { exact: true }).waitFor()
   await beto.getByRole('button', { name: 'Buscar' }).click()

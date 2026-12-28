@@ -10,6 +10,7 @@ import express, { type ErrorRequestHandler, type Request, type RequestHandler, t
 import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk'
 import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
+import { pieces } from '../shared/code.ts'
 import * as input from '../shared/schema.ts'
 import type { Category, Channel, LogEntry, Member, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
 import { openDb } from './db.ts'
@@ -178,6 +179,8 @@ export async function createApp(options: Options) {
   /** "@name" and "@todos", only for people who can see the channel: a mention must not reveal it. */
   const saveMentions = (messageId: number | bigint, channelId: string, author: string, text: string) => {
     run('DELETE FROM mentions WHERE message_id = ?', messageId)
+    // Code is not talking to anyone.
+    text = pieces(text).map((p) => (p.kind === 'text' ? p.text : ' ')).join('')
     if (!text.includes('@')) return
     const found = (name: string) => new RegExp(`(?<![\\p{L}\\p{N}_])@${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'iu')
     const everyone = found('todos').test(text)

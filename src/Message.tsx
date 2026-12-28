@@ -1,5 +1,6 @@
 // One message: its text, quote, attachment, reactions and what you can do with it.
 import { useContext, useState, type ReactNode } from 'react'
+import { openBlock, pieces } from '../shared/code.ts'
 import { REACTIONS } from '../shared/schema.ts'
 import type { Message, User } from '../shared/schema.ts'
 import { api, size } from './api.ts'
@@ -10,13 +11,29 @@ export const time = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeSty
 const hour = new Intl.DateTimeFormat('es', { timeStyle: 'short' })
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Links become links, and the people a message mentions stand out. */
+function CodeBlock({ code, lang }: { code: string; lang?: string | undefined }) {
+  const [copied, setCopied] = useState('')
+  const copy = () => navigator.clipboard.writeText(code).then(() => 'Copiado', () => 'No se pudo copiar').then((result) => {
+    setCopied(result)
+    setTimeout(() => setCopied(''), 2000)
+  })
+  return (
+    <div className="code">
+      <div><span>{lang ?? 'código'}</span><button type="button" aria-label="Copiar código" onClick={copy}>{copied || 'Copiar'}</button></div>
+      <pre tabIndex={0}><code>{code}</code></pre>
+    </div>
+  )
+}
+
+/** Code is shown as written; in the rest, links become links and the people a message mentions stand out. */
 function Text({ text, mentioned }: { text: string; mentioned: string[] }): ReactNode {
   const names = mentioned.length ? [...mentioned, 'todos'].sort((a, b) => b.length - a.length).map(escape).join('|') : null
-  const parts = text.split(new RegExp(`(https?://[^\\s<]+${names ? `|@(?:${names})(?![\\p{L}\\p{N}_])` : ''})`, 'iu'))
-  return parts.map((part, i) => !(i % 2) ? part
-    : part.startsWith('@') ? <b key={i} className="mention">{part}</b>
-      : <a key={i} href={part} target="_blank" rel="noreferrer noopener">{part}</a>)
+  const marks = new RegExp(`(https?://[^\\s<]+${names ? `|@(?:${names})(?![\\p{L}\\p{N}_])` : ''})`, 'iu')
+  return pieces(text).map((piece, at) => piece.kind === 'block' ? <CodeBlock key={at} code={piece.text} lang={piece.lang} />
+    : piece.kind === 'inline' ? <code key={at}>{piece.text}</code>
+      : piece.text.split(marks).map((part, i) => !(i % 2) ? part
+        : part.startsWith('@') ? <b key={`${at}-${i}`} className="mention">{part}</b>
+          : <a key={`${at}-${i}`} href={part} target="_blank" rel="noreferrer noopener">{part}</a>))
 }
 
 function Attachment({ m }: { m: Message }) {
@@ -50,13 +67,13 @@ export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply
       {full && <h3>{nameOf(m.userId) // Someone who was removed has no profile left.
         ? <button type="button" className="who" title="Ver perfil" onClick={() => show(m.userId)}>{nameOf(m.userId)}</button>
         : m.author} <time title={time.format(m.created)}>{hour.format(m.created)}</time></h3>}
-      {draft === null ? (m.text && <p><Text text={m.text} mentioned={m.mentions.map(nameOf).filter(Boolean)} />
-        {m.edited && <small title={time.format(m.edited)}> (editado)</small>}</p>) : (
+      {draft === null ? (m.text && <div className="text"><Text text={m.text} mentioned={m.mentions.map(nameOf).filter(Boolean)} />
+        {m.edited && <small title={time.format(m.edited)}> (editado)</small>}</div>) : (
         <div className="edit">
           <textarea value={draft} autoFocus maxLength={4000} aria-label="Editar mensaje" onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') setDraft(null)
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); save() }
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !openBlock(e.currentTarget.value.slice(0, e.currentTarget.selectionStart))) { e.preventDefault(); save() }
             }} />
           <button className="primary" onClick={save}>Guardar</button>
           <button onClick={() => setDraft(null)}>Cancelar</button>

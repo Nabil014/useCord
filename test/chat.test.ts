@@ -61,6 +61,7 @@ test('mentions reach only people who can see the channel', async () => {
   assert.deepEqual((await say(ana, general, 'correo ana@beto.com, @Betox')).mentions, [])
   assert.deepEqual((await say(ana, general, '@todos a comer')).mentions.sort(), [ids.beto, ids.caro].sort())
   assert.deepEqual((await say(ana, secret, '@Beto y @todos')).mentions, [])
+  assert.deepEqual((await say(ana, general, '`@beto`\n```\n@todos\n```')).mentions, [])
   assert.deepEqual((await api.call(beto, 'GET', `/api/channels/${general}/people`)).data.length, 3)
   assert.deepEqual((await api.call(ana, 'GET', `/api/channels/${secret}/people`)).data, [ids.ana])
 })
