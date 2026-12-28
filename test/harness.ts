@@ -5,15 +5,15 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, type Page } from 'playwright-core'
-import { createApp } from '../server/app.ts'
+import { createApp, type Options } from '../server/app.ts'
 
 const env = process.env as Record<string, string>
 export const shots = env.SHOTS
 export const step = (s: string) => console.log('ok ', s)
 
-export async function start(args: string[] = []) {
+export async function start(args: string[] = [], google: Pick<Options, 'googleClientId' | 'googleKeys'> = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'usecord-e2e-'))
-  const app = await createApp({ dataDir: dir, livekit: {
+  const app = await createApp({ ...google, dataDir: dir, livekit: {
     url: env.LIVEKIT_URL!, internalUrl: env.LIVEKIT_INTERNAL_URL!, key: env.LIVEKIT_API_KEY!, secret: env.LIVEKIT_API_SECRET! } })
   await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r))
   const base = `http://localhost:${(app.server.address() as AddressInfo).port}`
@@ -41,6 +41,7 @@ export async function start(args: string[] = []) {
     page.on('dialog', (d) => d.accept())
     await page.goto(`${base}/#invite=${invite}`)
     await page.getByLabel('Nombre').fill(name)
+    await page.getByLabel('Correo electrónico').fill(crypto.randomUUID() + '@example.com')
     await page.getByLabel('Contraseña', { exact: true }).fill('contraseña-de-prueba')
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
     await page.getByLabel('Mensaje', { exact: true }).waitFor()

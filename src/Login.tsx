@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError, messageOf } from './api.ts'
+import { GoogleButton } from './GoogleButton.tsx'
 import { Logo } from './Icon.tsx'
 import { Password } from './Password.tsx'
 
@@ -8,6 +9,7 @@ export function Login({ onDone }: { onDone: () => void }) {
   const [join, setJoin] = useState(!!invited)
   const [recovery, setRecovery] = useState(() => new URLSearchParams(location.hash.slice(1)).get('reset') ?? '')
   const [recovered, setRecovered] = useState('') // Name of the account whose password was just changed.
+  const [google, setGoogle] = useState('')
   const [needCode, setNeedCode] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -17,6 +19,21 @@ export function Login({ onDone }: { onDone: () => void }) {
     addEventListener('hashchange', changed)
     return () => removeEventListener('hashchange', changed)
   }, [])
+
+  async function googleLogin(credential: string) {
+    setError('')
+    if (join) return setGoogle(credential)
+    try {
+      await api('/google', { method: 'POST', body: { credential } })
+      history.replaceState(null, '', location.pathname)
+      onDone()
+    } catch (err) {
+      if (!(err instanceof ApiError && err.needCode)) throw err
+      setGoogle(credential)
+      setNeedCode(true)
+      setError(messageOf(err))
+    }
+  }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -29,14 +46,24 @@ export function Login({ onDone }: { onDone: () => void }) {
         const { name } = await api<{ name: string }>('/reset', { method: 'POST', body: { ...body, code: recovery } })
         history.replaceState(null, '', location.pathname)
         setRecovery('')
+        setJoin(false)
+        setGoogle('')
+        setNeedCode(false)
         setRecovered(name)
         return setBusy(false)
       }
-      await api(join ? '/register' : '/login', { method: 'POST', body })
+      if (google) {
+        await api('/google', { method: 'POST', body: { credential: google, code: body.code,
+          registration: join && !needCode ? { name: body.name, invite: body.invite } : undefined } })
+      } else await api(join ? '/register' : '/login', { method: 'POST', body })
       history.replaceState(null, '', location.pathname)
       onDone()
     } catch (err) {
       if (err instanceof ApiError && err.needCode) setNeedCode(true)
+      else if (google && err instanceof ApiError && err.status === 401) {
+        setGoogle('')
+        setNeedCode(false)
+      }
       setError(messageOf(err))
       setBusy(false)
     }
@@ -54,16 +81,22 @@ export function Login({ onDone }: { onDone: () => void }) {
           </form>
         ) : (
           <form key="enter" onSubmit={submit}>
-            <h1>{join ? 'Crea tu cuenta' : 'Hola de nuevo'}</h1>
+            <h1>{google && needCode ? 'Verificación en dos pasos' : join ? 'Crea tu cuenta' : 'Hola de nuevo'}</h1>
             {recovered && <p className="ok" role="status">Contraseña cambiada. Ya puedes entrar.</p>}
-            <label>Nombre<input name="name" defaultValue={recovered} autoComplete="username" required maxLength={32} autoFocus /></label>
-            <Password label="Contraseña" name="password" autoComplete={join ? 'new-password' : 'current-password'} required minLength={join ? 8 : 1}
-              placeholder={join ? 'Mínimo 8 caracteres' : undefined} />
-            {join && <label>Invitación<input name="invite" defaultValue={invited} required autoComplete="off" /></label>}
-            {needCode && !join && <label>Código de verificación<input name="code" autoComplete="one-time-code" required maxLength={32} autoFocus /></label>}
+            {!google && !needCode && <GoogleButton onCredential={googleLogin} />}
+            {google && !needCode && <p className="hint">Usaremos el correo de Google. Elige tu nombre en el servidor.</p>}
+            {(!google || !needCode) && <>
+              <label>{join ? 'Nombre' : 'Nombre o correo electrónico'}<input name="name" defaultValue={recovered} autoComplete="username" required maxLength={join ? 32 : 254} autoFocus /></label>
+              {join && !google && <label>Correo electrónico<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>}
+              {!google && <Password label="Contraseña" name="password" autoComplete={join ? 'new-password' : 'current-password'} required minLength={join ? 8 : 1}
+                placeholder={join ? 'Mínimo 8 caracteres' : undefined} />}
+              {join && <label>Invitación<input name="invite" defaultValue={invited} required autoComplete="off" /></label>}
+            </>}
+            {needCode && <label>Código de verificación<input name="code" autoComplete="one-time-code" required maxLength={32} autoFocus /></label>}
             {error && <p className="error" role="alert">{error}</p>}
-            <button className="primary" disabled={busy}>{join ? 'Crear cuenta' : 'Entrar'}</button>
-            <button type="button" className="link" onClick={() => { setJoin(!join); setError(''); setNeedCode(false) }}>
+            <button className="primary" disabled={busy}>{join && !needCode ? 'Crear cuenta' : 'Entrar'}</button>
+            {google && <button type="button" className="link" onClick={() => { setGoogle(''); setNeedCode(false); setError('') }}>Cancelar acceso con Google</button>}
+            <button type="button" className="link" onClick={() => { setGoogle(''); setJoin(!join); setError(''); setNeedCode(false) }}>
               {join ? 'Ya tengo cuenta' : 'Tengo una invitación'}
             </button>
           </form>

@@ -177,6 +177,20 @@ Un canal compartido entre varios equipos solo lo gestiona quien lleva todos. Añ
 
 ## Cuentas
 
+El alta requiere invitación. Con contraseña se pide nombre y correo. Se comprueba el formato del correo, sin enviar un mensaje de confirmación. Para entrar sirven tanto el nombre como el correo. Las cuentas anteriores conservan el acceso con su nombre. El correo solo se muestra en «Mi cuenta».
+
+### Acceso opcional con Google
+
+1. Crea un cliente OAuth de tipo aplicación web y añade los orígenes de JavaScript autorizados según la [guía de Google](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid). En local añade `http://localhost` y `http://localhost:3000` (también `http://localhost:5173` si usas Vite). En producción añade el origen HTTPS del servidor.
+2. Define `GOOGLE_CLIENT_ID` en el entorno del servidor o en su `.env` y reinícialo. Solo hace falta el ID público. Sin él, el botón queda oculto.
+3. Abre la invitación, pulsa «Continuar con Google» y elige tu nombre. Para volver basta el botón de Google y, si activaste los dos pasos, el código de autenticación o uno de respaldo.
+
+Se guarda el identificador de Google y el correo verificado al registrarse. El servidor valida la firma, el emisor, el destinatario, la vigencia y el código asociado al navegador. El acceso usa el identificador de Google. No se vinculan cuentas por coincidencia de correo. Usar un enlace de recuperación de administrador convierte la cuenta de Google en una cuenta con contraseña y conserva la verificación en dos pasos.
+
+En «Mi cuenta» → «Verificación en dos pasos» pulsa «Configurar» y confirma con tu contraseña o con la misma cuenta de Google. Añade la clave a tu aplicación de autenticación, introduce el código y guarda los ocho códigos de respaldo.
+
+### Perfil
+
 Pulsa tu foto en «Mi perfil» para cambiarla. En «Mi cuenta» también puedes ajustar la actual o quitarla. Arrastra la imagen o usa las flechas y ajusta el zoom en la vista circular. «Guardar» sube solo el recorte y «Cancelar» conserva la foto anterior.
 
 «Personalizar perfil», en «Mi cuenta» y en «Mi perfil», abre el editor de tu tarjeta. A la izquierda se ve como la verá el equipo; nada cambia hasta pulsar «Guardar perfil». Puedes elegir:

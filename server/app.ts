@@ -13,6 +13,7 @@ import { z } from 'zod'
 import { pieces } from '../shared/code.ts'
 import * as input from '../shared/schema.ts'
 import type { BoardSound, Category, Channel, LogEntry, Member, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
+import { verifyGoogle } from './google.ts'
 import { openDb } from './db.ts'
 import { newSecret, verify } from './totp.ts'
 
@@ -29,6 +30,8 @@ type SessionUser = User & { session: string }
 type Client = WebSocket & { userId: string; session: string; voice: string | null; muted: boolean; deaf: boolean; camera: boolean; alive: boolean }
 
 export interface Options {
+  googleClientId?: string
+  googleKeys?: Parameters<typeof verifyGoogle>[2]
   dataDir: string
   livekit: { url: string; internalUrl: string; key: string; secret: string }
   maxUpload?: number
@@ -311,7 +314,8 @@ export async function createApp(options: Options) {
   app.disable('x-powered-by')
   if (trustProxy) app.set('trust proxy', 1)
   app.use((_req, res, next) => {
-    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' })
+    const referrer = options.googleClientId ? (secureCookie ? 'strict-origin-when-cross-origin' : 'no-referrer-when-downgrade') : 'same-origin'
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': referrer })
     next()
   })
   const api = express.Router()
@@ -321,18 +325,23 @@ export async function createApp(options: Options) {
   // For the reverse proxy and the monitor: no session, nothing private.
   api.get('/health', (_req, res) => { one('SELECT 1'); res.json({ ok: true }) })
 
-  api.post('/register', limit, json, async (req, res) => {
-    const { name, password, invite: code } = parse(input.registration, req.body)
-    const hash = await hashPassword(password)
+  function register(res: Response, name: string, email: string, code: string, hash: string, googleSub: string | null) {
     const invite = one<{ admin: number }>('SELECT admin FROM invites WHERE code = ? AND uses_left > 0 AND expires > ?', code, Date.now())
     need(invite, 403, 'La invitación no es válida o ha caducado.')
     need(!one('SELECT 1 FROM users WHERE name = ?', name), 409, 'Ese nombre ya está en uso.')
+    need(!one('SELECT 1 FROM users WHERE email = ?', email), 409, 'Ese correo ya está registrado. Usa tu método de acceso original.')
     const id = randomUUID()
-    run('INSERT INTO users (id, name, password, admin, created) VALUES (?,?,?,?,?)', id, name, hash, invite.admin, Date.now())
+    run('INSERT INTO users (id, name, password, admin, created, email, google_sub) VALUES (?,?,?,?,?,?,?)',
+      id, name, hash, invite.admin, Date.now(), email, googleSub)
     run('UPDATE invites SET uses_left = uses_left - 1 WHERE code = ?', code)
     startSession(res, id)
     broadcast({ t: 'members', members: members() })
     res.status(201).json({ ok: true })
+  }
+
+  api.post('/register', limit, json, async (req, res) => {
+    const { name, email, password, invite } = parse(input.registration, req.body)
+    register(res, name, email, invite, await hashPassword(password), null)
   })
 
   // Guessing codes is limited per account too, not only per address.
@@ -351,18 +360,69 @@ export async function createApp(options: Options) {
     wrongCodes.delete(userId)
   }
 
-  api.post('/login', limit, json, async (req, res) => {
-    const { name, password, code } = parse(input.login, req.body)
-    const user = one<{ id: string; password: string; totp: string | null; totp_used: number }>(
-      'SELECT id, password, totp, totp_used FROM users WHERE name = ? AND disabled = 0', name)
-    const ok = await checkPassword(password, user?.password ?? dummyHash)
-    need(user && ok, 401, 'Nombre o contraseña incorrectos.')
+  type SignIn = { id: string; totp: string | null; totp_used: number }
+  function signIn(res: Response, user: SignIn, code?: string) {
     if (user.totp) {
-      if (!code) throw new HttpError(401, 'Escribe el código de tu aplicación de autenticación.', { needCode: true })
+      if (!code) throw new HttpError(401, 'Escribe el código de tu aplicación de autenticación o uno de respaldo.', { needCode: true })
       secondStep(user.id, user.totp, user.totp_used, code)
     }
     startSession(res, user.id)
     res.json({ ok: true })
+  }
+
+  api.post('/login', limit, json, async (req, res) => {
+    const { name, password, code } = parse(input.login, req.body)
+    const field = name.includes('@') ? 'email' : 'name'
+    const stored = one<{ id: string; password: string }>(
+      `SELECT id, password FROM users WHERE ${field} = ? AND disabled = 0 AND google_sub IS NULL`, name)
+    const ok = await checkPassword(password, stored?.password ?? dummyHash)
+    need(stored && ok, 401, 'Datos de acceso incorrectos.')
+    const user = one<SignIn>('SELECT id, totp, totp_used FROM users WHERE id = ? AND password = ? AND disabled = 0', stored.id, stored.password)
+    need(user, 401, 'Vuelve a iniciar sesión.')
+    signIn(res, user, code)
+  })
+
+  // Bind Google's nonce to this browser. Keep it through retries of the second step.
+  const challenges = new Map<string, number>()
+  const { googleClientId } = options
+  api.get('/google', (_req, res) => {
+    res.set('Cache-Control', 'no-store')
+    if (!googleClientId) return res.json({ clientId: null })
+    const now = Date.now()
+    for (const [key, expires] of challenges) if (expires <= now) challenges.delete(key)
+    need(challenges.size < 10000, 429, 'Vuelve a intentarlo en unos minutos.')
+    const token = randomBytes(32).toString('base64url')
+    const nonce = sha(token)
+    challenges.set(nonce, now + 600_000)
+    res.cookie('googleChallenge', token, { ...cookie, maxAge: 600_000 })
+    res.json({ clientId: googleClientId, nonce })
+  })
+  async function googleAccount(req: Request, credential: string) {
+    need(googleClientId, 403, 'El acceso con Google no está configurado.')
+    const token = /(?:^|;\s*)googleChallenge=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1]
+    const nonce = sha(token ?? '')
+    const retry = 'Vuelve a identificarte con Google.'
+    need(challenges.has(nonce), 401, retry)
+    const identity = await verifyGoogle(credential, googleClientId, options.googleKeys).catch(() => null)
+    need(identity && identity.nonce === nonce, 401, retry)
+    return identity
+  }
+  function checkChallenge(nonce: string) {
+    need((challenges.get(nonce) ?? 0) > Date.now(), 401, 'Vuelve a identificarte con Google.')
+  }
+  api.post('/google', limit, json, async (req, res) => {
+    const { credential, registration, code } = parse(input.googleLogin, req.body)
+    const { sub, email, nonce } = await googleAccount(req, credential)
+    checkChallenge(nonce)
+    const user = one<SignIn & { disabled: number }>('SELECT id, disabled, totp, totp_used FROM users WHERE google_sub = ?', sub)
+    need(!user?.disabled, 403, 'Esta cuenta está desactivada.')
+    if (user) {
+      signIn(res, user, code)
+    } else {
+      need(registration, 403, 'Para crear una cuenta con Google, elige «Tengo una invitación».')
+      register(res, registration.name, email, registration.invite, dummyHash, sub)
+    }
+    challenges.delete(nonce)
   })
 
   const endSessions = (userId: string, except = '') => {
@@ -377,7 +437,7 @@ export async function createApp(options: Options) {
       WHERE r.hash = ? AND r.expires > ? AND u.disabled = 0`, sha(code), Date.now())
     need(found, 403, 'El enlace no es válido o ha caducado.')
     run('DELETE FROM resets WHERE user_id = ?', found.user_id)
-    run('UPDATE users SET password = ? WHERE id = ?', hash, found.user_id)
+    run('UPDATE users SET password = ?, google_sub = NULL WHERE id = ?', hash, found.user_id)
     endSessions(found.user_id)
     res.json({ name: one<{ name: string }>('SELECT name FROM users WHERE id = ?', found.user_id)!.name })
   })
@@ -405,8 +465,9 @@ export async function createApp(options: Options) {
   })
   api.get('/me', (req, res) => {
     const { id, name, admin } = req.user
-    const twoStep = one<{ on: number }>('SELECT totp IS NOT NULL "on" FROM users WHERE id = ?', id)!.on
-    res.json({ server: serverProfile(), user: { id, name, admin, twoStep }, ...layoutFor(id), roles: roles(), positions: positions(), members: members(), unread: unreadFor(id), maxUpload })
+    const { twoStep, email, google } = one<{ twoStep: number; email: string | null; google: number }>(
+      'SELECT totp IS NOT NULL twoStep, email, google_sub IS NOT NULL google FROM users WHERE id = ?', id)!
+    res.json({ server: serverProfile(), user: { id, name, admin, twoStep, email, google: !!google }, ...layoutFor(id), roles: roles(), positions: positions(), members: members(), unread: unreadFor(id), maxUpload })
   })
 
   const log = (req: Request, action: string, target = '') =>
@@ -507,8 +568,16 @@ export async function createApp(options: Options) {
   })
 
   // Two steps: ask for a secret, then prove the app has it by sending a code.
+  async function confirmAccount(req: Request) {
+    const { sub } = one<{ sub: string | null }>('SELECT google_sub sub FROM users WHERE id = ?', req.user.id)!
+    if (!sub) return passwordIsRight(req, parse(input.confirmation, req.body).password)
+    const identity = await googleAccount(req, parse(input.googleProof, req.body).credential)
+    checkChallenge(identity.nonce)
+    challenges.delete(identity.nonce)
+    need(identity.sub === sub, 403, 'Elige la cuenta de Google con la que entraste.')
+  }
   api.post('/me/2fa/setup', json, async (req, res) => {
-    await passwordIsRight(req, parse(input.confirmation, req.body).password)
+    await confirmAccount(req)
     need(!one('SELECT 1 FROM users WHERE id = ? AND totp IS NOT NULL', req.user.id), 409, 'Ya tienes la verificación en dos pasos.')
     const secret = newSecret()
     run('UPDATE users SET totp_pending = ? WHERE id = ?', secret, req.user.id)
@@ -534,7 +603,7 @@ export async function createApp(options: Options) {
     membersChanged()
   }
   api.post('/me/2fa/disable', json, async (req, res) => {
-    await passwordIsRight(req, parse(input.confirmation, req.body).password)
+    await confirmAccount(req)
     removeSecondStep(req.user.id)
     res.json({ ok: true })
   })

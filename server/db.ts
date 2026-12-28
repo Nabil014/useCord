@@ -92,6 +92,11 @@ export const migrations: string[] = [
    ALTER TABLE users ADD COLUMN frame TEXT NOT NULL DEFAULT 'none';`,
   // 11. The look of the whole server.
   `ALTER TABLE server_profile ADD COLUMN theme TEXT NOT NULL DEFAULT 'classic';`,
+  // 12. Existing local accounts can still sign in without an email.
+  `ALTER TABLE users ADD COLUMN email TEXT COLLATE NOCASE;
+   ALTER TABLE users ADD COLUMN google_sub TEXT;
+   CREATE UNIQUE INDEX users_google ON users(google_sub);
+   CREATE UNIQUE INDEX users_email ON users(email);`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

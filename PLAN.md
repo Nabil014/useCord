@@ -88,6 +88,8 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 - [x] Temas del servidor: seis propios con su banner y seis de VS Code
 - [x] 25. Cambiar contraseña y enlace de recuperación creado por un administrador
 - [x] 26. Verificación en dos pasos
+- [x] Registro con correo privado e inicio con nombre o correo y contraseña
+- [~] Google por invitación con dos pasos opcionales. Probado con identidad simulada en Chrome. Falta probar con un cliente real de Google.
 - [x] 27. Registro de acciones de administradores
 - [x] 28. Diseño para móvil y accesibilidad
 

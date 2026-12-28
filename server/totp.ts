@@ -22,7 +22,7 @@ export const stepOf = (now = Date.now()) => Math.floor(now / PERIOD)
 /** The time step the code belongs to, or null. A step already used is not accepted again. */
 export function verify(secret: string, code: string, used: number, now = Date.now()) {
   for (const step of [stepOf(now) - 1, stepOf(now), stepOf(now) + 1]) { // Clocks drift.
-    if (step > used && code.length === 6 && timingSafeEqual(Buffer.from(code), Buffer.from(codeAt(secret, step)))) return step
+    if (step > used && /^[0-9]{6}$/.test(code) && timingSafeEqual(Buffer.from(code), Buffer.from(codeAt(secret, step)))) return step
   }
   return null
 }
