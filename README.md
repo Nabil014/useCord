@@ -26,6 +26,8 @@ npm start          # http://localhost:3000
 
 En el primer arranque la terminal muestra una invitación. Entra en la web, elige «Tengo una invitación» y úsala: esa cuenta es la administradora.
 
+Para que otras personas lo prueben sin servidor, con Tailscale: [deploy/TAILSCALE.md](deploy/TAILSCALE.md).
+
 Para desarrollar con recarga automática, en dos terminales: `npm run dev:server` y `npm run dev:web` (http://localhost:5173).
 
 Cada persona tiene su propia base de datos en `data/` y su propio `.env`. Ninguno de los dos se sube al repositorio.

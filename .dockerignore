@@ -1,6 +1,7 @@
 node_modules
 dist
 data
+data-tailscale
 backups
 .env
 .env.*
