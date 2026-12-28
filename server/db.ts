@@ -90,6 +90,8 @@ export const migrations: string[] = [
   // 10. How the name is drawn on the profile card, and what surrounds the photo there.
   `ALTER TABLE users ADD COLUMN lettering TEXT NOT NULL DEFAULT 'normal';
    ALTER TABLE users ADD COLUMN frame TEXT NOT NULL DEFAULT 'none';`,
+  // 11. The look of the whole server.
+  `ALTER TABLE server_profile ADD COLUMN theme TEXT NOT NULL DEFAULT 'classic';`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

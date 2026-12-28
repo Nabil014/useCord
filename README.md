@@ -64,6 +64,7 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `server/index.ts` | Arranque y variables de entorno |
 | `src/App.tsx` | Estructura, miembros y conexión en vivo |
 | `src/Sidebar.tsx` | Categorías, canales y orden arrastrando |
+| `src/Theme.tsx` | Tema del servidor y su selector |
 | `src/Admin.tsx` | Diálogos de canales, categorías y equipos |
 | `src/Chat.tsx` | Conversación y escritura |
 | `src/Message.tsx` | Un mensaje y sus acciones |
@@ -101,6 +102,10 @@ SQLite, incluido en Node. Para cambiar el esquema, añade un paso **al final** d
 ## Perfil del servidor
 
 Un administrador puede pulsar el lápiz junto al nombre del servidor para cambiar el nombre o elegir y quitar la foto. Al guardar, todos ven el cambio en vivo. Al elegir una foto o pulsar «Ajustar foto», puedes cambiar el zoom y mover la imagen arrastrándola o con las flechas. Solo se guarda el recorte de 256 × 256 píxeles. Para recuperar las partes descartadas, vuelve a elegir el original.
+
+En el mismo diálogo se elige el **tema**, que cambia los colores de toda la app para todo el equipo. Hay seis de useCord (Clásico, Trasnoche, Órbita, Abisal, Cordillera y Cancha) y seis sacados de VS Code (Dark Modern, One Dark, Dracula, Monokai, Night Owl y Solarized). Al pulsar uno se ve puesto en tu pantalla; los demás no lo ven hasta que guardas, y «Cancelar» deja el que había. Sobre los canales, los de useCord menos Clásico muestran su banner, quieto salvo al pasar el puntero, y los de VS Code unas líneas de código con los colores de su sintaxis. La pantalla de entrada no cambia.
+
+Los temas están en `THEMES` (`shared/schema.ts`), agrupados en `src/Theme.tsx`, y sus colores en `src/styles.css`, bajo `[data-theme]`. Los de useCord se llaman como su GIF de `public/banners/`; los de VS Code definen además los colores `--code-…`. Un tema nuevo tiene que ser oscuro, porque el color de cada persona está pensado para leerse sobre oscuro; `npm run test:e2e` mide el contraste de todos. Por eso algunos grises de VS Code son más claros que los originales.
 
 ## Permisos
 

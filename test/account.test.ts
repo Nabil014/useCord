@@ -29,10 +29,19 @@ test('only admins can change the server profile and photos require a session', a
   assert.equal((await update(admin, 'Sur', photo)).status, 200)
   assert.equal((await api.call(null, 'GET', '/api/server/avatar')).status, 401)
   await update(admin, 'Norte')
-  assert.deepEqual((await me(beto)).server, { name: 'Norte', avatar: 1 })
+  assert.deepEqual((await me(beto)).server, { name: 'Norte', avatar: 1, theme: 'classic' })
   assert.equal((await api.call(beto, 'GET', '/api/server/avatar')).status, 200)
   await update(admin, 'Norte', null)
   assert.equal((await api.call(beto, 'GET', '/api/server/avatar')).status, 404)
+})
+
+test('the theme of the server: only admins, only known ones, and a new name keeps it', async () => {
+  const update = (cookie: string, body: object) => api.call(cookie, 'PATCH', '/api/server', { name: 'Norte', ...body })
+  assert.equal((await update(beto, { theme: 'abisal' })).status, 403)
+  assert.equal((await update(admin, { theme: 'otro' })).status, 400)
+  assert.equal((await update(admin, { theme: 'abisal' })).status, 200)
+  await update(admin, { name: 'Sur' })
+  assert.deepEqual((await me(beto)).server, { name: 'Sur', avatar: 0, theme: 'abisal' })
 })
 
 test('codes match the published examples and work once', () => {

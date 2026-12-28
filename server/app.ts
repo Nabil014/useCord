@@ -396,7 +396,7 @@ export async function createApp(options: Options) {
     for (const ws of clients()) if (ws.session === req.user.session) ws.close(4001)
     res.clearCookie('sid', cookie).json({ ok: true })
   })
-  const serverProfile = () => one<ServerProfile>('SELECT name, CASE WHEN photo IS NULL THEN 0 ELSE revision END avatar FROM server_profile')!
+  const serverProfile = () => one<ServerProfile>('SELECT name, CASE WHEN photo IS NULL THEN 0 ELSE revision END avatar, theme FROM server_profile')!
   api.get('/server/avatar', (_req, res) => {
     const { photo } = one<{ photo: Uint8Array | null }>('SELECT photo FROM server_profile')!
     need(photo, 404, 'No hay foto.')
@@ -420,14 +420,13 @@ export async function createApp(options: Options) {
   }
 
   api.patch('/server', admin, express.json({ limit: '512kb' }), (req, res) => {
-    const { name, photo } = parse(input.serverUpdate, req.body)
-    if (photo === undefined) {
-      run('UPDATE server_profile SET name = ?', name)
-    } else {
+    const { name, photo, theme } = parse(input.serverUpdate, req.body)
+    if (photo !== undefined) {
       const bytes = photo === null ? null : Buffer.from(photo, 'base64')
       need(bytes === null || imageType(bytes), 400, 'La foto tiene que ser PNG, JPEG o WebP.')
-      run('UPDATE server_profile SET name = ?, photo = ?, revision = revision + 1', name, bytes)
+      run('UPDATE server_profile SET photo = ?, revision = revision + 1', bytes)
     }
+    run('UPDATE server_profile SET name = ?, theme = coalesce(?, theme)', name, theme ?? null)
     log(req, 'Editó el perfil del servidor', name)
     const server = serverProfile()
     broadcast({ t: 'server', server })

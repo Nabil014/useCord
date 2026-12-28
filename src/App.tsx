@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AVAILABILITY } from '../shared/schema.ts'
-import type { Category, Channel, Me, Member, Presence, ServerEvent, Unread } from '../shared/schema.ts'
+import type { Category, Channel, Me, Member, Presence, ServerEvent, Theme, Unread } from '../shared/schema.ts'
 import { AccountDialog, LogDialog, ServerDialog } from './Account.tsx'
 import { Dialog, leads, TeamMemberDialog, CategoryDialog, ChannelDialog, MemberDialog, TeamsDialog } from './Admin.tsx'
 import { api, ApiError, messageOf } from './api.ts'
@@ -17,6 +17,7 @@ import { Rail, type View } from './Rail.tsx'
 import { Search } from './Search.tsx'
 import { moveChannel, Sidebar, type Layout, type Live } from './Sidebar.tsx'
 import { play } from './sounds.ts'
+import { ServerBanner, useTheme } from './Theme.tsx'
 
 type Editing =
   | { kind: 'server' }
@@ -55,6 +56,9 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const { maxUpload } = initial
   const [channels, setChannels] = useState(initial.channels)
   const [server, setServer] = useState(initial.server)
+  const [trial, setTrial] = useState<Theme>() // The one being tried on in «Editar servidor».
+  const theme = trial ?? server.theme ?? 'classic'
+  useTheme(theme)
   const [categories, setCategories] = useState(initial.categories)
   const [roles, setRoles] = useState(initial.roles)
   const [positions, setPositions] = useState(initial.positions)
@@ -268,6 +272,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
       <nav aria-label="Canales">
         <Rail server={server} view={view} direct={direct} unread={unread} inVoice={shared.some((c) => c.id === callId)} onView={setView} onOpen={open} />
         <div className="side">
+          {view === 'team' && <ServerBanner theme={theme} />}
           <header className="side-top"><h1>{view === 'team' ? server.name : 'Mensajes privados'}</h1>
             {view === 'team' && <>
               {!!user.admin && <button className="icon" aria-label="Editar servidor" title="Editar servidor" onClick={() => setEditing({ kind: 'server' })}><Icon name="edit" /></button>}
@@ -368,7 +373,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
       {editing?.kind === 'channel' && <ChannelDialog channel={editing.channel} categoryId={editing.categoryId} categories={categories} roles={roles} led={asLeader}
         onMove={(id, categoryId) => api('/layout', { method: 'PUT', body: moveChannel(categories, known.current.filter((c) => !c.direct), id, categoryId) })}
         onClose={() => setEditing(null)} />}
-      {editing?.kind === 'server' && <ServerDialog server={server} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'server' && <ServerDialog server={server} theme={theme} onTheme={setTrial} onSaved={setServer} onClose={() => { setTrial(undefined); setEditing(null) }} />}
       {editing?.kind === 'category' && <CategoryDialog category={editing.category} onClose={() => setEditing(null)} />}
       {editing?.kind === 'topic' && <Dialog title={`Estado de ${editing.channel.name}`} onClose={() => setEditing(null)}
         onSave={(data) => api(`/voice/${editing.channel.id}/status`, { method: 'PUT', body: { status: data.get('status') } })}>

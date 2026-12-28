@@ -50,8 +50,8 @@ export function Banner({ member, src = bannerOf(member) }: { member: Member; src
 /** Small images are pixel art: enlarged without blurring. */
 const pixels = (width: number) => (width < 480 ? 'pixels' : '')
 /** A decorative image that may be animated. */
-export function Moving({ src }: { src: string }) {
-  return matchMedia('(prefers-reduced-motion: reduce)').matches ? <Still src={src} /> : <img src={src} alt="" onLoad={(e) => { e.currentTarget.className = pixels(e.currentTarget.naturalWidth) }} />
+export function Moving({ src, still }: { src: string; still?: boolean }) {
+  return still || matchMedia('(prefers-reduced-motion: reduce)').matches ? <Still src={src} /> : <img src={src} alt="" onLoad={(e) => { e.currentTarget.className = pixels(e.currentTarget.naturalWidth) }} />
 }
 /** The first frame only, for those who ask their system for less motion. */
 function Still({ src }: { src: string }) {
