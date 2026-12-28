@@ -41,10 +41,10 @@ before(async () => {
   app = await createApp({ dataDir: dir, livekit, maxUpload: 1000 })
   await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r))
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`
-  admin = (await call(null, 'POST', '/api/register', { name: 'Ana', password: 'password1', invite: app.firstInvite! })).cookie
+  admin = (await call(null, 'POST', '/api/register', { email: crypto.randomUUID() + '@example.com', name: 'Ana', password: 'password1', invite: app.firstInvite! })).cookie
   const { data } = await call(admin, 'POST', '/api/invites', { uses: 1 })
-  member = (await call(null, 'POST', '/api/register', { name: 'Beto', password: 'password2', invite: data.code })).cookie
-  assert.equal((await call(null, 'POST', '/api/register', { name: 'Caro', password: 'password3', invite: data.code })).status, 403)
+  member = (await call(null, 'POST', '/api/register', { email: crypto.randomUUID() + '@example.com', name: 'Beto', password: 'password2', invite: data.code })).cookie
+  assert.equal((await call(null, 'POST', '/api/register', { email: crypto.randomUUID() + '@example.com', name: 'Caro', password: 'password3', invite: data.code })).status, 403)
 })
 after(async () => { await app.close(); await rm(dir, { recursive: true }) })
 

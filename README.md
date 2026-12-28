@@ -76,6 +76,7 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/Login.tsx`, `src/Account.tsx` | Entrada, «Mi cuenta» y registro |
 | `src/Profile.tsx`, `src/ProfileEditor.tsx` | Tarjeta, perfil completo y su editor |
 | `server/totp.ts` | Códigos de verificación |
+| `server/google.ts` | Validación de la identidad de Google con `node:crypto` |
 | `src/layout.ts` | Qué cámaras se ven y en qué orden |
 | `test/` | Pruebas; `harness.ts` es la base de las de navegador |
 | `deploy/livekit.yaml`, `compose.yml` | LiveKit local, solo accesible desde tu máquina |
@@ -176,6 +177,20 @@ Con «Gestiona el equipo», esa persona puede, **solo para los equipos donde tie
 Un canal compartido entre varios equipos solo lo gestiona quien lleva todos. Añadir a alguien a un equipo le da acceso también a los canales compartidos de ese equipo. Todo queda en el «Registro». El permiso se comprueba con `canManage` en `server/app.ts`.
 
 ## Cuentas
+
+El alta requiere invitación. Con contraseña se pide nombre y correo. Se comprueba el formato del correo, sin enviar un mensaje de confirmación. Para entrar sirven tanto el nombre como el correo. Las cuentas anteriores conservan el acceso con su nombre. El correo solo se muestra en «Mi cuenta».
+
+### Acceso opcional con Google
+
+1. Crea un cliente OAuth de tipo aplicación web y añade los orígenes de JavaScript autorizados según la [guía de Google](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid). En local añade `http://localhost` y `http://localhost:3000` (también `http://localhost:5173` si usas Vite). En producción añade el origen HTTPS del servidor.
+2. Define `GOOGLE_CLIENT_ID` en el entorno del servidor o en su `.env` y reinícialo. Solo hace falta el ID público. Sin él, el botón queda oculto.
+3. Abre la invitación, pulsa «Continuar con Google» y elige tu nombre. Para volver basta el botón de Google y, si activaste los dos pasos, el código de autenticación o uno de respaldo.
+
+Se guarda el identificador de Google y el correo verificado al registrarse. El servidor valida la firma, el emisor, el destinatario, la vigencia y el código asociado al navegador. El acceso usa el identificador de Google. No se vinculan cuentas por coincidencia de correo. Usar un enlace de recuperación de administrador convierte la cuenta de Google en una cuenta con contraseña y conserva la verificación en dos pasos.
+
+En «Mi cuenta» → «Verificación en dos pasos» pulsa «Configurar» y confirma con tu contraseña o con la misma cuenta de Google. Añade la clave a tu aplicación de autenticación, introduce el código y guarda los ocho códigos de respaldo.
+
+### Perfil
 
 Pulsa tu foto en «Mi perfil» para cambiarla. En «Mi cuenta» también puedes ajustar la actual o quitarla. Arrastra la imagen o usa las flechas y ajusta el zoom en la vista circular. «Guardar» sube solo el recorte y «Cancelar» conserva la foto anterior.
 

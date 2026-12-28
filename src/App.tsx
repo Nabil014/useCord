@@ -386,7 +386,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         onMessage={() => { setEditing(null); setMenu(false); message(person) }}
         onCall={() => { setEditing(null); setMenu(false); message(person, startCall) }} onClose={() => setEditing(null)} />}
       {editing?.kind === 'profile' && <ProfileDialog me={user} teams={teamsOf(user, roles, positions)} onStyle={() => setEditing({ kind: 'style' })} onSettings={() => setEditing({ kind: 'account' })} onClose={() => setEditing(null)} />}
-      {editing?.kind === 'account' && <AccountDialog me={user} onStyle={() => setEditing({ kind: 'style' })} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'account' && <AccountDialog me={user} account={initial.user} onStyle={() => setEditing({ kind: 'style' })} onClose={() => setEditing(null)} />}
       {editing?.kind === 'style' && <ProfileEditor me={user} teams={teamsOf(user, roles, positions)} onClose={() => setEditing(null)} />}
       {editing?.kind === 'log' && <LogDialog onClose={() => setEditing(null)} />}
       {editing?.kind === 'teams' && <TeamsDialog roles={roles} positions={positions} onClose={() => setEditing(null)} />}

@@ -1,7 +1,8 @@
 // Your profile and the security of your account, and the administrators' log.
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AVAILABILITY, type ServerProfile, type Theme, type LogEntry, type Member } from '../shared/schema.ts'
+import { AVAILABILITY, type Me, type ServerProfile, type Theme, type LogEntry, type Member } from '../shared/schema.ts'
+import { GoogleButton } from './GoogleButton.tsx'
 import { Dialog } from './Admin.tsx'
 import { api, messageOf } from './api.ts'
 import { time } from './Message.tsx'
@@ -192,8 +193,9 @@ function Photo({ me, onStyle }: { me: Member; onStyle: () => void }) {
   )
 }
 
-function TwoStep({ on }: { on: boolean }) {
+function TwoStep({ on, google }: { on: boolean; google: boolean }) {
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null)
+  const [confirmGoogle, setConfirmGoogle] = useState(false)
   const [codes, setCodes] = useState<string[] | null>(null)
   if (codes) {
     return (
@@ -204,6 +206,19 @@ function TwoStep({ on }: { on: boolean }) {
         <button type="button" onClick={() => setCodes(null)}>Ya los guardé</button>
       </div>
     )
+  }
+  if (google && !setup) {
+    return <div className="codes" aria-label="Verificación en dos pasos">
+      <h3>Verificación en dos pasos</h3>
+      <p className="hint">{on ? 'Activada. Confirma tu cuenta de Google para desactivarla.' : 'Confirma tu cuenta de Google para configurarla.'}</p>
+      {!confirmGoogle ? <button type="button" onClick={() => setConfirmGoogle(true)}>{on ? 'Desactivar dos pasos' : 'Configurar'}</button> :
+      <GoogleButton required onCredential={async credential => {
+        const options = { method: 'POST', body: { credential } }
+        if (on) await api('/me/2fa/disable', options)
+        else setSetup(await api('/me/2fa/setup', options))
+        setConfirmGoogle(false)
+      }} />}
+    </div>
   }
   if (on) {
     return (
@@ -232,7 +247,7 @@ function TwoStep({ on }: { on: boolean }) {
   )
 }
 
-export function AccountDialog({ me, onStyle, onClose }: { me: Member; onStyle: () => void; onClose: () => void }) {
+export function AccountDialog({ me, account, onStyle, onClose }: { me: Member; account: Me['user']; onStyle: () => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current!.showModal() }, [])
   const [sounds, setOn] = useState(soundsOn)
@@ -241,10 +256,11 @@ export function AccountDialog({ me, onStyle, onClose }: { me: Member; onStyle: (
     <dialog ref={ref} className="account" onClose={onClose} aria-label="Mi cuenta">
       <div className="sections">
         <strong>Ajustes</strong>
-        {['Perfil', 'Sonidos', 'Contraseña', 'Verificación en dos pasos'].map((title) => <button key={title} type="button" onClick={() => go(title)}>{title}</button>)}
+        {['Perfil', 'Sonidos', ...(account.google ? [] : ['Contraseña']), 'Verificación en dos pasos'].map((title) => <button key={title} type="button" onClick={() => go(title)}>{title}</button>)}
       </div>
       <div className="settings">
       <h2>Mi cuenta</h2>
+      {account.email && <p className="hint" style={{ overflowWrap: 'anywhere' }}>{account.google ? 'Google' : 'Correo privado'} · {account.email}</p>}
       <Photo me={me} onStyle={onStyle} />
       <Section title="Perfil" submit="Guardar perfil" done="Perfil guardado."
         onSubmit={(data) => api('/me', { method: 'PATCH', body: { name: data.get('name'), status: data.get('status'), availability: data.get('availability') } })}>
@@ -256,15 +272,15 @@ export function AccountDialog({ me, onStyle, onClose }: { me: Member; onStyle: (
         <p className="hint">Con «No molestar» no suenan ni avisan las menciones, los mensajes privados ni las llamadas.</p>
       </Section>
       <div className="sounds" role="group" aria-label="Sonidos"><h3>Sonidos</h3><label className="check"><input type="checkbox" checked={sounds} onChange={(e) => { setSounds(e.target.checked); setOn(e.target.checked); play('join') }} />Sonidos en este navegador</label></div>
-      <Section title="Contraseña" submit="Cambiar contraseña" done="Contraseña cambiada. Se cerraron tus otras sesiones."
+      {!account.google && <Section title="Contraseña" submit="Cambiar contraseña" done="Contraseña cambiada. Se cerraron tus otras sesiones."
         onSubmit={async (data, form) => {
           await api('/me/password', { method: 'POST', body: { current: data.get('current'), next: data.get('next') } })
           form.reset()
         }}>
         <Password label="Contraseña actual" name="current" autoComplete="current-password" required />
         <Password label="Contraseña nueva" name="next" autoComplete="new-password" required minLength={8} />
-      </Section>
-      <TwoStep on={!!me.twoStep} />
+      </Section>}
+      <TwoStep google={account.google} on={!!me.twoStep} />
       </div>
       <button type="button" className="close" aria-label="Cerrar" title="Cerrar" onClick={onClose}><Icon name="close" /></button>
     </dialog>

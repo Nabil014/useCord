@@ -9,6 +9,7 @@ const required = (key: string) => {
 const url = required('LIVEKIT_URL')
 const port = Number(env.PORT) || 3000
 const { server, firstInvite, close } = await createApp({
+  googleClientId: env.GOOGLE_CLIENT_ID,
   dataDir: env.DATA_DIR || 'data',
   maxUpload: (Number(env.MAX_UPLOAD_MB) || 200) * 1024 * 1024,
   secureCookie: env.PUBLIC_HTTPS === '1',

@@ -36,10 +36,10 @@ export async function startApi(options: Partial<Options> = {}) {
     ws.on('message', (d) => ws.events.push(JSON.parse(String(d))))
     ws.on('open', () => done(ws)).on('error', fail)
   })
-  const admin = (await call(null, 'POST', '/api/register', { name: 'Ana', password: 'password1', invite: app.firstInvite! })).cookie
+  const admin = (await call(null, 'POST', '/api/register', { email: crypto.randomUUID() + '@example.com', name: 'Ana', password: 'password1', invite: app.firstInvite! })).cookie
   const join_ = async (name: string) => {
     const { code } = (await call(admin, 'POST', '/api/invites', { uses: 1 })).data
-    return (await call(null, 'POST', '/api/register', { name, password: 'password2', invite: code })).cookie
+    return (await call(null, 'POST', '/api/register', { email: crypto.randomUUID() + '@example.com', name, password: 'password2', invite: code })).cookie
   }
   const close = async () => { await app.close(); await rm(dir, { recursive: true }) }
   return { call, socket, admin, join: join_, close }

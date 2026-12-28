@@ -7,9 +7,18 @@ export const channelType = z.enum(['text', 'voice'], 'Tipo de canal no válido.'
 const name = z.string().trim().regex(/^[\p{L}\p{N}_. -]{2,32}$/u, 'El nombre debe tener entre 2 y 32 letras o números.')
 const password = z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.').max(200, 'La contraseña es demasiado larga.')
 export const credentials = z.object({ name, password })
-export const registration = credentials.extend({ invite: z.string('Falta la invitación.').trim().max(64) })
+const invite = z.string('Falta la invitación.').trim().min(1, 'Falta la invitación.').max(64)
+const email = z.string('Falta el correo electrónico.').trim().toLowerCase().max(254).pipe(z.email('Correo electrónico no válido.'))
+export const registration = credentials.extend({ invite, email })
+export const googleHeader = z.object({ alg: z.literal('RS256'), kid: z.string().min(1).max(255), crit: z.undefined().optional() })
+export const googleIdentity = z.object({
+  iss: z.enum(['https://accounts.google.com', 'accounts.google.com']), aud: z.string(), exp: z.number(), iat: z.number(),
+  sub: z.string().min(1).max(255), email, email_verified: z.literal(true), nonce: z.string().length(64),
+})
+export const googleProof = z.object({ credential: z.string().min(1).max(8192) })
 const secondStep = z.string().trim().max(32)
-export const login = z.object({ name: z.string().trim().max(64), password: z.string().max(200), code: secondStep.optional() })
+export const googleLogin = googleProof.extend({ code: secondStep.optional(), registration: z.object({ name, invite }).optional() })
+export const login = z.object({ name: z.string().trim().max(254), password: z.string().max(200), code: secondStep.optional() })
 export const AVAILABILITY = { available: 'Disponible', away: 'Ausente', busy: 'Ocupado', dnd: 'No molestar' }
 export type Availability = keyof typeof AVAILABILITY
 export const profile = z.object({ name, status: z.string().trim().max(80, 'El estado admite hasta 80 caracteres.'),
@@ -144,7 +153,7 @@ export type Theme = keyof typeof THEMES
 export const serverUpdate = named.extend({ photo: z.base64('Imagen no válida.').nullable().optional(),
   theme: z.enum(Object.keys(THEMES) as Theme[], 'Tema no válido.').optional() })
 export interface ServerProfile { name: string; avatar: number; theme: Theme }
-export interface Me { server: ServerProfile; user: User & { twoStep: number }; channels: Channel[]; categories: Category[]; roles: Role[]; positions: Position[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
+export interface Me { server: ServerProfile; user: User & { twoStep: number; email: string | null; google: boolean }; channels: Channel[]; categories: Category[]; roles: Role[]; positions: Position[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
 /** `muted`, `deaf`, `cameras`, `topics` (each room's status) and `ages` (how long, in ms, each room has had people) only cover rooms you can see. */
 export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; cameras: string[]; topics: Record<string, string>; ages: Record<string, number> }
 export type ServerEvent =
