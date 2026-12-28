@@ -777,21 +777,28 @@ try {
   // The same, at a glance, from the card over your name.
   await open(beto, 'Mi perfil')
   const card = beto.getByRole('dialog', { name: 'Mi perfil' })
-  await card.getByText('Ajustar foto').click()
+  await card.getByLabel('Foto de perfil').setInputFiles({ name: 'yo.png', mimeType: 'image/png', buffer: icon })
   await editor.getByRole('slider').press('PageUp')
   await editor.getByText('Guardar').click()
   await editor.waitFor({ state: 'hidden' })
-  await card.locator('.photo img[src$="?v=2"]').waitFor()
-  await card.getByLabel('Estado', { exact: true }).selectOption('busy')
+  await card.locator('.framed img[src$="?v=2"]').waitFor()
+  assert.deepEqual(await problems(beto), [])
+  await card.getByRole('button', { name: 'Ocupado' }).click()
   await ana.locator('.member .avatar.busy').waitFor()
   await card.getByLabel('Mensaje de estado').fill('Con un cliente')
-  await card.getByRole('button', { name: 'Guardar' }).click()
+  if (shots) await beto.screenshot({ path: join(shots, 'mini-perfil-escribiendo.png') })
+  await card.getByLabel('Mensaje de estado').press('Enter')
+  await card.getByText('Guardado').waitFor()
   await ana.getByText('Con un cliente').first().waitFor()
   if (shots) await beto.screenshot({ path: join(shots, 'mini-perfil.png') })
   await beto.mouse.click(900, 100) // Outside.
   await card.waitFor({ state: 'detached' })
   await open(beto, 'Mi perfil')
   await card.getByRole('button', { name: 'Todos los ajustes' }).click()
+  await account.getByRole('button', { name: 'Ajustar foto' }).click()
+  await editor.locator('canvas').waitFor()
+  await editor.getByRole('button', { name: 'Cancelar' }).click()
+  await editor.waitFor({ state: 'hidden' })
   step('cambiar estado y mensaje desde el mini perfil')
 
   // Anyone's profile, from the member list or from their message.
@@ -812,7 +819,11 @@ try {
   await other.waitFor({ state: 'detached' })
   await ana.getByRole('main').getByRole('heading', { name: 'Beto' }).first().waitFor()
   await ana.getByRole('log').getByRole('button', { name: 'Ana', exact: true }).first().click()
-  await ana.getByRole('dialog', { name: 'Mi perfil' }).getByRole('button', { name: 'Cerrar' }).click() // Your own is the editable one.
+  const yours = ana.getByRole('dialog', { name: 'Mi perfil' }) // Your own is the editable one.
+  await yours.getByLabel('Mensaje de estado').fill('Revisando el contrato con el cliente nuevo antes de la reunión de las cuatro')
+  assert.deepEqual(await problems(ana), [])
+  if (shots) await ana.screenshot({ path: join(shots, 'mini-perfil-sin-banner.png') })
+  await yours.getByRole('button', { name: 'Cerrar' }).click()
   step('ver el perfil de otra persona')
 
   const password = account.getByRole('form', { name: 'Contraseña', exact: true })

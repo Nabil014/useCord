@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { AVAILABILITY } from '../shared/schema.ts'
-import type { Member, Position, Role } from '../shared/schema.ts'
-import { Photo, Section } from './Account.tsx'
+import type { Availability, Member, Position, Role } from '../shared/schema.ts'
+import { usePhoto } from './Account.tsx'
 import { api, messageOf } from './api.ts'
 import { Icon } from './Icon.tsx'
-import { Identity, themeOf } from './Person.tsx'
+import { Banner, Framed, Identity, Lettered, themeOf } from './Person.tsx'
 import { RoomClock } from './Sidebar.tsx'
 
 function Card({ className, style, label, onClose, children }: { className: string; style: CSSProperties; label: string; onClose: () => void; children: ReactNode }) {
@@ -35,27 +35,48 @@ export function About({ member: m, teams }: { member: Member; teams: string[] })
 export const teamsOf = (m: Member, roles: Role[], positions: Position[]) => roles.filter((r) => m.roles.includes(r.id))
   .map((r) => [r.name, positions.find((p) => p.id === m.positions[r.id])?.name].filter(Boolean).join(' · '))
 
-export function ProfileDialog({ me, onStyle, onSettings, onClose }: { me: Member; onStyle: () => void; onSettings: () => void; onClose: () => void }) {
+/** Yours, for what changes during the day: each thing is one click away. The rest is in the editor and in the settings. */
+export function ProfileDialog({ me, teams, onStyle, onSettings, onClose }: { me: Member; teams: string[]; onStyle: () => void; onSettings: () => void; onClose: () => void }) {
+  const [text, setText] = useState(me.status)
   const [error, setError] = useState('')
-  const save = (body: object) => api('/me', { method: 'PATCH', body: { name: me.name, status: me.status, ...body } })
+  const [saved, setSaved] = useState(false)
+  const { parts, reading, pick } = usePhoto(me)
   const theme = themeOf(me)
+  const save = async (body: Partial<Pick<Member, 'status' | 'availability'>>) => {
+    setError('')
+    try { await api('/me', { method: 'PATCH', body: { name: me.name, status: me.status, ...body } }); return true } catch (e) { setError(messageOf(e)); return false }
+  }
   return (
     <Card className={'mini' + theme.className} style={theme.style} label="Mi perfil" onClose={onClose}>
-      <Photo me={me} onStyle={onStyle} />
-      <label>Estado<select aria-label="Estado" value={me.availability} onChange={(e) => {
-        setError('')
-        save({ availability: e.target.value }).catch((err) => setError(messageOf(err)))
-      }}>
-        {Object.entries(AVAILABILITY).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-      </select></label>
+      <button type="button" className="shut" aria-label="Cerrar" title="Cerrar" onClick={onClose}><Icon name="close" /></button>
+      <Banner member={me} />
+      <div className="identity">
+        <button type="button" className="change" aria-label="Cambiar foto" title="Cambiar foto" disabled={reading} onClick={pick}>
+          <Framed member={me} online /><span className="pencil"><Icon name="edit" size={16} /></span>
+        </button>
+        <form className="bubble" onSubmit={async (e) => { e.preventDefault(); if (await save({ status: text.trim() })) setSaved(true) }}>
+          <textarea aria-label="Mensaje de estado" rows={1} maxLength={80} placeholder="¿En qué estás?" value={text}
+            onChange={(e) => { setText(e.target.value.replace(/\n/g, ' ')); setSaved(false) }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit() } }} />
+          {saved ? <span className="ok" role="status"><Icon name="check" size={18} /><span className="sr">Guardado</span></span>
+            : text.trim() !== me.status && <button className="primary" aria-label="Guardar" title="Guardar"><Icon name="check" size={18} /></button>}
+        </form>
+        <Lettered member={me} />
+      </div>
+      <About member={{ ...me, status: '' }} teams={teams} />
+      {parts}
+      <div className="states" role="group" aria-label="Estado">
+        {(Object.keys(AVAILABILITY) as Availability[]).map((id) => (
+          <button key={id} type="button" aria-pressed={me.availability === id} onClick={() => save({ availability: id })}>
+            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><circle className={'dot ' + id} cx="6" cy="6" r="6" /></svg>{AVAILABILITY[id]}
+          </button>
+        ))}
+        {me.availability === 'dnd' && <p>No suenan ni avisan las menciones, los mensajes privados ni las llamadas.</p>}
+      </div>
       {error && <p className="error" role="alert">{error}</p>}
-      <Section title="Sobre ti" submit="Guardar" done="Guardado." onSubmit={(data) => save({ name: data.get('name'), status: data.get('status') })}>
-        <label>Nombre<input name="name" defaultValue={me.name} required maxLength={32} autoComplete="username" /></label>
-        <label>Mensaje de estado<input name="status" defaultValue={me.status} maxLength={80} placeholder="En qué estás" /></label>
-      </Section>
-      <div className="actions">
-        <button type="button" onClick={onSettings}><Icon name="settings" size={16} /> Todos los ajustes</button>
-        <button type="button" onClick={onClose}>Cerrar</button>
+      <div className="exits">
+        <button type="button" onClick={onStyle}><Icon name="edit" size={18} />Personalizar perfil<Icon name="right" size={16} /></button>
+        <button type="button" onClick={onSettings}><Icon name="settings" size={18} />Todos los ajustes<Icon name="right" size={16} /></button>
       </div>
     </Card>
   )

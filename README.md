@@ -149,7 +149,7 @@ Junto a cada sala de voz ocupada, la lista de canales muestra cuánto lleva con 
 
 ## Estados
 
-Cada persona elige en el mini perfil (al pulsar su nombre, abajo) o en «Mi cuenta» si está disponible, ausente, ocupada o en «No molestar», y puede escribir un mensaje. «No molestar» calla los avisos de menciones, mensajes privados y llamadas; los contadores siguen.
+Cada persona elige en «Mi perfil» (al pulsar su nombre, abajo) si está disponible, ausente, ocupada o en «No molestar», y escribe un mensaje en el globo que sale de su foto (Intro lo guarda). También se puede en «Mi cuenta», donde además se cambia el nombre. «No molestar» calla los avisos de menciones, mensajes privados y llamadas; los contadores siguen.
 
 Quien está dentro de una sala de voz puede ponerle un estado (`PUT /api/voice/:id/status`), que ve quien puede ver la sala. Vive en memoria: se borra cuando la sala queda vacía o se reinicia el servidor.
 
@@ -172,7 +172,7 @@ Un canal compartido entre varios equipos solo lo gestiona quien lleva todos. Añ
 
 ## Cuentas
 
-En «Mi cuenta» o «Mi perfil», elige «Cambiar foto» para cargar una imagen o «Ajustar foto» para editar la actual. Arrastra la imagen o usa las flechas y ajusta el zoom en la vista circular. «Guardar» sube solo el recorte y «Cancelar» conserva la foto anterior.
+Pulsa tu foto en «Mi perfil» para cambiarla. En «Mi cuenta» también puedes ajustar la actual o quitarla. Arrastra la imagen o usa las flechas y ajusta el zoom en la vista circular. «Guardar» sube solo el recorte y «Cancelar» conserva la foto anterior.
 
 «Personalizar perfil», en «Mi cuenta» y en «Mi perfil», abre el editor de tu tarjeta. A la izquierda se ve como la verá el equipo; nada cambia hasta pulsar «Guardar perfil». Puedes elegir:
 
