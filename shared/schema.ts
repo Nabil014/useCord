@@ -135,8 +135,15 @@ export interface Message {
 export interface BoardSound { id: string; name: string; emoji: string; userId: string }
 export interface Unread { count: number; mentions: number }
 export type SearchResult = Message
-export const serverUpdate = named.extend({ photo: z.base64('Imagen no válida.').nullable().optional() })
-export interface ServerProfile { name: string; avatar: number }
+/** How the server looks for everyone. */
+export const THEMES = {
+  classic: 'Clásico', trasnoche: 'Trasnoche', orbita: 'Órbita', abisal: 'Abisal', cordillera: 'Cordillera', cancha: 'Cancha',
+  modern: 'Dark Modern', onedark: 'One Dark', dracula: 'Dracula', monokai: 'Monokai', nightowl: 'Night Owl', solarized: 'Solarized',
+}
+export type Theme = keyof typeof THEMES
+export const serverUpdate = named.extend({ photo: z.base64('Imagen no válida.').nullable().optional(),
+  theme: z.enum(Object.keys(THEMES) as Theme[], 'Tema no válido.').optional() })
+export interface ServerProfile { name: string; avatar: number; theme: Theme }
 export interface Me { server: ServerProfile; user: User & { twoStep: number }; channels: Channel[]; categories: Category[]; roles: Role[]; positions: Position[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
 /** `muted`, `deaf`, `cameras`, `topics` (each room's status) and `ages` (how long, in ms, each room has had people) only cover rooms you can see. */
 export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; cameras: string[]; topics: Record<string, string>; ages: Record<string, number> }

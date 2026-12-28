@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { THEMES } from '../shared/schema.ts'
 import { codeAt, stepOf } from '../server/totp.ts'
 import { problems } from './a11y.ts'
 import { playing, shots, start, step } from './harness.ts'
@@ -29,7 +30,7 @@ try {
   const settings = ana.getByRole('dialog', { name: 'Editar servidor' })
   await settings.getByLabel('Nombre del servidor').fill('Equipo Sur')
   await settings.getByLabel('Foto del servidor').setInputFiles({ name: 'sur.png', mimeType: 'image/png', buffer: icon })
-  const crop = settings.locator('canvas')
+  const crop = settings.getByLabel('Recorte de la imagen')
   await crop.waitFor()
   const zoom = settings.getByRole('slider', { name: 'Zoom' })
   await zoom.press('End')
@@ -825,6 +826,50 @@ try {
   if (shots) await ana.screenshot({ path: join(shots, 'mini-perfil-sin-banner.png') })
   await yours.getByRole('button', { name: 'Cerrar' }).click()
   step('ver el perfil de otra persona')
+
+  // The theme of the server: tried on by one, seen by everyone once saved.
+  await ana.getByRole('navigation', { name: 'Canales' }).getByRole('button', { name: 'useCord' }).click()
+  await ana.getByRole('button', { name: /general/ }).first().click()
+  const themeOf = (page: typeof ana) => page.evaluate(() => document.documentElement.dataset.theme)
+  const themes = ana.getByRole('dialog', { name: 'Editar servidor' })
+  await editServer.click()
+  await themes.getByRole('button', { name: 'Abisal' }).click()
+  assert.deepEqual([await themeOf(ana), await themeOf(beto)], ['abisal', 'classic'])
+  await themes.getByRole('button', { name: 'Cancelar' }).click()
+  await themes.waitFor({ state: 'detached' })
+  assert.equal(await themeOf(ana), 'classic')
+  const bad: string[] = []
+  const settled = () => ana.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished)).then(() => {}))
+  for (const [id, label] of Object.entries(THEMES)) {
+    await editServer.click()
+    await themes.getByRole('button', { name: label }).click()
+    await settled()
+    for (const p of await problems(ana)) bad.push(`${label}, diálogo: ${p}`)
+    if (shots && id === 'dracula') await ana.screenshot({ path: join(shots, 'tema-elegir.png') })
+    await themes.getByRole('button', { name: 'Guardar' }).click()
+    await themes.waitFor({ state: 'detached' })
+    await beto.waitForFunction((id) => document.documentElement.dataset.theme === id, id)
+    await settled()
+    for (const p of await problems(ana)) bad.push(`${label}: ${p}`)
+    if (shots) await ana.screenshot({ path: join(shots, `tema-${id}.png`) })
+  }
+  assert.deepEqual(bad, [])
+  await editServer.click()
+  await ana.setViewportSize({ width: 390, height: 844 })
+  assert.deepEqual(await problems(ana), [])
+  await themes.getByRole('button', { name: 'Solarized' }).scrollIntoViewIfNeeded()
+  if (shots) await ana.screenshot({ path: join(shots, 'movil-temas.png') })
+  await ana.setViewportSize({ width: 1440, height: 900 })
+  await themes.getByRole('button', { name: 'Cancha' }).click() // It stays, so calls and phones are checked with a theme too.
+  await themes.getByRole('button', { name: 'Guardar' }).click()
+  await themes.waitFor({ state: 'detached' })
+  const banner = ana.locator('.side > .banner')
+  assert.equal(await banner.locator('img').count(), 0) // Still, until the pointer is over it.
+  await banner.hover()
+  await banner.locator('img').waitFor()
+  await ana.mouse.move(700, 400)
+  await banner.locator('canvas').waitFor()
+  step('tema del servidor')
 
   const password = account.getByRole('form', { name: 'Contraseña', exact: true })
   await password.getByLabel('Contraseña actual', { exact: true }).fill('contraseña-de-prueba')
