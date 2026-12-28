@@ -1,0 +1,9 @@
+{
+  "project": "usecord",
+  "projectId": "ed31d024-3a34-4118-ab7a-cc480dfa3d7b",
+  "defaultEnv": "development",
+  "files": {
+    "development": ".env",
+    "production": ".env.production"
+  }
+}

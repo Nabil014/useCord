@@ -7,3 +7,6 @@ backups
 .env
 .env.*
 spikes/*/target/
+
+# EnvVault: archivos .env
+!.env.example
