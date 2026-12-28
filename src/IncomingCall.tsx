@@ -1,14 +1,14 @@
 import { useEffect } from 'react'
 import type { Channel } from '../shared/schema.ts'
 import { Avatar } from './Person.tsx'
-import { play } from './sounds.ts'
+import { play, stopRing } from './sounds.ts'
 
 export function IncomingCall({ from, onAnswer, onIgnore, silent }: { silent: boolean; from: Channel; onAnswer: () => void; onIgnore: () => void }) {
   useEffect(() => {
     if (silent) return
     play('ring')
     const again = setInterval(() => play('ring'), 2500)
-    return () => clearInterval(again)
+    return () => { clearInterval(again); stopRing() }
   }, [from.id, silent])
   return (
     <div className="incoming" role="alertdialog" aria-label={`Llamada de ${from.name}`}>

@@ -59,7 +59,7 @@ export function DevicesDialog({ room, ptt, onPtt, onClose }: { room: Room; ptt: 
   )
 }
 
-const volumeOf = (id: string) => Number(localStorage['volume:' + id] ?? 100)
+export const volumeOf = (id: string) => Number(localStorage['volume:' + id] ?? 100)
 /** Applies the volume you chose for someone, to their voice and the sound of their screen. */
 export function applyVolume(p: RemoteParticipant) {
   const volume = volumeOf(p.identity) / 100

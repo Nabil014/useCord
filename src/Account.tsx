@@ -7,7 +7,7 @@ import { api, messageOf } from './api.ts'
 import { time } from './Message.tsx'
 import { Icon } from './Icon.tsx'
 import { Password } from './Password.tsx'
-import { Avatar, personStyle } from './Person.tsx'
+import { Identity, themeOf } from './Person.tsx'
 import { play, setSounds, soundsOn } from './sounds.ts'
 
 /** A form of its own inside the dialog, with its own result message. */
@@ -36,26 +36,29 @@ export function Section({ title, submit, done, onSubmit, children }: {
   )
 }
 
-function CropPhoto({ image, canvas, round = false }: { round?: boolean; image: ImageBitmap; canvas: React.RefObject<HTMLCanvasElement | null> }) {
+/** What the canvas shows is what gets saved, at `width` × `height`. */
+export function CropPhoto({ image, canvas, round = false, width = 256, height = 256 }: { round?: boolean; width?: number; height?: number; image: ImageBitmap; canvas: React.RefObject<HTMLCanvasElement | null> }) {
   const center = { x: image.width / 2, y: image.height / 2 }
   const [position, setPosition] = useState(center)
   const [zoom, setZoom] = useState(100)
   const drag = useRef<{ id: number; x: number; y: number } | null>(null)
-  const side = Math.min(image.width, image.height) * 100 / zoom
-  const clamp = (n: number, size: number, width = side) => Math.max(width / 2, Math.min(size - width / 2, n))
+  // The part of the image in view, as wide and tall as fits in it.
+  const fit = Math.min(image.width, image.height * width / height)
+  const viewWidth = fit * 100 / zoom, viewHeight = viewWidth * height / width
+  const clamp = (n: number, size: number, view: number) => Math.max(view / 2, Math.min(size - view / 2, n))
   const move = (dx: number, dy: number) => setPosition(p => ({
-    x: clamp(p.x - dx, image.width), y: clamp(p.y - dy, image.height),
+    x: clamp(p.x - dx, image.width, viewWidth), y: clamp(p.y - dy, image.height, viewHeight),
   }))
 
   useLayoutEffect(() => {
     const ctx = canvas.current!.getContext('2d')!
-    ctx.clearRect(0, 0, 256, 256)
-    ctx.drawImage(image, position.x - side / 2, position.y - side / 2, side, side, 0, 0, 256, 256)
-  }, [canvas, image, position, side])
+    ctx.clearRect(0, 0, width, height)
+    ctx.drawImage(image, position.x - viewWidth / 2, position.y - viewHeight / 2, viewWidth, viewHeight, 0, 0, width, height)
+  }, [canvas, image, position, viewWidth, viewHeight, width, height])
 
   return (
     <div className="crop">
-      <canvas className={round ? 'round' : undefined} ref={canvas} width={256} height={256} tabIndex={0} aria-label="Recorte de la foto" aria-describedby="crop-help"
+      <canvas className={round ? 'round' : width > height ? 'wide' : undefined} ref={canvas} width={width} height={height} tabIndex={0} aria-label="Recorte de la imagen" aria-describedby="crop-help"
         onPointerDown={e => {
           if (!e.isPrimary || e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -65,13 +68,13 @@ function CropPhoto({ image, canvas, round = false }: { round?: boolean; image: I
         onPointerMove={e => {
           const last = drag.current
           if (!last || last.id !== e.pointerId) return
-          const scale = side / e.currentTarget.getBoundingClientRect().width
+          const scale = viewWidth / e.currentTarget.getBoundingClientRect().width
           move((e.clientX - last.x) * scale, (e.clientY - last.y) * scale)
           last.x = e.clientX
           last.y = e.clientY
         }}
         onKeyDown={e => {
-          const step = side / 50
+          const step = viewWidth / 50
           if (e.key === 'ArrowLeft') move(-step, 0)
           else if (e.key === 'ArrowRight') move(step, 0)
           else if (e.key === 'ArrowUp') move(0, -step)
@@ -79,13 +82,13 @@ function CropPhoto({ image, canvas, round = false }: { round?: boolean; image: I
           else return
           e.preventDefault()
         }} />
-      <small id="crop-help">Arrastra la foto o usa las flechas para moverla.</small>
+      <small id="crop-help">Arrastra la imagen o usa las flechas para moverla.</small>
       <label>Zoom · {zoom} %
         <input type="range" min={100} max={400} value={zoom} aria-label="Zoom" aria-valuetext={zoom + ' %'}
           onChange={e => {
             const next = e.target.valueAsNumber
-            const width = side * zoom / next
-            setPosition({ x: clamp(position.x, image.width, width), y: clamp(position.y, image.height, width) })
+            const view = fit * 100 / next
+            setPosition({ x: clamp(position.x, image.width, view), y: clamp(position.y, image.height, view * height / width) })
             setZoom(next)
           }} />
       </label>
@@ -94,7 +97,7 @@ function CropPhoto({ image, canvas, round = false }: { round?: boolean; image: I
   )
 }
 
-function usePhotoCrop(current: string) {
+export function usePhotoCrop(current: string) {
   const [photo, setPhoto] = useState<ImageBitmap | null>()
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
@@ -139,29 +142,35 @@ export function ServerDialog({ server, onClose }: { server: ServerProfile; onClo
   )
 }
 
-export function Photo({ me }: { me: Member }) {
+export async function sendImage(body: Blob, path: string) {
+  const res = await fetch('/api' + path, { method: 'PUT', body })
+  if (!res.ok) throw new Error((await res.json()).error)
+}
+/** What the crop shows. */
+export const fromCanvas = (canvas: HTMLCanvasElement) => new Promise<Blob>((done, fail) => canvas.toBlob(
+  blob => blob ? done(blob) : fail(new Error('No se pudo procesar la imagen.')), 'image/webp', .85))
+
+/** Your card as others see it, with what changes your photo. The rest is in the profile editor. */
+export function Photo({ me, onStyle }: { me: Member; onStyle: () => void }) {
+  const theme = themeOf(me)
   const picker = useRef<HTMLInputElement>(null)
   const { photo, setPhoto, canvas, error, setError, reading, choose } = usePhotoCrop(`/api/avatars/${me.id}?v=${me.avatar}`)
-  const upload = async () => {
-    const body = await new Promise<Blob>((done, fail) => canvas.current!.toBlob(
-      blob => blob ? done(blob) : fail(new Error('No se pudo procesar la foto.')), 'image/webp', .85))
-    const res = await fetch('/api/me/avatar', { method: 'PUT', body })
-    if (!res.ok) throw new Error((await res.json()).error)
-  }
   return (
-    <div className="photo" style={personStyle(me.id)}>
-      <Avatar id={me.id} name={me.name} />
-      <strong>{me.name}</strong>
-      <button type="button" disabled={reading} onClick={() => picker.current!.click()}>Cambiar foto</button>
-      {!!me.avatar && <>
-        <button type="button" disabled={reading} onClick={() => choose()}>Ajustar foto</button>
-        <button type="button" disabled={reading} onClick={() => api('/me/avatar', { method: 'DELETE' }).catch((e) => setError(messageOf(e)))}>Quitar</button>
-      </>}
-      <input type="file" hidden ref={picker} accept="image/png,image/jpeg,image/webp" aria-label="Foto de perfil"
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) choose(f); e.target.value = '' }} />
+    <div className={'photo' + theme.className} style={theme.style}>
+      <Identity member={me} />
+      <div className="images">
+        <button type="button" className="primary" onClick={onStyle}>Personalizar perfil</button>
+        <button type="button" disabled={reading} onClick={() => picker.current!.click()}>Cambiar foto</button>
+        {!!me.avatar && <>
+          <button type="button" disabled={reading} onClick={() => choose()}>Ajustar foto</button>
+          <button type="button" disabled={reading} onClick={() => api('/me/avatar', { method: 'DELETE' }).catch((e) => setError(messageOf(e)))}>Quitar foto</button>
+        </>}
+        <input type="file" hidden ref={picker} accept="image/png,image/jpeg,image/webp" aria-label="Foto de perfil"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) choose(f); e.target.value = '' }} />
+      </div>
       {error && <p className="error" role="alert">{error}</p>}
       {photo && createPortal(
-        <Dialog title="Ajustar foto de perfil" onClose={() => setPhoto(null)} onSave={upload}>
+        <Dialog title="Ajustar foto de perfil" onClose={() => setPhoto(null)} onSave={async () => sendImage(await fromCanvas(canvas.current!), '/me/avatar')}>
           <CropPhoto image={photo} canvas={canvas} round />
         </Dialog>, document.body)}
     </div>
@@ -208,7 +217,7 @@ function TwoStep({ on }: { on: boolean }) {
   )
 }
 
-export function AccountDialog({ me, onClose }: { me: Member; onClose: () => void }) {
+export function AccountDialog({ me, onStyle, onClose }: { me: Member; onStyle: () => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current!.showModal() }, [])
   const [sounds, setOn] = useState(soundsOn)
@@ -221,7 +230,7 @@ export function AccountDialog({ me, onClose }: { me: Member; onClose: () => void
       </div>
       <div className="settings">
       <h2>Mi cuenta</h2>
-      <Photo me={me} />
+      <Photo me={me} onStyle={onStyle} />
       <Section title="Perfil" submit="Guardar perfil" done="Perfil guardado."
         onSubmit={(data) => api('/me', { method: 'PATCH', body: { name: data.get('name'), status: data.get('status'), availability: data.get('availability') } })}>
         <label>Nombre<input name="name" defaultValue={me.name} required maxLength={32} autoComplete="username" /></label>

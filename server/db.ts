@@ -79,6 +79,17 @@ export const migrations: string[] = [
   `CREATE TABLE server_profile (
      id INTEGER PRIMARY KEY CHECK(id = 1), name TEXT NOT NULL, photo BLOB, revision INTEGER NOT NULL DEFAULT 0);
    INSERT INTO server_profile(id, name) VALUES (1, 'useCord');`,
+  // 8. A banner and two colors for each person's profile card.
+  `ALTER TABLE users ADD COLUMN banner INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE users ADD COLUMN color TEXT;
+   ALTER TABLE users ADD COLUMN accent TEXT;`,
+  // 9. The soundboard. The audio is small and goes here, so the backups already include it.
+  `CREATE TABLE sounds (
+     id TEXT PRIMARY KEY, name TEXT NOT NULL, emoji TEXT NOT NULL,
+     user_id TEXT NOT NULL REFERENCES users(id), data BLOB NOT NULL, created INTEGER NOT NULL);`,
+  // 10. How the name is drawn on the profile card, and what surrounds the photo there.
+  `ALTER TABLE users ADD COLUMN lettering TEXT NOT NULL DEFAULT 'normal';
+   ALTER TABLE users ADD COLUMN frame TEXT NOT NULL DEFAULT 'none';`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

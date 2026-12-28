@@ -1,5 +1,6 @@
 // Real browsers against a real LiveKit: the features a person uses. Load and quality are in load.ts.
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { codeAt, stepOf } from '../server/totp.ts'
 import { problems } from './a11y.ts'
@@ -264,6 +265,68 @@ try {
   await heard(ana, 'mute')
   await ana.getByRole('button', { name: 'Activar micro' }).click()
   await heard(ana, 'unmute')
+
+  // The soundboard: one of ours, and one that Beto adds and Ana plays.
+  const board = (page: typeof ana) => page.getByRole('region', { name: 'Panel de sonidos' })
+  const openBoard = async (page: typeof ana) => {
+    if (!(await board(page).isVisible())) await page.getByRole('button', { name: 'Sonidos', exact: true }).click()
+    await board(page).waitFor()
+  }
+  await openBoard(ana)
+  await board(ana).getByRole('button', { name: 'Celebración' }).click()
+  await beto.getByRole('img', { name: 'Sonido de Ana' }).waitFor()
+  await heard(beto, 'board')
+  await heard(ana, 'board')
+  await openBoard(beto)
+  await board(beto).getByRole('button', { name: 'Añadir' }).click()
+  const wav = (seconds: number) => { // Silence, 8 kHz.
+    const head = Buffer.alloc(44), size = 8000 * seconds
+    head.write('RIFF', 0); head.writeUInt32LE(36 + size, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16)
+    head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22); head.writeUInt32LE(8000, 24); head.writeUInt32LE(8000, 28)
+    head.writeUInt16LE(1, 32); head.writeUInt16LE(8, 34); head.write('data', 36); head.writeUInt32LE(size, 40)
+    return Buffer.concat([head, Buffer.alloc(size, 128)])
+  }
+  const adding = beto.getByRole('dialog', { name: 'Añadir un sonido' })
+  await adding.getByLabel('Nombre del sonido').fill('Pato propio')
+  await adding.getByLabel('Emoji').fill('🦆')
+  const pick = (seconds: number) => adding.getByLabel('Archivo de audio').setInputFiles({ name: 'pato.wav', mimeType: 'audio/wav', buffer: wav(seconds) })
+  await pick(8)
+  await adding.getByRole('button', { name: 'Guardar' }).click()
+  await adding.getByText('dura más de 5 segundos').waitFor()
+  assert.deepEqual(await problems(beto), [])
+  await pick(1)
+  await adding.getByRole('button', { name: 'Guardar' }).click()
+  await adding.waitFor({ state: 'detached' })
+  await ana.waitForTimeout(1000) // One sound per second each.
+  await board(ana).getByRole('button', { name: 'Pato propio', exact: true }).click()
+  await heard(beto, 'board')
+  await heard(ana, 'board')
+  await beto.getByRole('img', { name: 'Sonido de Ana' }).waitFor()
+  if (shots) await beto.screenshot({ path: join(shots, 'sonidos.png') })
+  // At zero it is silent, but you still see who played it.
+  await board(beto).getByLabel('Volumen del panel de sonidos').fill('0')
+  await beto.getByRole('img', { name: 'Sonido de Ana' }).waitFor({ state: 'detached' })
+  // Marked as if she were talking, with her microphone off, on the camera and in the channel list.
+  await ana.getByRole('button', { name: 'Silenciar' }).click()
+  const marked = beto.locator('.tile.speaking', { hasText: 'Ana' })
+  const inList = beto.getByRole('list', { name: 'En Sala principal' }).locator('li.speaking', { hasText: 'Ana' })
+  await marked.waitFor({ state: 'detached' })
+  if (!(await board(ana).isVisible())) await openBoard(ana)
+  await board(ana).getByRole('button', { name: 'Campana' }).click()
+  await beto.getByRole('img', { name: 'Sonido de Ana' }).waitFor()
+  await marked.waitFor()
+  await inList.waitFor()
+  if (shots) await beto.screenshot({ path: join(shots, 'sonido-marcado.png') })
+  await marked.waitFor({ state: 'detached' })
+  await inList.waitFor({ state: 'detached' })
+  await heard(ana, 'board')
+  assert.ok(!(await beto.evaluate(() => (window as unknown as { sounds: string[] }).sounds.includes('board'))))
+  await ana.getByRole('button', { name: 'Activar micro' }).click()
+  await openBoard(ana)
+  await board(ana).getByRole('button', { name: 'Borrar el sonido Pato propio' }).click()
+  await board(beto).getByRole('button', { name: 'Pato propio', exact: true }).waitFor({ state: 'detached' })
+  for (const p of [ana, beto]) { await p.keyboard.press('Escape'); await board(p).waitFor({ state: 'detached' }) }
+  step('panel de sonidos')
 
   await ana.getByRole('button', { name: 'Miembros' }).click() // The list starts closed during a call.
   await ana.getByRole('button', { name: 'Expulsar a Caro' }).click({ force: true })
@@ -640,8 +703,78 @@ try {
   await ana.getByText('No molestar', { exact: true }).waitFor()
   step('foto, nombre y estado')
 
+  // How the profile looks: everything is a draft until it is saved.
+  await account.getByRole('button', { name: 'Personalizar perfil' }).click()
+  const styling = beto.getByRole('dialog', { name: 'Personalizar perfil' })
+  const face = styling.locator('.whole')
+  const saved = async () => {
+    const got = await (await beto.request.get(t.base + '/api/me')).json()
+    return got.members.find((m: { id: string }) => m.id === got.user.id) as { id: string; banner: number; color: string | null; accent: string | null; lettering: string; frame: string }
+  }
+  const saveStyle = async () => {
+    await styling.getByRole('button', { name: 'Guardar perfil' }).click()
+    await styling.getByText('Perfil guardado.').waitFor()
+  }
+  const served = async () => (await beto.request.get(`${t.base}/api/banners/${(await saved()).id}`, { headers: { 'cache-control': 'no-cache' } })).body()
+  await styling.getByLabel('Banner de perfil').setInputFiles({ name: 'banner.png', mimeType: 'image/png', buffer: icon })
+  const wide = beto.getByRole('dialog', { name: 'Ajustar banner de perfil' })
+  await wide.locator('canvas').press('ArrowDown')
+  assert.deepEqual(await problems(beto), [])
+  await wide.getByText('Guardar').click()
+  await wide.waitFor({ state: 'hidden' })
+  await face.locator('.banner img').waitFor()
+  assert.equal((await saved()).banner, 0)
+  await styling.getByRole('button', { name: 'Descartar' }).click()
+  await face.locator('.banner img').waitFor({ state: 'detached' })
+  // One that moves arrives whole, and stays still for those who ask for less motion.
+  const frame = Buffer.from('21f9040032000000' + '2c00000000010001000002024401' + '00', 'hex')
+  const gif = Buffer.concat([Buffer.from('GIF89a'), Buffer.from('01000100800000ff00000000ff', 'hex'),
+    Buffer.from('21ff0b', 'hex'), Buffer.from('NETSCAPE2.0'), Buffer.from('0301000000', 'hex'), frame, frame, Buffer.from(';')])
+  const animated = { name: 'banner.gif', mimeType: 'image/gif', buffer: gif }
+  await styling.getByLabel('Banner de perfil').setInputFiles(animated)
+  await face.locator('.banner img').waitFor()
+  await styling.getByRole('button', { name: 'Usar los del banner' }).click() // It is all red.
+  await styling.locator('.showcase.themed').waitFor()
+  await saveStyle()
+  assert.deepEqual(await served(), gif)
+  assert.deepEqual([(await saved()).color, (await saved()).accent], ['#ff0000', '#ff0000'])
+  await styling.getByRole('button', { name: 'Ajustar banner' }).click()
+  await styling.getByText('Un banner animado se muestra centrado').waitFor()
+  await beto.emulateMedia({ reducedMotion: 'reduce' })
+  await styling.getByLabel('Banner de perfil').setInputFiles(animated)
+  await face.locator('.banner canvas[width="1"]').waitFor()
+  await beto.emulateMedia({ reducedMotion: null })
+  step('banner animado')
+
+  await styling.getByRole('button', { name: 'Neón' }).first().click()
+  await styling.locator('.sample img').last().waitFor()
+  await styling.evaluate((el) => Promise.all([...el.querySelectorAll<HTMLImageElement>('.sample img')].map((img) => img.decode()))) // All of them load.
+  await styling.getByRole('button', { name: 'Píxel' }).first().click()
+  await styling.getByRole('button', { name: 'Cordón' }).click()
+  await face.locator('.lettered.pixel').waitFor()
+  assert.deepEqual(await problems(beto), [])
+  await saveStyle()
+  assert.deepEqual(await served(), await readFile('public/banners/neon.webp'))
+  const { color, accent, lettering, frame: ring } = await saved()
+  assert.deepEqual([color, accent, lettering, ring], ['#ff2f92', '#6a2ad8', 'pixel', 'cord'])
+  if (shots) await beto.screenshot({ path: join(shots, 'editor.png') })
+  step('banner de ejemplo, estilo del nombre y marco')
+
+  await styling.getByRole('button', { name: 'Mezclar' }).click()
+  await styling.getByText('Cambios sin guardar').waitFor()
+  await styling.getByRole('button', { name: 'Descartar' }).click()
+  await styling.getByRole('button', { name: 'Órbita' }).first().click()
+  await styling.getByRole('button', { name: 'Gótica' }).click()
+  await styling.getByRole('button', { name: 'Órbita' }).last().click()
+  await styling.getByLabel('Color principal').fill('#ffffff') // The hardest one to read over.
+  await styling.getByLabel('Color de acento').fill('#ff3d8b')
+  await saveStyle()
+  assert.deepEqual(await problems(beto), [])
+  await styling.getByRole('button', { name: 'Cerrar' }).click()
+  await styling.waitFor({ state: 'detached' })
+  step('banner y colores del perfil')
+
   // The same, at a glance, from the card over your name.
-  await account.getByRole('button', { name: 'Cerrar' }).click()
   await open(beto, 'Mi perfil')
   const card = beto.getByRole('dialog', { name: 'Mi perfil' })
   await card.getByText('Ajustar foto').click()
@@ -666,7 +799,15 @@ try {
   const other = ana.getByRole('dialog', { name: 'Perfil de Beto' })
   await other.getByText('Con un cliente').waitFor()
   await other.getByText('Ocupado').waitFor()
+  assert.ok(await other.evaluate((el) => el.classList.contains('themed')))
+  await other.locator('.banner img').evaluate((img: HTMLImageElement) => img.decode()) // It loads for others too.
   if (shots) await ana.screenshot({ path: join(shots, 'perfil-ajeno.png') })
+  assert.deepEqual(await problems(ana), [])
+  await other.getByRole('button', { name: 'Ver perfil completo' }).click()
+  await other.getByRole('button', { name: 'Llamar' }).waitFor()
+  await other.locator('.lettered.gothic').waitFor()
+  assert.deepEqual(await problems(ana), [])
+  if (shots) await ana.screenshot({ path: join(shots, 'perfil-completo.png') })
   await other.getByRole('button', { name: 'Enviar mensaje' }).click()
   await other.waitFor({ state: 'detached' })
   await ana.getByRole('main').getByRole('heading', { name: 'Beto' }).first().waitFor()
@@ -748,10 +889,21 @@ try {
   await mobile.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).tap()
   await mobile.getByRole('button', { name: 'Mi cuenta' }).tap()
   await check('cuenta')
+  await mobile.getByRole('button', { name: 'Personalizar perfil' }).tap()
+  await check('editor')
+  await mobile.setViewportSize({ width: 320, height: 640 })
+  await check('editor-320')
+  await mobile.setViewportSize({ width: 390, height: 844 })
   await mobile.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).tap()
   await mobile.getByRole('button', { name: /Sala principal/ }).first().tap()
   await mobile.getByRole('button', { name: 'Silenciar' }).waitFor()
   await check('llamada')
+  await mobile.getByRole('button', { name: 'Sonidos', exact: true }).tap()
+  await check('sonidos')
+  await mobile.setViewportSize({ width: 320, height: 640 })
+  await check('sonidos-320')
+  await mobile.setViewportSize({ width: 390, height: 844 })
+  await mobile.keyboard.press('Escape')
   await mobile.getByRole('button', { name: 'Chat de la sala' }).tap()
   await mobile.getByRole('log').getByText('Perfecta').waitFor()
   await mobile.getByText('En llamada: Sala principal').waitFor()
@@ -759,6 +911,29 @@ try {
   await mobile.getByText('En llamada: Sala principal').tap()
   await mobile.setViewportSize({ width: 320, height: 640 })
   await check('llamada-320')
+  // Whoever is in a room can be joined from their whole profile, on any screen.
+  const theirs = ana.getByRole('dialog', { name: 'Perfil de Beto' })
+  const whole = async () => {
+    await ana.getByRole('button', { name: 'Ver perfil de Beto' }).last().click()
+    await theirs.getByRole('button', { name: 'Ver perfil completo' }).click()
+  }
+  await whole()
+  await theirs.getByText('Con gente desde hace').waitFor()
+  if (shots) await ana.screenshot({ path: join(shots, 'perfil-en-sala.png') })
+  await ana.setViewportSize({ width: 390, height: 844 })
+  for (const p of await problems(ana, { touch: true })) review.push(`perfil completo: ${p}`)
+  if (shots) await ana.screenshot({ path: join(shots, 'movil-perfil-completo.png') })
+  await ana.setViewportSize({ width: 320, height: 640 })
+  for (const p of await problems(ana, { touch: true })) review.push(`perfil completo 320: ${p}`)
+  await ana.setViewportSize({ width: 1440, height: 900 })
+  await theirs.getByRole('button', { name: 'Unirse' }).click()
+  await ana.getByText('2 en la sala').waitFor()
+  await whole()
+  assert.equal(await theirs.getByRole('button', { name: 'Unirse' }).count(), 0) // Already there.
+  await theirs.getByRole('button', { name: 'Llamar' }).click()
+  await ana.getByRole('main').getByRole('heading', { name: 'Beto' }).first().waitFor()
+  await ana.getByText('1 en la sala').waitFor()
+  await hang(ana)
   await mobile.getByRole('main').getByRole('button', { name: 'Salir', exact: true }).tap()
   await check('chat-320')
   await phone.close()

@@ -65,6 +65,45 @@ test('profile: name, status and a photo that really is one', async () => {
   assert.equal((await api.call(beto, 'GET', '/api/me')).data.members.find((m: { name: string }) => m.name === 'Beto').availability, 'dnd')
 })
 
+test('profile: a banner and two colors', async () => {
+  const shown = async () => (await me(admin)).members.find((m) => m.id === betoId)!
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3])
+  const put = (data: Buffer) => api.call(beto, 'PUT', '/api/me/banner', data, { 'content-type': 'image/png' })
+  assert.equal((await put(Buffer.from('<svg onload=alert(1)>'))).status, 400)
+  assert.equal((await put(Buffer.alloc(10_500_000))).status, 413)
+  assert.equal((await shown()).banner, 0)
+  assert.equal((await put(Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(2_000_000)]))).status, 200) // Animated ones weigh more.
+  assert.equal((await api.call(beto, 'PUT', '/api/me/avatar', Buffer.from('GIF89a'), { 'content-type': 'image/gif' })).status, 400)
+  assert.equal((await put(png)).status, 200)
+  assert.ok((await shown()).banner > 0)
+  const got = await api.call(admin, 'GET', `/api/banners/${betoId}`)
+  assert.deepEqual([got.status, got.headers.get('content-type')], [200, 'application/octet-stream'])
+  assert.equal((await api.call(null, 'GET', `/api/banners/${betoId}`)).status, 401)
+  assert.equal((await api.call(admin, 'GET', `/api/avatars/${betoId}`)).status, 404) // The photo is another file.
+  await api.call(beto, 'DELETE', '/api/me/banner')
+  assert.equal((await api.call(admin, 'GET', `/api/banners/${betoId}`)).status, 404)
+
+  const colors = (body: object) => api.call(beto, 'PUT', '/api/me/colors', body)
+  assert.equal((await colors({ color: '#112233' })).status, 400)
+  assert.equal((await colors({ color: '#112233', accent: 'red;background:url(//x)' })).status, 400)
+  assert.equal((await colors({ color: '#112233', accent: '#AABBCC' })).status, 200)
+  assert.deepEqual([(await shown()).color, (await shown()).accent, (await shown()).banner], ['#112233', '#AABBCC', 0])
+  await api.call(beto, 'DELETE', '/api/me/colors')
+  assert.deepEqual([(await shown()).color, (await shown()).accent], [null, null])
+})
+
+test('profile: how the name is drawn and the frame of the photo', async () => {
+  const shown = async () => { const m = (await me(admin)).members.find((m) => m.id === betoId)!; return [m.lettering, m.frame] }
+  const look = (body: object, who: string | null = beto) => api.call(who, 'PUT', '/api/me/look', body)
+  assert.deepEqual(await shown(), ['normal', 'none'])
+  assert.equal((await look({ lettering: 'pixel' })).status, 400)
+  assert.equal((await look({ lettering: 'pixel" onclick="x', frame: 'cord' })).status, 400)
+  assert.equal((await look({ lettering: 'pixel', frame: 'cord' }, null)).status, 401)
+  assert.deepEqual(await shown(), ['normal', 'none'])
+  assert.equal((await look({ lettering: 'pixel', frame: 'cord' })).status, 200)
+  assert.deepEqual(await shown(), ['pixel', 'cord'])
+})
+
 test('changing the password closes the other sessions', async () => {
   const other = (await login('Beto', 'password2')).cookie
   const ws = await api.socket(other)

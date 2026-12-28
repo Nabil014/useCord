@@ -1,5 +1,5 @@
 // The channel list: collapsible categories that mix text and voice, which administrators reorder by dragging.
-import { useContext, useState, type DragEvent } from 'react'
+import { useContext, useEffect, useState, type DragEvent } from 'react'
 import type { Category, Channel, Member, Unread } from '../shared/schema.ts'
 import { Icon } from './Icon.tsx'
 import { Avatar, ShowProfile } from './Person.tsx'
@@ -8,6 +8,18 @@ import { Avatar, ShowProfile } from './Person.tsx'
 export interface Live { muted: boolean; camera: boolean; speaking: boolean; sharing: boolean }
 
 const closedBefore = (): string[] => { try { return JSON.parse(localStorage.collapsed ?? '[]') } catch { return [] } }
+
+/** How long a room has had someone in it. */
+export function RoomClock({ since }: { since: number }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 5000)
+    return () => clearInterval(timer)
+  }, [])
+  const minutes = Math.max(0, Math.floor((now - since) / 60_000))
+  const text = minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`
+  return <span className="clock" title="Tiempo con gente en la sala">{text}</span>
+}
 
 export interface Layout { categories: string[]; channels: { id: string; categoryId: string | null }[] }
 /** The whole order after putting one channel before another, or at the end of a category. */
@@ -32,11 +44,13 @@ interface Props {
   muted: string[]; deaf: string[]; cameras: string[]
   /** Each voice room's status, which whoever is inside can change. */
   topics: Record<string, string>; onTopic: (c: Channel) => void
+  /** When each occupied room got its first person. */
+  since: Record<string, number>
   onOpen: (c: Channel) => void; onChat: (c: Channel) => void; onEdit: (c: Channel) => void; onAdd: (categoryId: string | null) => void
   onEditCategory: (g: Category) => void; onLayout: (layout: Layout) => void
 }
 
-export function Sidebar({ categories, channels, admin, current, callId, unread, inside, live, muted, deaf, cameras, topics, onTopic, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
+export function Sidebar({ categories, channels, admin, current, callId, unread, inside, live, muted, deaf, cameras, topics, since, onTopic, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
   const show = useContext(ShowProfile)
   const [closed, setClosed] = useState(closedBefore)
   const toggle = (id: string) => setClosed((list) => {
@@ -75,8 +89,13 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
             <span className="name">{c.name}{!!c.private && <span className="sr"> (privado)</span>}</span>
             {!!unread[c.id]?.count && <b className={'badge' + (unread[c.id]!.mentions ? '' : ' quiet')}>{!!unread[c.id]!.mentions && '@ '}{unread[c.id]!.count}</b>}
           </button>
-          {c.type === 'voice' && <button className="icon remove peek" aria-label={`Abrir chat de ${c.name}`} title="Abrir chat" onClick={() => onChat(c)}><Icon name="chat" size={16} /></button>}
-          {(admin || c.manage) && <button className="icon remove" aria-label={`Editar ${c.name}`} onClick={() => onEdit(c)}><Icon name="edit" size={16} /></button>}
+          <div className="channel-end">
+            {c.type === 'voice' && since[c.id] !== undefined && <RoomClock since={since[c.id]!} />}
+            <div className="channel-actions">
+              {c.type === 'voice' && <button className="icon remove peek" aria-label={`Abrir chat de ${c.name}`} title="Abrir chat" onClick={() => onChat(c)}><Icon name="chat" size={16} /></button>}
+              {(admin || c.manage) && <button className="icon remove" aria-label={`Editar ${c.name}`} onClick={() => onEdit(c)}><Icon name="edit" size={16} /></button>}
+            </div>
+          </div>
         </div>
         {c.type === 'voice' && (callId === c.id
           ? <button className="topic" aria-label={topics[c.id] ? `Cambiar estado: ${topics[c.id]}` : undefined} onClick={() => onTopic(c)}>{topics[c.id] ?? 'Poner estado'}</button>

@@ -14,6 +14,20 @@ export const AVAILABILITY = { available: 'Disponible', away: 'Ausente', busy: 'O
 export type Availability = keyof typeof AVAILABILITY
 export const profile = z.object({ name, status: z.string().trim().max(80, 'El estado admite hasta 80 caracteres.'),
   availability: z.enum(Object.keys(AVAILABILITY) as Availability[], 'Estado no válido.').optional() })
+const color = z.string().regex(/^#[0-9a-f]{6}$/i, 'Color no válido.')
+/** An animated banner is kept whole, so it weighs more than a crop. */
+export const MAX_BANNER_MB = 10
+/** The two colors of your profile card. */
+export const profileColors = z.object({ color, accent: color })
+/** How your name is drawn on your profile card, and what surrounds your photo there. */
+export const LETTERINGS = { normal: 'Normal', pixel: 'Píxel', gothic: 'Gótica', neon: 'Neón', comic: 'Cómic', poster: 'Cartel' }
+export const FRAMES = { none: 'Ninguno', cord: 'Cordón', orbit: 'Órbita', pixel: 'Píxel' }
+export type Lettering = keyof typeof LETTERINGS
+export type Frame = keyof typeof FRAMES
+export const profileLook = z.object({
+  lettering: z.enum(Object.keys(LETTERINGS) as Lettering[], 'Estilo del nombre no válido.'),
+  frame: z.enum(Object.keys(FRAMES) as Frame[], 'Marco no válido.'),
+})
 /** The line under a voice room's name; empty removes it. */
 export const roomStatus = z.object({ status: z.string().trim().max(60, 'El estado de la sala admite hasta 60 caracteres.') })
 export const passwordChange = z.object({ current: z.string().max(200), next: password })
@@ -65,6 +79,23 @@ export const history = z.object({
   /** Everything from this message on, to jump to a search result. */
   since: z.coerce.number().int().positive().optional(),
 })
+/** The soundboard's fixed sounds: files from `npm run sounds`, or made by `src/soundboard.ts`. */
+export const BOARD = {
+  quack: { name: 'Pato', emoji: '🦆' }, airhorn: { name: 'Bocina', emoji: '📢' },
+  tada: { name: 'Celebración', emoji: '🎉' }, clap: { name: 'Aplausos', emoji: '👏' },
+  drum: { name: 'Remate', emoji: '🥁' }, sad: { name: 'Trompeta', emoji: '🎺' },
+  crickets: { name: 'Grillos', emoji: '🦗' }, wrong: { name: 'Error', emoji: '❌' },
+  bell: { name: 'Campana', emoji: '🔔' }, laser: { name: 'Láser', emoji: '⚡' },
+}
+export type BoardId = keyof typeof BOARD
+export const MAX_SOUND_KB = 512
+export const MAX_SOUND_SECONDS = 5
+export const newSound = z.object({
+  name: z.string().trim().min(1, 'El nombre debe tener entre 1 y 24 caracteres.').max(24, 'El nombre debe tener entre 1 y 24 caracteres.'),
+  emoji: z.string().trim().max(16, 'Pon un solo emoji.')
+    .regex(/^(?=.*[\p{Extended_Pictographic}\p{Regional_Indicator}])[\p{Extended_Pictographic}\p{Emoji_Component}]+$/u, 'Pon un emoji.'),
+})
+export const playSound = z.object({ id, sound: z.union([z.enum(Object.keys(BOARD) as BoardId[]), id], 'Sonido no válido.') })
 export const upload = z.object({ name: z.string().default('archivo') })
 export const byId = z.object({ id })
 export const byMessage = z.object({ id: z.coerce.number('Identificador no válido.').int().positive() })
@@ -74,8 +105,8 @@ export const clientEvent = z.object({ t: z.literal('voice'), channelId: id.nulla
 export type ChannelType = z.infer<typeof channelType>
 export type ClientEvent = z.infer<typeof clientEvent>
 export interface User { id: string; name: string; admin: number }
-/** `avatar` counts photo changes, 0 is no photo. */
-export interface Member extends User { positions: Record<string, string>; roles: string[]; status: string; availability: Availability; avatar: number; twoStep: number }
+/** `avatar` counts photo changes and `banner` is when it was uploaded; 0 is no image. `color` and `accent` are both set or both null. */
+export interface Member extends User { positions: Record<string, string>; roles: string[]; status: string; availability: Availability; avatar: number; banner: number; color: string | null; accent: string | null; lettering: Lettering; frame: Frame; twoStep: number }
 export interface LogEntry { id: number; actor: string; action: string; target: string; created: number }
 export interface Role { id: string; name: string }
 /** A role inside a team, such as "Team Leader". With `manages`, it runs that team's members, rooms and private channels. */
@@ -100,13 +131,15 @@ export interface Message {
   reactions: { emoji: string; users: string[] }[]
   mentions: string[]
 }
+/** A sound someone added to the soundboard. */
+export interface BoardSound { id: string; name: string; emoji: string; userId: string }
 export interface Unread { count: number; mentions: number }
 export type SearchResult = Message
 export const serverUpdate = named.extend({ photo: z.base64('Imagen no válida.').nullable().optional() })
 export interface ServerProfile { name: string; avatar: number }
 export interface Me { server: ServerProfile; user: User & { twoStep: number }; channels: Channel[]; categories: Category[]; roles: Role[]; positions: Position[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
-/** `muted`, `deaf`, `cameras` and `topics` (each room's status) only cover rooms you can see. */
-export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; cameras: string[]; topics: Record<string, string> }
+/** `muted`, `deaf`, `cameras`, `topics` (each room's status) and `ages` (how long, in ms, each room has had people) only cover rooms you can see. */
+export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; cameras: string[]; topics: Record<string, string>; ages: Record<string, number> }
 export type ServerEvent =
   | Presence
   | { t: 'server'; server: ServerProfile }
@@ -117,6 +150,9 @@ export type ServerEvent =
   | { t: 'message'; message: Message }
   | { t: 'message-updated'; message: Message }
   | { t: 'message-deleted'; id: number; channelId: string }
+  | { t: 'sounds'; sounds: BoardSound[] }
+  /** Someone played a sound in the room you are in. */
+  | { t: 'sound'; channelId: string; userId: string; id: string; emoji: string }
   /** What a moderator did to you in a call. */
   | { t: 'muted'; channelId: string }
   | { t: 'move'; from: string; channelId: string }

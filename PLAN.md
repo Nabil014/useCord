@@ -78,9 +78,13 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 - [x] 21. Pulsar para hablar (con la pestaña activa)
 - [x] 22. Silenciar, mover o sacar a otros
 - [x] 23. Llamadas privadas
+- [x] Panel de sonidos, con sonidos propios y del equipo
+- [x] Reloj con el tiempo que cada sala lleva con gente
 
 ## Etapa 5. Cuentas y acabado
 - [x] 24. Perfil: foto con recorte y zoom, nombre y estado
+- [x] Banner y dos colores en la tarjeta de perfil
+- [x] Editor de perfil con vista previa, once banners, estilo del nombre, marco de la foto y perfil completo
 - [x] 25. Cambiar contraseña y enlace de recuperación creado por un administrador
 - [x] 26. Verificación en dos pasos
 - [x] 27. Registro de acciones de administradores
