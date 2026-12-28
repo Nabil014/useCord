@@ -35,8 +35,8 @@ USE_EXTERNAL_IP=false
 LOOPBACK_CANDIDATE=true
 LIVEKIT_EXTRA_ARGS=--node-ip=127.0.0.1
 RTC_TCP_PORT=17881
-RTC_PORT_START=50000
-RTC_PORT_END=50020
+RTC_PORT_START=41000
+RTC_PORT_END=41020
 TURN_ALLOW_CIDRS="127.0.0.0/8"
 MONITOR_SECONDS=3
 ALERT_WEBHOOK=http://host.docker.internal:${(hook.address() as AddressInfo).port}/
@@ -172,7 +172,7 @@ try {
   // Behind haproxy and Caddy, from another address (inside the server) than the browsers'.
   const inside = async (code: string) => (await compose('exec', '-T', 'app', 'node', '-e', code)).trim()
   assert.equal(await inside(`require('node:http').get({ host: '127.0.0.1', port: 80, path: '/x', headers: { host: 'chat.localhost' } },
-    (r) => console.log(r.statusCode, r.headers.location))`), '308 https://chat.localhost/x')
+    (r) => { console.log(r.statusCode, r.headers.location); r.resume() })`), '308 https://chat.localhost/x')
   const tries = await ana.evaluate(async () => {
     const codes: number[] = []
     for (let i = 0; i < 21; i++) codes.push((await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status)
@@ -181,7 +181,7 @@ try {
   assert.equal(tries.at(-1), 429)
   assert.equal(await inside(`require('node:https').request({ host: '127.0.0.1', port: 443, path: '/api/login', method: 'POST',
     servername: 'chat.localhost', rejectUnauthorized: false, headers: { host: 'chat.localhost', 'content-type': 'application/json' } },
-    (r) => console.log(r.statusCode)).end('{}')`), '400')
+    (r) => { console.log(r.statusCode); r.resume() }).end('{}')`), '400')
   step('HTTP redirige a HTTPS y el límite de intentos es por visitante')
 } catch (error) {
   console.log((await compose('logs', '--tail', '25', 'app', 'livekit', 'caddy', 'monitor', 'backup')).slice(-6000))

@@ -266,7 +266,17 @@ try {
   await playing(ana, '.stage video')
   await heard(ana, 'screenOn')
   if (shots) await ana.screenshot({ path: join(shots, 'screen.png') })
-  step('pantalla compartida')
+  // No black bars: the frame has the video's shape, also in a window of another shape.
+  const before = ana.viewportSize()!
+  for (const size of [{ width: 1000, height: 1000 }, { width: 1600, height: 600 }]) {
+    await ana.setViewportSize(size)
+    await ana.waitForFunction(() => {
+      const video = document.querySelector<HTMLVideoElement>('.stage video')!, frame = document.querySelector('.screen')!.getBoundingClientRect()
+      return Math.abs(frame.width / frame.height / (video.videoWidth / video.videoHeight) - 1) < 0.02
+    })
+  }
+  await ana.setViewportSize(before)
+  step('pantalla compartida, sin márgenes negros')
 
   // Room for one screen only: the second person is told why, and gets it when the first stops.
   const room = await t.roomId(ana)
