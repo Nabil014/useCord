@@ -2,6 +2,8 @@ node_modules
 dist
 data
 data-copia
+data-tailscale
 backups
 .env
 .env.*
+spikes/*/target/

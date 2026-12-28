@@ -62,11 +62,11 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
     ?? { ...initial.user, roles: [], positions: {}, status: '', availability: 'available' as const, avatar: 0 }
   const [editing, setEditing] = useState<Editing | null>(null)
   const known = useRef(initial.channels)
-  const [presence, setPresence] = useState<Omit<Presence, 't'>>({ online: [], voice: {}, muted: [], deaf: [], topics: {} })
+  const [presence, setPresence] = useState<Omit<Presence, 't'>>({ online: [], voice: {}, muted: [], deaf: [], cameras: [], topics: {} })
   const [current, setCurrent] = useState(initial.channels.find((c) => c.type === 'text' && !c.direct)?.id)
   const [callId, setCallId] = useState<string | null>(null)
-  /** Your microphone and sound in that call, for everyone's channel list. */
-  const [mic, setMic] = useState({ muted: false, deaf: false })
+  /** Your microphone, sound and camera in that call, for everyone's channel list. */
+  const [media, setMedia] = useState({ muted: false, deaf: false, camera: false })
   const [unread, setUnread] = useState<Record<string, Unread>>(initial.unread)
   const [searching, setSearching] = useState(false)
   const [focus, setFocus] = useState<{ channel: string; message: number } | null>(null)
@@ -84,8 +84,8 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const socket = useRef<WebSocket | null>(null)
   const listeners = useRef(new Set<(e: AppEvent) => void>())
   const live = useRef<{ callId: string | null; current: string | undefined }>({ callId: null, current: undefined })
-  const micNow = useRef(mic)
-  micNow.current = mic
+  const mediaNow = useRef(media)
+  mediaNow.current = media
   known.current = channels
   /** «No molestar»: nothing rings or pops up. */
   const dnd = user.availability === 'dnd'
@@ -111,7 +111,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
       ws.onopen = () => {
         retry = 0
         setConnected(true)
-        ws.send(JSON.stringify({ t: 'voice', channelId: live.current.callId, ...micNow.current }))
+        ws.send(JSON.stringify({ t: 'voice', channelId: live.current.callId, ...mediaNow.current }))
         // Also the first time: a message may have arrived between loading the chat and connecting.
         for (const f of listeners.current) f({ t: 'reconnected' })
         if (opened) {
@@ -159,8 +159,8 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   }, [])
 
   useEffect(() => {
-    if (socket.current?.readyState === 1) socket.current.send(JSON.stringify({ t: 'voice', channelId: callId, ...mic }))
-  }, [callId, mic.muted, mic.deaf])
+    if (socket.current?.readyState === 1) socket.current.send(JSON.stringify({ t: 'voice', channelId: callId, ...media }))
+  }, [callId, media.muted, media.deaf, media.camera])
 
   const shared = channels.filter((c) => !c.direct)
   /** The teams you run. */
@@ -266,7 +266,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           </header>
           <div className="scroll">
             {view === 'team' ? <Sidebar categories={categories} channels={shared} admin={!!user.admin} current={channel?.id} callId={callId}
-              unread={unread} inside={inside} live={talking} muted={presence.muted} deaf={presence.deaf} topics={presence.topics} onTopic={(channel) => setEditing({ kind: 'topic', channel })} onOpen={open} onChat={showChat} onLayout={reorder}
+              unread={unread} inside={inside} live={talking} muted={presence.muted} deaf={presence.deaf} cameras={presence.cameras} topics={presence.topics} onTopic={(channel) => setEditing({ kind: 'topic', channel })} onOpen={open} onChat={showChat} onLayout={reorder}
               onEdit={(c) => setEditing({ kind: 'channel', channel: c, categoryId: c.categoryId })}
               onAdd={(categoryId) => setEditing({ kind: 'channel', categoryId })}
               onEditCategory={(category) => setEditing({ kind: 'category', category })} />
@@ -317,7 +317,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
         )}
         {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} visible={channel?.id === callId && !(chatOpen && narrow())} // On a phone the chat takes the screen.
-          onShow={() => { setCurrent(callId); setRoomChat(null) }} onLeave={leave} onPeople={setTalking} onMic={setMic} deafened={presence.deaf} moderate={!!call?.manage}
+          onShow={() => { setCurrent(callId); setRoomChat(null) }} onLeave={leave} onPeople={setTalking} onMedia={setMedia} deafened={presence.deaf} moderate={!!call?.manage}
           rooms={shared.filter((c) => c.type === 'voice' && c.id !== callId && (user.admin || c.manage))} />}
       </main>
       {people[kind] && <aside aria-label="Miembros">

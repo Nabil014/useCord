@@ -13,6 +13,7 @@
     "start": "node --env-file=.env server/index.ts",
     "dev:server": "node --env-file=.env --watch server/index.ts",
     "dev:web": "vite",
+    "tailscale": "vite build && node --env-file=.env scripts/tailscale.ts",
     "test": "node --test test/*.test.ts",
     "test:e2e": "node --env-file=.env test/e2e.ts",
     "typecheck": "tsc --noEmit",
@@ -21,6 +22,8 @@
   },
   "dependencies": {
     "@fontsource-variable/onest": "^6.0.0",
+    "@livekit/track-processors": "^0.9.1",
+    "@mediapipe/tasks-vision": "0.10.14",
     "express": "^5.3.0",
     "livekit-client": "^2.26.3",
     "livekit-server-sdk": "^2.21.0",

@@ -1,0 +1,9 @@
+# Sharing over Tailscale, on top of compose.yml. Used by `npm run tailscale` (deploy/TAILSCALE.md).
+# Media is reachable only through the Tailscale address, never the local network or the internet.
+services:
+  livekit:
+    command: --config /etc/livekit.yaml --node-ip ${TAILSCALE_IP:?usa npm run tailscale}
+    ports: !override
+      - "127.0.0.1:7880:7880" # Signalling: Tailscale Serve puts HTTPS in front of it.
+      - "${TAILSCALE_IP}:7881:7881"
+      - "${TAILSCALE_IP}:7882:7882/udp"

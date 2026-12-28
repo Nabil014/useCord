@@ -211,12 +211,17 @@ progress { accent-color: var(--accent); }
 .tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tile .mirror { transform: scaleX(-1); }
 .tile .avatar { width: min(44cqh, 132px); height: min(44cqh, 132px); font-size: min(19cqh, 58px); }
-.tile.speaking::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--live); border-radius: 10px; }
+.tile .focus { position: absolute; inset: 0; z-index: 1; display: flex; justify-content: flex-end; align-items: flex-start; padding: 8px; background: none; border: 0; border-radius: 10px; }
+.tile .focus span { display: grid; padding: 6px; border-radius: 7px; background: var(--rail); color: var(--text); opacity: 0; }
+.tile .focus:hover span, .tile .focus:focus-visible span, .tile .focus[aria-pressed=true] span { opacity: 1; }
+.tile.speaking::after { pointer-events: none; content: ""; position: absolute; inset: 0; border: 2px solid var(--live); border-radius: 10px; }
 .grid.strip { flex: 0 0 96px; flex-wrap: nowrap; }
 .strip .tile { width: auto; flex: 0 1 170px; aspect-ratio: auto; height: 96px; }
 figcaption { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); display: flex; align-items: center; gap: 6px; background: var(--rail); border-radius: 7px; padding: 4px 9px; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strip figcaption { left: 5px; bottom: 5px; max-width: calc(100% - 10px); padding: 1px 6px; font-size: 12px; }
 .muted { display: grid; color: var(--bad); }
+.stage.focused .tile { width: 100%; height: 100%; aspect-ratio: auto; }
+.stage.focused video { object-fit: contain; }
 .stage { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; }
 /* As big as fits with the video's own shape, so there are no black bars around it. */
 .screen { position: relative; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); background: #000; border-radius: 10px; overflow: hidden; }
@@ -267,6 +272,10 @@ main > .call:not(.docked) ~ .chat, main > .chat ~ .call:not(.docked) { flex: 1 1
 /* Dialogs */
 dialog { margin: auto; width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 0; border-radius: 12px; background: var(--main); color: var(--text); padding: 22px; box-shadow: 0 12px 48px #000c; }
 dialog::backdrop { background: #000b; }
+dialog.camera { width: min(520px, calc(100vw - 32px)); }
+.preview { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; display: grid; place-items: center; }
+.preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.preview p { position: relative; color: var(--dim); font-size: 14px; }
 dialog form { display: grid; gap: 14px; }
 dialog h2 { font-size: 20px; overflow-wrap: anywhere; }
 dialog label { display: grid; gap: 7px; font-size: 14px; font-weight: 600; color: var(--dim); }

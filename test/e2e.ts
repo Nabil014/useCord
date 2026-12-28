@@ -188,11 +188,60 @@ try {
   step('borrar un canal')
 
   for (const p of [ana, beto, caro]) await t.join(p)
-  for (const p of [ana, beto]) await p.getByRole('button', { name: 'Encender cámara' }).click()
+  // The preview sends nothing: cancelling leaves the camera off.
+  await ana.getByRole('button', { name: 'Encender cámara' }).click()
+  await playing(ana, 'dialog.camera video')
+  if (shots) await ana.screenshot({ path: join(shots, 'modal.png') })
+  assert.equal(await beto.locator('.call video').count(), 0)
+  await ana.getByRole('button', { name: 'Cancelar' }).click()
+  await ana.getByRole('button', { name: 'Encender cámara' }).waitFor()
+  for (const p of [ana, beto]) {
+    await p.getByRole('button', { name: 'Encender cámara' }).click()
+    await p.getByRole('button', { name: 'Activar cámara' }).click()
+  }
   await playing(ana, '.tile:nth-child(2) video, .tile:nth-child(3) video')
   await playing(beto, '.tile:nth-child(2) video, .tile:nth-child(3) video')
   await ana.waitForFunction(() => [...document.querySelectorAll('audio')].some((a) => a.srcObject && !a.paused))
   step('voz y cámaras en los dos sentidos')
+
+  // The camera shows in the channel list.
+  await beto.getByRole('list', { name: 'En Sala principal' }).getByRole('listitem').filter({ hasText: 'Ana' }).getByRole('img', { name: 'Cámara encendida' }).waitFor()
+  // Blur: on a live camera, then from the start after turning it off and on. Nothing is fetched from outside.
+  const outside: string[] = []
+  ana.on('request', (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith(t.base)) outside.push(r.url()) })
+  const own = '.tile:has(video.mirror) video'
+  await ana.getByRole('button', { name: 'Desenfocar fondo' }).click()
+  await ana.getByRole('button', { name: 'Quitar desenfoque' }).and(ana.locator(':enabled')).waitFor()
+  await playing(ana, own)
+  await playing(beto, '.tile:nth-child(2) video, .tile:nth-child(3) video')
+  await ana.getByRole('button', { name: 'Apagar cámara' }).click()
+  await ana.getByRole('button', { name: 'Encender cámara' }).click()
+  await ana.getByRole('button', { name: 'Activar cámara' }).click()
+  await playing(ana, own)
+  if (shots) await ana.screenshot({ path: join(shots, 'desenfoque.png') })
+  // Chosen in the preview, both ways.
+  for (const blurred of [false, true]) {
+    await ana.getByRole('button', { name: 'Apagar cámara' }).click()
+    await ana.getByRole('button', { name: 'Encender cámara' }).click()
+    await ana.getByRole('checkbox', { name: 'Desenfocar fondo' }).setChecked(blurred)
+    await playing(ana, 'dialog.camera video')
+    await ana.getByRole('button', { name: 'Activar cámara' }).click()
+    await playing(ana, own)
+    await ana.getByRole('button', { name: blurred ? 'Quitar desenfoque' : 'Desenfocar fondo' }).waitFor()
+  }
+  await ana.getByRole('button', { name: 'Quitar desenfoque' }).click()
+  await ana.getByRole('button', { name: 'Desenfocar fondo' }).and(ana.locator(':enabled')).waitFor()
+  await playing(ana, own)
+  assert.deepEqual(outside, [])
+  assert.equal(await ana.getByRole('alert').count(), 0)
+  step('desenfocar el fondo')
+  await ana.getByRole('button', { name: 'Enfocar a Beto' }).click()
+  await playing(ana, '.stage.focused video')
+  assert.equal(await ana.locator('.grid.strip .tile').count(), 2)
+  if (shots) await ana.screenshot({ path: join(shots, 'foco.png') })
+  await ana.getByRole('button', { name: 'Quitar foco de Beto' }).click()
+  await ana.locator('.stage').waitFor({ state: 'detached' })
+  step('hacer foco en una cámara')
   // What a person has heard since last asked.
   const heard = async (page: typeof ana, name: string) => {
     await page.waitForFunction((n) => (window as unknown as { sounds: string[] }).sounds.includes(n), name)

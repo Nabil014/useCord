@@ -1,10 +1,12 @@
 import {
   ConnectionState, DisconnectReason, Room, RoomEvent, Track, VideoPreset, VideoPresets,
-  type LocalTrack, type Participant, type RemoteTrack,
+  type LocalTrack, type LocalVideoTrack, type Participant, type RemoteTrack,
 } from 'livekit-client'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Channel } from '../shared/schema.ts'
 import { api, messageOf } from './api.ts'
+import { blurProcessor, canBlur } from './blur.ts'
+import { CameraDialog } from './CameraDialog.tsx'
 import { applyVolume, DevicesDialog, keyName, PeopleDialog, type PushToTalk } from './CallDialogs.tsx'
 import { Icon } from './Icon.tsx'
 import { keepOrder, promote, tileWidth } from './layout.ts'
@@ -54,7 +56,7 @@ function Media({ track, muted, className }: { track: LocalTrack | RemoteTrack; m
     : <video ref={ref as React.RefObject<HTMLVideoElement>} className={className} autoPlay playsInline muted={muted} />
 }
 
-function Tile({ participant: p, local, deaf }: { participant: Participant; local: boolean; deaf: boolean }) {
+function Tile({ participant: p, local, deaf, focused, onFocus }: { participant: Participant; local: boolean; deaf: boolean; focused: boolean; onFocus: () => void }) {
   const camera = p.getTrackPublication(Camera)
   const mic = p.getTrackPublication(Microphone)
   const on = camera && !camera.isMuted
@@ -63,6 +65,7 @@ function Tile({ participant: p, local, deaf }: { participant: Participant; local
     <figure className={'tile' + (p.isSpeaking ? ' speaking' : '')} style={personStyle(p.identity)}>
       {on && camera.track ? <Media track={camera.track as RemoteTrack} muted className={local ? 'mirror' : ''} /> : <Avatar id={p.identity} name={name} />}
       <figcaption>{(!mic || mic.isMuted) && <span className="muted" role="img" aria-label="Sin micro"><Icon name="micOff" size={15} /></span>}{deaf && <span className="muted" role="img" aria-label="Ensordecido"><Icon name="deaf" size={15} /></span>}{name}{local && ' (tú)'}</figcaption>
+      {(on || focused) && <button className="focus" {...named(focused ? `Quitar foco de ${name}` : `Enfocar a ${name}`)} aria-pressed={focused} onClick={onFocus}><span><Icon name={focused ? 'close' : 'full'} size={16} /></span></button>}
     </figure>
   )
 }
@@ -118,8 +121,8 @@ interface CallProps {
   channelId: string; name: string; visible: boolean; onShow: () => void; onLeave: (message?: string) => void
   /** Who is talking, muted or sharing, for the channel list. */
   onPeople: (people: Record<string, Live>) => void
-  /** Your own microphone and sound, for those outside the room. */
-  onMic: (mic: { muted: boolean; deaf: boolean }) => void
+  /** Your own microphone, sound and camera, for those outside the room. */
+  onMedia: (media: { muted: boolean; deaf: boolean; camera: boolean }) => void
   /** Who has their sound off. */
   deafened: string[]
   /** Administrators moderate, except in private calls. */
@@ -131,7 +134,7 @@ interface CallProps {
 const saved = (kind: MediaDeviceKind): string | undefined => localStorage[kind] || undefined
 const savedPtt = (): PushToTalk => ({ enabled: localStorage.ptt === '1', key: localStorage.pttKey || 'Space' })
 
-export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMic, deafened, moderate, rooms }: CallProps) {
+export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMedia, deafened, moderate, rooms }: CallProps) {
   // Dynacast stops sending the sizes nobody watches; adaptiveStream asks for the size each tile needs.
   const room = useMemo(() => new Room({
     adaptiveStream: { pixelDensity: 'screen' },
@@ -148,13 +151,17 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMi
   const [preset, setPreset] = useState<Preset>(() => (isPreset(localStorage.screen ?? '') ? localStorage.screen as Preset : 'game'))
   const [screenId, setScreenId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [focusId, setFocusId] = useState<string | null>(null)
+  const [blur, setBlur] = useState(() => localStorage.blur === '1')
+  const [blurs, setBlurs] = useState(false)
+  useEffect(() => { canBlur().then(setBlurs) }, [])
   const [busy, setBusy] = useState(false)
   const [area, setArea] = useState({ width: 1, height: 1 })
   const grid = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null)
   const lastSpoke = useRef<Record<string, number>>({})
   const firstPage = useRef(perPage)
   const [ptt, setPtt] = useState(savedPtt)
-  const [dialog, setDialog] = useState<'devices' | 'people' | null>(null)
+  const [dialog, setDialog] = useState<'devices' | 'people' | 'camera' | null>(null)
   const [joined, setJoined] = useState(false)
   /** The microphone was opened, or couldn't be: from here on, off means muted. */
   const [tried, setTried] = useState(false)
@@ -244,29 +251,35 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMi
   const screens = everyone.filter((p) => p.getTrackPublication(ScreenShare))
   const shown = screens.find((p) => p.identity === screenId) ?? screens[0]
   const screenPub = shown?.getTrackPublication(ScreenShare)
-  const tiles = shown ? Math.min(perPage, 6) : perPage
+  // Someone you focus takes the big space, over any shared screen; the rest stay in a strip.
+  const focused = everyone.find((p) => p.identity === focusId)
+  useEffect(() => { if (focusId && !focused) setFocusId(null) })
+  const others = focused ? everyone.filter((p) => p !== focused) : everyone
+  const staged = !!(focused || shown)
+  const tiles = staged ? Math.min(perPage, 6) : perPage
   firstPage.current = tiles - 1 // You always have the first tile.
-  const pages = Math.max(1, Math.ceil(everyone.length / tiles))
+  const pages = Math.max(1, Math.ceil(others.length / tiles))
   const at = Math.min(page, pages - 1)
-  const onPage = everyone.slice(at * tiles, (at + 1) * tiles)
+  const onPage = others.slice(at * tiles, (at + 1) * tiles)
 
   useEffect(() => { for (const p of room.remoteParticipants.values()) applyVolume(p) })
 
   const people = JSON.stringify(Object.fromEntries(everyone.filter((p) => p.identity).map((p): [string, Live] => [p.identity,
-    { muted: !p.isMicrophoneEnabled, speaking: p.isSpeaking, sharing: !!p.getTrackPublication(ScreenShare) }])))
+    { muted: !p.isMicrophoneEnabled, camera: p.isCameraEnabled, speaking: p.isSpeaking, sharing: !!p.getTrackPublication(ScreenShare) }])))
   useEffect(() => onPeople(JSON.parse(people)), [people])
   // With push to talk the microphone is closed most of the time: that isn't being muted.
   const muted = deaf || (tried && !ptt.enabled && !room.localParticipant.isMicrophoneEnabled)
-  useEffect(() => onMic({ muted, deaf }), [muted, deaf])
+  const camera = room.localParticipant.isCameraEnabled
+  useEffect(() => onMedia({ muted, deaf, camera }), [muted, deaf, camera])
 
-  // Everyone's microphone, the cameras on this page, and the one screen being watched.
+  // Everyone's microphone, the cameras on this page or in focus, and the one screen being watched.
   useEffect(() => {
-    const cameras = new Set(visible ? onPage.map((p) => p.identity) : [])
+    const cameras = new Set(visible ? [...onPage, ...(focused ? [focused] : [])].map((p) => p.identity) : [])
     for (const p of room.remoteParticipants.values()) {
       for (const pub of p.trackPublications.values()) {
         const watching = p.identity === shown?.identity
         const want = pub.source === Camera ? cameras.has(p.identity)
-          : pub.source === ScreenShare ? visible && watching
+          : pub.source === ScreenShare ? visible && watching && !focused
             : pub.source === ScreenShareAudio ? watching : true
         if (pub.isDesired !== want) pub.setSubscribed(want)
       }
@@ -295,6 +308,26 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMi
 
   const me = room.localParticipant
   const sharing = me.isScreenShareEnabled
+  // Turning it on goes through a preview; turning it off drops the track, so the next one starts clean.
+  const toggleCamera = () => {
+    if (!me.isCameraEnabled) return setDialog('camera')
+    act(async () => me.unpublishTrack(me.getTrackPublication(Camera)!.track as LocalVideoTrack), 'la cámara')
+  }
+  const startCamera = async (track: LocalVideoTrack, blurred: boolean) => {
+    await me.publishTrack(track)
+    localStorage.blur = blurred ? '1' : ''
+    setBlur(blurred)
+    refresh((n) => n + 1)
+  }
+  const toggleBlur = () => act(async () => {
+    const track = me.getTrackPublication(Camera)?.track as LocalVideoTrack | undefined
+    if (track && me.isCameraEnabled) {
+      if (blur) await track.stopProcessor()
+      else await track.setProcessor(await blurProcessor())
+    }
+    localStorage.blur = blur ? '' : '1'
+    setBlur(!blur)
+  }, 'el desenfoque')
   const share = async () => {
     if (sharing) return me.setScreenShareEnabled(false)
     const q = SCREEN[preset]
@@ -337,6 +370,8 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMi
   }, 'el micrófono')
 
   const state = room.state
+  const tile = (p: Participant) => <Tile key={p.identity} participant={p} local={p === me} deaf={p === me ? deaf : deafened.includes(p.identity)}
+    focused={p === focused} onFocus={() => setFocusId(p === focused ? null : p.identity)} />
   const audio = [...room.remoteParticipants.values()].flatMap((p) => [...p.trackPublications.values()]).filter((t) => t.kind === 'audio' && t.track)
   const controls = (
     <div className="controls">
@@ -352,9 +387,12 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMi
         <Icon name={deaf ? 'deaf' : 'headphones'} size={23} />
       </button>
       {visible && <>
-        <button className={me.isCameraEnabled ? 'on' : ''} {...named(me.isCameraEnabled ? 'Apagar cámara' : 'Encender cámara')} disabled={busy} onClick={() => act(() => me.setCameraEnabled(!me.isCameraEnabled), 'la cámara')}>
+        <button className={me.isCameraEnabled ? 'on' : ''} {...named(me.isCameraEnabled ? 'Apagar cámara' : 'Encender cámara')} disabled={busy} onClick={toggleCamera}>
           <Icon name="cam" size={23} />
         </button>
+        {blurs && <button className={blur ? 'on' : ''} {...named(blur ? 'Quitar desenfoque' : 'Desenfocar fondo')} disabled={busy} onClick={toggleBlur}>
+          <Icon name="blur" size={23} />
+        </button>}
         <span className="share">
           <button className={sharing ? 'on' : ''} {...named(sharing ? 'Dejar de compartir' : 'Compartir pantalla')} disabled={busy} onClick={() => act(share, 'la pantalla')}><Icon name="screen" size={23} /></button>
           <select aria-label="Calidad de la pantalla compartida" value={preset} disabled={sharing} onChange={(e) => { if (isPreset(e.target.value)) setPreset(e.target.value); localStorage.screen = e.target.value }}>
@@ -377,8 +415,9 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMi
       {!room.canPlaybackAudio && <button className="primary" onClick={() => room.startAudio()}>Activar el sonido</button>}
       {!visible && <button className="back" onClick={onShow}><Icon name="bars" /><span>En llamada: {name}</span></button>}
       {visible && state !== ConnectionState.Connected && <p className="status" role="status">{state === ConnectionState.Reconnecting ? 'Reconectando la llamada…' : 'Conectando…'}</p>}
-      <div className={'view' + (shown ? ' sharing' : '')} hidden={!visible}>
-      {visible && shown && (
+      <div className={'view' + (staged ? ' sharing' : '')} hidden={!visible}>
+      {visible && focused && <div className="stage focused">{tile(focused)}</div>}
+      {visible && !focused && shown && (
         <div className="stage" ref={stage}>
           <Screen key={screenPub?.trackSid} track={screenPub?.track as RemoteTrack | undefined}>
           <div className="stage-bar">
@@ -392,9 +431,9 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMi
           </Screen>
         </div>
       )}
-      <div className={'grid' + (shown ? ' strip' : '')} ref={grid}
+      <div className={'grid' + (staged ? ' strip' : '')} ref={grid} hidden={!onPage.length}
         style={{ '--cols': onPage.length, '--tile': tileWidth(onPage.length, area.width, area.height) + 'px' } as CSSProperties}>
-        {visible && onPage.map((p) => <Tile key={p.identity} participant={p} local={p === me} deaf={p === me ? deaf : deafened.includes(p.identity)} />)}
+        {visible && onPage.map(tile)}
       </div>
       </div>
       {visible && <div className="pager">
@@ -405,6 +444,7 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMi
         </select></label>
       </div>}
       {controls}
+      {visible && dialog === 'camera' && <CameraDialog room={room} blurs={blurs} initialBlur={blur} onStart={startCamera} onClose={() => setDialog(null)} />}
       {visible && dialog === 'devices' && <DevicesDialog room={room} ptt={ptt} onPtt={changePtt} onClose={() => setDialog(null)} />}
       {visible && dialog === 'people' && <PeopleDialog people={everyone} me={me} channelId={channelId} moderate={moderate} rooms={rooms} onClose={() => setDialog(null)} />}
     </div>

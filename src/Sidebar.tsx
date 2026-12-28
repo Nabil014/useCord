@@ -5,7 +5,7 @@ import { Icon } from './Icon.tsx'
 import { Avatar, ShowProfile } from './Person.tsx'
 
 /** What the call you are in knows about each person. */
-export interface Live { muted: boolean; speaking: boolean; sharing: boolean }
+export interface Live { muted: boolean; camera: boolean; speaking: boolean; sharing: boolean }
 
 const closedBefore = (): string[] => { try { return JSON.parse(localStorage.collapsed ?? '[]') } catch { return [] } }
 
@@ -28,15 +28,15 @@ interface Props {
   unread: Record<string, Unread>; inside: (channelId: string) => Member[]
   /** By person, only for the room you are in. */
   live: Record<string, Live>
-  /** Microphone or sound off, in any room you can see. */
-  muted: string[]; deaf: string[]
+  /** Microphone or sound off, or camera on, in any room you can see. */
+  muted: string[]; deaf: string[]; cameras: string[]
   /** Each voice room's status, which whoever is inside can change. */
   topics: Record<string, string>; onTopic: (c: Channel) => void
   onOpen: (c: Channel) => void; onChat: (c: Channel) => void; onEdit: (c: Channel) => void; onAdd: (categoryId: string | null) => void
   onEditCategory: (g: Category) => void; onLayout: (layout: Layout) => void
 }
 
-export function Sidebar({ categories, channels, admin, current, callId, unread, inside, live, muted, deaf, topics, onTopic, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
+export function Sidebar({ categories, channels, admin, current, callId, unread, inside, live, muted, deaf, cameras, topics, onTopic, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
   const show = useContext(ShowProfile)
   const [closed, setClosed] = useState(closedBefore)
   const toggle = (id: string) => setClosed((list) => {
@@ -89,6 +89,7 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
                 <Avatar id={m.id} name={m.name} /><span className="name">{m.name}</span>
               </button>
               {now?.sharing && <b className="on-air">En vivo</b>}
+              {(now ? now.camera : cameras.includes(m.id)) && <span role="img" aria-label="Cámara encendida" title="Cámara encendida"><Icon name="cam" size={16} /></span>}
               {(now ? now.muted : muted.includes(m.id)) && <span role="img" aria-label="Sin micro" title="Sin micro"><Icon name="micOff" size={16} /></span>}
               {deaf.includes(m.id) && <span role="img" aria-label="Ensordecido" title="Ensordecido"><Icon name="deaf" size={16} /></span>}
             </li>

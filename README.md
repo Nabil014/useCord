@@ -26,6 +26,8 @@ npm start          # http://localhost:3000
 
 En el primer arranque la terminal muestra una invitación. Entra en la web, elige «Tengo una invitación» y úsala: esa cuenta es la administradora.
 
+Para que otras personas lo prueben sin servidor, con Tailscale: [deploy/TAILSCALE.md](deploy/TAILSCALE.md).
+
 Para desarrollar con recarga automática, en dos terminales: `npm run dev:server` y `npm run dev:web` (http://localhost:5173).
 
 Cada persona tiene su propia base de datos en `data/` y su propio `.env`. Ninguno de los dos se sube al repositorio.
@@ -111,6 +113,13 @@ Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, *
 - Silenciar, mover y sacar es de administradores. No es un veto: la persona puede volver a activar el micrófono o entrar.
 - Las llamadas privadas usan la conversación `direct` como sala. No tienen moderador.
 - Cualquier miembro puede abrir una sala temporal (pública); se borra tras un minuto vacía.
+
+## Cámaras
+
+- **Antes de encender:** un diálogo muestra la vista previa, deja elegir cámara y desenfoque, y nada se envía hasta «Activar cámara».
+- **Desenfocar el fondo:** en ese diálogo o con el botón junto al de la cámara; se recuerda en ese navegador. Se procesa en el equipo de cada persona (`src/blur.ts`), y el motor y el modelo (`public/mediapipe/`) salen de nuestro servidor, no de un CDN. Si el navegador no lo soporta, el botón no aparece. Si falla al encender la cámara, la cámara no se publica.
+- **Foco:** pulsa una cámara para verla en grande, también por encima de una pantalla compartida. Solo cambia tu vista; pulsa otra vez para volver.
+- La lista de canales muestra quién tiene la cámara encendida.
 
 ## Chat de las salas
 

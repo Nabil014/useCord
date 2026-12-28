@@ -91,7 +91,10 @@ try {
   for (const p of [ana, beto]) await t.join(p)
 
   if (what === 'crowd') {
-    for (const p of [ana, beto]) await p.getByRole('button', { name: 'Encender cámara' }).click()
+    for (const p of [ana, beto]) {
+      await p.getByRole('button', { name: 'Encender cámara' }).click()
+      await p.getByRole('button', { name: 'Activar cámara' }).click()
+    }
     stops.push(crowd(room, ['--video-publishers', '98']))
     await ana.getByText('100 en la sala').waitFor({ timeout: 45_000 })
     const full = () => ana.waitForFunction(() => {

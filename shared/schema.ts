@@ -69,7 +69,7 @@ export const upload = z.object({ name: z.string().default('archivo') })
 export const byId = z.object({ id })
 export const byMessage = z.object({ id: z.coerce.number('Identificador no válido.').int().positive() })
 /** Which room you are in, and whether your microphone and your sound are off there. */
-export const clientEvent = z.object({ t: z.literal('voice'), channelId: id.nullable(), muted: z.boolean().default(false), deaf: z.boolean().default(false) })
+export const clientEvent = z.object({ t: z.literal('voice'), channelId: id.nullable(), muted: z.boolean().default(false), deaf: z.boolean().default(false), camera: z.boolean().default(false) })
 
 export type ChannelType = z.infer<typeof channelType>
 export type ClientEvent = z.infer<typeof clientEvent>
@@ -105,8 +105,8 @@ export type SearchResult = Message
 export const serverUpdate = named.extend({ photo: z.base64('Imagen no válida.').nullable().optional() })
 export interface ServerProfile { name: string; avatar: number }
 export interface Me { server: ServerProfile; user: User & { twoStep: number }; channels: Channel[]; categories: Category[]; roles: Role[]; positions: Position[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
-/** `muted`, `deaf` and `topics` (each room's status) only cover rooms you can see. */
-export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; topics: Record<string, string> }
+/** `muted`, `deaf`, `cameras` and `topics` (each room's status) only cover rooms you can see. */
+export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; cameras: string[]; topics: Record<string, string> }
 export type ServerEvent =
   | Presence
   | { t: 'server'; server: ServerProfile }

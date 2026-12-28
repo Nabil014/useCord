@@ -21,8 +21,8 @@ export async function start(args: string[] = []) {
     '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', ...args] })
   const errors: string[] = [], logs: string[] = [], pages: Page[] = []
 
-  async function person(name: string, invite: string, width = 1440, height = 900) {
-    const context = await browser.newContext({ viewport: { width, height } })
+  async function person(name: string, invite: string, width = 1440, height = 900, using = browser) {
+    const context = await using.newContext({ viewport: { width, height } })
     await context.grantPermissions(['camera', 'microphone'])
     // Keeps every connection, so tests can read what is really sent and received.
     await context.addInitScript(() => {

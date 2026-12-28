@@ -113,6 +113,7 @@ try {
     await page.getByRole('button', { name: /Sala principal/ }).first().click()
     await page.getByRole('button', { name: 'Silenciar' }).waitFor()
     await page.getByRole('button', { name: 'Encender cámara' }).click()
+    await page.getByRole('button', { name: 'Activar cámara' }).click()
   }
   for (const page of [ana, beto]) await playing(page, '.tile:nth-child(2) video, .tile:nth-child(3) video')
   const route = await beto.evaluate(async () => {

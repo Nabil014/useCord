@@ -94,6 +94,8 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 - [ ] 32. Beta con un equipo, luego 30 personas y después toda la empresa (ver `deploy/BETA.md`)
 
 ## Después: escritorio
+Alternativa en estudio: una app nativa y el servidor en Rust, con sus tareas en [PLAN-RUST.md](PLAN-RUST.md). La etapa A decide entre esa opción y la de abajo.
+
 Tauri 2 con atajos globales, bandeja del sistema y notificaciones nativas. Queda por probar si comparte pantalla en Mac; si falla, esa parte se hace en Rust con el SDK de LiveKit. La firma va al final.
 
 ## Fuera de esta versión
