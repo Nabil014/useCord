@@ -116,8 +116,8 @@ Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, *
 
 ## Cámaras
 
-- **Antes de encender:** un diálogo muestra la vista previa, deja elegir cámara y desenfoque, y nada se envía hasta «Activar cámara».
-- **Desenfocar el fondo:** en ese diálogo o con el botón junto al de la cámara; se recuerda en ese navegador. Se procesa en el equipo de cada persona (`src/blur.ts`), y el motor y el modelo (`public/mediapipe/`) salen de nuestro servidor, no de un CDN. Si el navegador no lo soporta, el botón no aparece. Si falla al encender la cámara, la cámara no se publica.
+- **Vista previa:** se abre al encender la cámara, o desde la flecha junto a su botón («Vista previa de la cámara»). Deja elegir cámara y fondo (sin desenfoque, suave o fuerte), y nada se envía hasta confirmar.
+- **Desenfocar el fondo:** en la vista previa o en el menú de la flecha; se recuerda en ese navegador. Se procesa en el equipo de cada persona (`src/blur.ts`), y el motor y el modelo (`public/mediapipe/`) salen de nuestro servidor, no de un CDN. Si el navegador no lo soporta, la opción no aparece. Si falla al encender la cámara, la cámara no se publica.
 - **Foco:** pulsa una cámara para verla en grande, también por encima de una pantalla compartida. Solo cambia tu vista; pulsa otra vez para volver.
 - La lista de canales muestra quién tiene la cámara encendida.
 

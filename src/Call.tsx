@@ -5,7 +5,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Channel } from '../shared/schema.ts'
 import { api, messageOf } from './api.ts'
-import { blurProcessor, canBlur } from './blur.ts'
+import { BLUR, blurProcessor, canBlur } from './blur.ts'
 import { CameraDialog } from './CameraDialog.tsx'
 import { applyVolume, DevicesDialog, keyName, PeopleDialog, type PushToTalk } from './CallDialogs.tsx'
 import { Icon } from './Icon.tsx'
@@ -153,7 +153,9 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, entr
   const [screenId, setScreenId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [focusId, setFocusId] = useState<string | null>(null)
-  const [blur, setBlur] = useState(() => localStorage.blur === '1')
+  const [blur, setBlur] = useState(() => Number(localStorage.backgroundBlur) || BLUR.none)
+  const [menu, setMenu] = useState(false)
+  const cameraMenu = useRef<HTMLSpanElement>(null)
   const [blurs, setBlurs] = useState(false)
   useEffect(() => { canBlur().then(setBlurs) }, [])
   const [busy, setBusy] = useState(false)
@@ -314,21 +316,35 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, entr
     if (!me.isCameraEnabled) return setDialog('camera')
     act(async () => me.unpublishTrack(me.getTrackPublication(Camera)!.track as LocalVideoTrack), 'la cámara')
   }
-  const startCamera = async (track: LocalVideoTrack, blurred: boolean) => {
+  const saveBlur = (radius: number) => {
+    localStorage.backgroundBlur = radius
+    setBlur(radius)
+  }
+  const startCamera = async (track: LocalVideoTrack, radius: number) => {
+    const old = me.getTrackPublication(Camera)?.track as LocalVideoTrack | undefined
+    if (old) await me.unpublishTrack(old)
     await me.publishTrack(track)
-    localStorage.blur = blurred ? '1' : ''
-    setBlur(blurred)
+    saveBlur(radius)
     refresh((n) => n + 1)
   }
+  // From the menu, on the camera that is already on; off, it is only remembered for the next time.
   const toggleBlur = () => act(async () => {
+    const next = blur ? BLUR.none : BLUR.strong
     const track = me.getTrackPublication(Camera)?.track as LocalVideoTrack | undefined
-    if (track && me.isCameraEnabled) {
-      if (blur) await track.stopProcessor()
-      else await track.setProcessor(await blurProcessor())
+    if (track) {
+      if (next) await track.setProcessor(await blurProcessor(next))
+      else await track.stopProcessor()
     }
-    localStorage.blur = blur ? '' : '1'
-    setBlur(!blur)
+    saveBlur(next)
   }, 'el desenfoque')
+  useEffect(() => {
+    if (!menu) return
+    const outside = (e: PointerEvent) => { if (!cameraMenu.current?.contains(e.target as Node)) setMenu(false) }
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false) }
+    addEventListener('pointerdown', outside)
+    addEventListener('keydown', escape)
+    return () => { removeEventListener('pointerdown', outside); removeEventListener('keydown', escape) }
+  }, [menu])
   const share = async () => {
     if (sharing) return me.setScreenShareEnabled(false)
     const q = SCREEN[preset]
@@ -388,12 +404,18 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, entr
         <Icon name={deaf ? 'deaf' : 'headphones'} size={23} />
       </button>
       {visible && <>
-        <button className={me.isCameraEnabled ? 'on' : ''} {...named(me.isCameraEnabled ? 'Apagar cámara' : 'Encender cámara')} disabled={busy} onClick={toggleCamera}>
-          <Icon name="cam" size={23} />
-        </button>
-        {blurs && <button className={blur ? 'on' : ''} {...named(blur ? 'Quitar desenfoque' : 'Desenfocar fondo')} disabled={busy} onClick={toggleBlur}>
-          <Icon name="blur" size={23} />
-        </button>}
+        <span className="cam" ref={cameraMenu}>
+          <button className={me.isCameraEnabled ? 'on' : ''} {...named(me.isCameraEnabled ? 'Apagar cámara' : 'Encender cámara')} disabled={busy} onClick={toggleCamera}>
+            <Icon name="cam" size={23} />
+          </button>
+          <button className="more" {...named('Opciones de cámara')} aria-expanded={menu} disabled={busy} onClick={() => setMenu(!menu)}>
+            <Icon name="down" size={14} />
+          </button>
+          {menu && <span className="menu">
+            <button onClick={() => { setMenu(false); setDialog('camera') }}>Vista previa de la cámara</button>
+            {blurs && <label><input type="checkbox" checked={!!blur} onChange={toggleBlur} />Desenfocar fondo</label>}
+          </span>}
+        </span>
         <span className="share">
           <button className={sharing ? 'on' : ''} {...named(sharing ? 'Dejar de compartir' : 'Compartir pantalla')} disabled={busy} onClick={() => act(share, 'la pantalla')}><Icon name="screen" size={23} /></button>
           <select aria-label="Calidad de la pantalla compartida" value={preset} disabled={sharing} onChange={(e) => { if (isPreset(e.target.value)) setPreset(e.target.value); localStorage.screen = e.target.value }}>
@@ -445,7 +467,7 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, entr
         </select></label>
       </div>}
       {controls}
-      {visible && dialog === 'camera' && <CameraDialog room={room} blurs={blurs} initialBlur={blur} onStart={startCamera} onClose={() => setDialog(null)} />}
+      {visible && dialog === 'camera' && <CameraDialog room={room} live={me.isCameraEnabled} blurs={blurs} initialBlur={blur} onStart={startCamera} onClose={() => setDialog(null)} />}
       {visible && dialog === 'devices' && <DevicesDialog room={room} ptt={ptt} onPtt={changePtt} onClose={() => setDialog(null)} />}
       {visible && dialog === 'people' && <PeopleDialog people={everyone} me={me} channelId={channelId} moderate={moderate} rooms={rooms} onClose={() => setDialog(null)} />}
     </div>

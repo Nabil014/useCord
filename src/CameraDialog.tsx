@@ -1,15 +1,17 @@
-// What opens before your camera turns on: you see yourself, and nobody else does until you confirm.
+// Your camera as others will see it, before turning it on or changing it: nothing is sent until you confirm.
 import type { LocalVideoTrack, Room } from 'livekit-client'
 import { useEffect, useRef, useState } from 'react'
 import { messageOf } from './api.ts'
-import { blurProcessor } from './blur.ts'
+import { BLUR, blurProcessor } from './blur.ts'
 
-export function CameraDialog({ room, blurs, initialBlur, onStart, onClose }: {
+export function CameraDialog({ room, live, blurs, initialBlur, onStart, onClose }: {
   room: Room
+  /** The camera is already on: confirming replaces what is being sent. */
+  live: boolean
   /** Whether this browser can blur. */
-  blurs: boolean; initialBlur: boolean
+  blurs: boolean; initialBlur: number
   /** Publishes the very track you were looking at. */
-  onStart: (track: LocalVideoTrack, blur: boolean) => Promise<unknown>; onClose: () => void
+  onStart: (track: LocalVideoTrack, blur: number) => Promise<unknown>; onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null), video = useRef<HTMLVideoElement>(null)
   const [chosen, setChosen] = useState<string>(localStorage.videoinput ?? '')
@@ -21,7 +23,7 @@ export function CameraDialog({ room, blurs, initialBlur, onStart, onClose }: {
   const [starting, setStarting] = useState(false)
   /** The track that now belongs to the call, which closing must not stop. */
   const handed = useRef<LocalVideoTrack | null>(null)
-  const blurred = blur && blurs
+  const radius = blurs ? blur : 0
   useEffect(() => { dialog.current!.showModal() }, [])
   useEffect(() => {
     let stale = false, made: LocalVideoTrack | undefined
@@ -32,7 +34,7 @@ export function CameraDialog({ room, blurs, initialBlur, onStart, onClose }: {
         const [next] = await room.localParticipant.createTracks({ video: chosen ? { deviceId: chosen } : true }) as [LocalVideoTrack]
         made = next
         if (stale) return next.stop()
-        if (blurred) await next.setProcessor(await blurProcessor())
+        if (radius) await next.setProcessor(await blurProcessor(radius))
         if (stale) return next.stop()
         next.attach(video.current!)
         setUsing(await next.getDeviceId(false) ?? '')
@@ -47,7 +49,7 @@ export function CameraDialog({ room, blurs, initialBlur, onStart, onClose }: {
       stale = true
       if (made && made !== handed.current) made.stop()
     }
-  }, [chosen, blurred])
+  }, [chosen, radius])
 
   const start = async () => {
     setStarting(true)
@@ -64,9 +66,9 @@ export function CameraDialog({ room, blurs, initialBlur, onStart, onClose }: {
   }
 
   return (
-    <dialog ref={dialog} className="camera" onClose={onClose} aria-label="Encender cámara">
+    <dialog ref={dialog} className="camera" onClose={onClose} aria-label="Vista previa de la cámara">
       <form onSubmit={(e) => { e.preventDefault(); start() }}>
-        <h2>Encender cámara</h2>
+        <h2>Vista previa de la cámara</h2>
         <div className="preview">
           <video ref={video} className="mirror" autoPlay playsInline muted aria-label="Vista previa" />
           {!track && !error && <p role="status">Abriendo la cámara…</p>}
@@ -76,11 +78,17 @@ export function CameraDialog({ room, blurs, initialBlur, onStart, onClose }: {
             {devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Cámara ${i + 1}`}</option>)}
           </select>
         </label>}
-        {blurs && <label className="check"><input type="checkbox" checked={blur} onChange={(e) => setBlur(e.target.checked)} />Desenfocar fondo</label>}
+        {blurs && <label>Fondo
+          <select value={blur} onChange={(e) => setBlur(Number(e.target.value))}>
+            <option value={BLUR.none}>Sin desenfoque</option>
+            <option value={BLUR.soft}>Desenfoque suave</option>
+            <option value={BLUR.strong}>Desenfoque fuerte</option>
+          </select>
+        </label>}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions">
           <button type="button" onClick={onClose}>Cancelar</button>
-          <button className="primary" disabled={!track || starting}>Activar cámara</button>
+          <button className="primary" disabled={!track || starting}>{live ? 'Aplicar cambios' : 'Activar cámara'}</button>
         </div>
       </form>
     </dialog>
