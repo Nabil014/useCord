@@ -25,7 +25,7 @@ declare global {
   namespace Express { interface Request { user: SessionUser } }
 }
 type SessionUser = User & { session: string }
-type Client = WebSocket & { userId: string; session: string; voice: string | null; muted: boolean; deaf: boolean; alive: boolean }
+type Client = WebSocket & { userId: string; session: string; voice: string | null; muted: boolean; deaf: boolean; camera: boolean; alive: boolean }
 
 export interface Options {
   dataDir: string
@@ -209,7 +209,7 @@ export async function createApp(options: Options) {
   /** What each voice room is doing, written by someone inside. */
   const topics = new Map<string, string>()
   const presenceFor = (userId: string): Presence => {
-    const online = new Set<string>(), voice: Record<string, string> = {}, muted: string[] = [], deaf: string[] = []
+    const online = new Set<string>(), voice: Record<string, string> = {}, muted: string[] = [], deaf: string[] = [], cameras: string[] = []
     for (const ws of clients()) {
       if (ws.readyState !== 1) continue
       online.add(ws.userId)
@@ -217,9 +217,10 @@ export async function createApp(options: Options) {
       voice[ws.userId] = ws.voice
       if (ws.muted) muted.push(ws.userId)
       if (ws.deaf) deaf.push(ws.userId)
+      if (ws.camera) cameras.push(ws.userId)
     }
     const seen = Object.fromEntries([...topics].filter(([id]) => channelFor(userId, id)))
-    return { t: 'presence', online: [...online], voice, muted, deaf, topics: seen }
+    return { t: 'presence', online: [...online], voice, muted, deaf, cameras, topics: seen }
   }
   const inRoom = (id: string, userId?: string) => [...clients()].some((ws) => ws.readyState === 1 && ws.voice === id && (!userId || ws.userId === userId))
   const sendPresence = () => {
@@ -971,7 +972,7 @@ export async function createApp(options: Options) {
     const user = req.url === '/ws' && sameOrigin ? userFrom(req) : null
     if (!user) return socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
     wss.handleUpgrade(req, socket, head, (socket) => {
-      const ws = Object.assign(socket, { userId: user.id, session: user.session, voice: null as string | null, muted: false, deaf: false, alive: true })
+      const ws = Object.assign(socket, { userId: user.id, session: user.session, voice: null as string | null, muted: false, deaf: false, camera: false, alive: true })
       ws.on('pong', () => { ws.alive = true })
       ws.on('error', () => ws.terminate())
       ws.on('close', sendPresence)
@@ -985,6 +986,7 @@ export async function createApp(options: Options) {
         ws.voice = ok ? channelId : null
         ws.muted = !!ok && event.data.muted
         ws.deaf = !!ok && event.data.deaf
+        ws.camera = !!ok && event.data.camera
         sendPresence()
       })
       sendPresence()

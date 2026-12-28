@@ -114,6 +114,13 @@ Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, *
 - Las llamadas privadas usan la conversación `direct` como sala. No tienen moderador.
 - Cualquier miembro puede abrir una sala temporal (pública); se borra tras un minuto vacía.
 
+## Cámaras
+
+- **Antes de encender:** un diálogo muestra la vista previa, deja elegir cámara y desenfoque, y nada se envía hasta «Activar cámara».
+- **Desenfocar el fondo:** en ese diálogo o con el botón junto al de la cámara; se recuerda en ese navegador. Se procesa en el equipo de cada persona (`src/blur.ts`), y el motor y el modelo (`public/mediapipe/`) salen de nuestro servidor, no de un CDN. Si el navegador no lo soporta, el botón no aparece. Si falla al encender la cámara, la cámara no se publica.
+- **Foco:** pulsa una cámara para verla en grande, también por encima de una pantalla compartida. Solo cambia tu vista; pulsa otra vez para volver.
+- La lista de canales muestra quién tiene la cámara encendida.
+
 ## Chat de las salas
 
 Cada sala de voz tiene su propio chat, con los mismos permisos que la sala. Se abre con el botón de chat de arriba, o desde el menú para leerlo sin entrar. Una sala temporal borra su chat al borrarse.

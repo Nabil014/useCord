@@ -114,6 +114,7 @@ try {
       if (!want(`llamada ${n} cámaras`)) continue
       await t.join(ana)
       await ana.getByRole('button', { name: 'Encender cámara' }).click()
+      await ana.getByRole('button', { name: 'Activar cámara' }).click()
       cameras(room, n)
       await ana.getByText(`${n + 1} en la sala`).waitFor({ timeout: 45_000 })
       await ana.waitForFunction((count) => {
