@@ -122,6 +122,7 @@ interface CallProps {
   /** Who is talking, muted or sharing, for the channel list. */
   onPeople: (people: Record<string, Live>) => void
   /** Your own microphone, sound and camera, for those outside the room. */
+  entry: { muted: boolean; deaf: boolean }
   onMedia: (media: { muted: boolean; deaf: boolean; camera: boolean }) => void
   /** Who has their sound off. */
   deafened: string[]
@@ -134,7 +135,7 @@ interface CallProps {
 const saved = (kind: MediaDeviceKind): string | undefined => localStorage[kind] || undefined
 const savedPtt = (): PushToTalk => ({ enabled: localStorage.ptt === '1', key: localStorage.pttKey || 'Space' })
 
-export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMedia, deafened, moderate, rooms }: CallProps) {
+export function Call({ channelId, name, visible, onShow, onLeave, onPeople, entry, onMedia, deafened, moderate, rooms }: CallProps) {
   // Dynacast stops sending the sizes nobody watches; adaptiveStream asks for the size each tile needs.
   const room = useMemo(() => new Room({
     adaptiveStream: { pixelDensity: 'screen' },
@@ -165,8 +166,8 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMe
   const [joined, setJoined] = useState(false)
   /** The microphone was opened, or couldn't be: from here on, off means muted. */
   const [tried, setTried] = useState(false)
-  const [deaf, setDeaf] = useState(false)
-  const micBefore = useRef(false)
+  const [deaf, setDeaf] = useState(entry.deaf)
+  const micBefore = useRef(!entry.muted)
   const talk = usePushToTalk(room, ptt.enabled && joined && !deaf, ptt.key)
   const changePtt = (next: PushToTalk) => {
     localStorage.ptt = next.enabled ? '1' : '0'
@@ -232,7 +233,7 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMe
       }
       try {
         if (savedPtt().enabled) await publishMuted(room, room.options.audioCaptureDefaults!)
-        else await room.localParticipant.setMicrophoneEnabled(true)
+        else if (!entry.muted && !entry.deaf) await room.localParticipant.setMicrophoneEnabled(true)
         if (!stopped) setJoined(true)
       } catch (e) {
         if (!stopped) setError(e instanceof Error && e.name === 'NotAllowedError' ? 'Sin permiso para el micrófono: puedes escuchar, pero no hablar.' : `No se pudo usar el micrófono: ${messageOf(e)}`)
@@ -268,7 +269,7 @@ export function Call({ channelId, name, visible, onShow, onLeave, onPeople, onMe
     { muted: !p.isMicrophoneEnabled, camera: p.isCameraEnabled, speaking: p.isSpeaking, sharing: !!p.getTrackPublication(ScreenShare) }])))
   useEffect(() => onPeople(JSON.parse(people)), [people])
   // With push to talk the microphone is closed most of the time: that isn't being muted.
-  const muted = deaf || (tried && !ptt.enabled && !room.localParticipant.isMicrophoneEnabled)
+  const muted = deaf || (!ptt.enabled && (tried ? !room.localParticipant.isMicrophoneEnabled : entry.muted))
   const camera = room.localParticipant.isCameraEnabled
   useEffect(() => onMedia({ muted, deaf, camera }), [muted, deaf, camera])
 

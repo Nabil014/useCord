@@ -115,6 +115,8 @@ main > .notice { margin: 10px 16px 0; }
 .remove { opacity: 0; }
 :is(.channel, .member):hover .remove, .remove:focus-visible, .channel:focus-within .remove { opacity: 1; }
 .side footer { flex: none; display: flex; align-items: center; gap: 2px; height: 52px; margin: 8px; padding: 0 6px 0 8px; background: var(--raised); border-radius: 10px; }
+.side footer .icon[aria-pressed="true"] { color: var(--bad); background: #d13c4826; }
+.side footer .icon[aria-pressed="true"]:hover { background: #d13c4840; }
 .side footer .avatar::after { border-color: var(--raised); }
 .side footer .me { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; background: none; padding: 0 4px 0 0; text-align: left; }
 .side footer .me > span:nth-child(2) { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
@@ -417,6 +419,8 @@ dialog.person-card[open] { display: grid; gap: 12px; }
   input, select, textarea { font-size: 16px; }
   button, select, .square, .composer textarea { min-height: 44px; }
   .square { min-width: 44px; }
+  .side footer:has(.icon[aria-pressed]) { flex-wrap: wrap; height: auto; justify-content: space-between; padding-block: 4px; }
+  .side footer:has(.icon[aria-pressed]) .me { flex-basis: 100%; }
   .icon, .scroll header .icon { min-width: 44px; min-height: 44px; }
   .channel > button:first-child, dialog label.check { min-height: 44px; }
   .member-actions .icon { min-width: 40px; }

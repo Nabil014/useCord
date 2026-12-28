@@ -65,6 +65,8 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const [presence, setPresence] = useState<Omit<Presence, 't'>>({ online: [], voice: {}, muted: [], deaf: [], cameras: [], topics: {} })
   const [current, setCurrent] = useState(initial.channels.find((c) => c.type === 'text' && !c.direct)?.id)
   const [callId, setCallId] = useState<string | null>(null)
+  const [entry, setEntry] = useState({ muted: false, deaf: false })
+  const micOff = entry.muted || entry.deaf
   /** Your microphone, sound and camera in that call, for everyone's channel list. */
   const [media, setMedia] = useState({ muted: false, deaf: false, camera: false })
   const [unread, setUnread] = useState<Record<string, Unread>>(initial.unread)
@@ -84,6 +86,9 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const socket = useRef<WebSocket | null>(null)
   const listeners = useRef(new Set<(e: AppEvent) => void>())
   const live = useRef<{ callId: string | null; current: string | undefined }>({ callId: null, current: undefined })
+  useEffect(() => {
+    if (!callId) setMedia({ muted: micOff, deaf: entry.deaf, camera: false })
+  }, [callId, micOff, entry.deaf])
   const mediaNow = useRef(media)
   mediaNow.current = media
   known.current = channels
@@ -289,6 +294,16 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
               <Avatar id={user.id} name={user.name} online={connected} />
               <span><strong>{user.name}</strong><small>{!connected ? 'Sin conexión' : user.status || (user.availability === 'available' ? 'En línea' : AVAILABILITY[user.availability])}</small></span>
             </button>
+            {!callId && <>
+              <button className="icon" aria-pressed={micOff} title="Entrar con el micrófono silenciado" aria-label="Entrar con el micrófono silenciado"
+                onClick={() => setEntry({ muted: !micOff, deaf: false })}>
+                <Icon name={micOff ? 'micOff' : 'mic'} />
+              </button>
+              <button className="icon" aria-pressed={entry.deaf} title="Entrar ensordecido" aria-label="Entrar ensordecido"
+                onClick={() => setEntry({ ...entry, deaf: !entry.deaf })}>
+                <Icon name={entry.deaf ? 'deaf' : 'headphones'} />
+              </button>
+            </>}
             <button className="icon" aria-label="Mi cuenta" title="Ajustes" onClick={() => setEditing({ kind: 'account' })}><Icon name="settings" /></button>
             <button className="icon" aria-label="Salir" title="Cerrar sesión" onClick={() => api('/logout', { method: 'POST' }).finally(onSignedOut)}><Icon name="leave" /></button>
           </footer>
@@ -317,7 +332,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
         )}
         {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} visible={channel?.id === callId && !(chatOpen && narrow())} // On a phone the chat takes the screen.
-          onShow={() => { setCurrent(callId); setRoomChat(null) }} onLeave={leave} onPeople={setTalking} onMedia={setMedia} deafened={presence.deaf} moderate={!!call?.manage}
+          onShow={() => { setCurrent(callId); setRoomChat(null) }} onLeave={leave} onPeople={setTalking} entry={entry} onMedia={setMedia} deafened={presence.deaf} moderate={!!call?.manage}
           rooms={shared.filter((c) => c.type === 'voice' && c.id !== callId && (user.admin || c.manage))} />}
       </main>
       {people[kind] && <aside aria-label="Miembros">
