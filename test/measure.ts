@@ -113,7 +113,7 @@ try {
     for (const n of [6, 15]) {
       if (!want(`llamada ${n} cámaras`)) continue
       await t.join(ana)
-      await ana.getByRole('button', { name: 'Encender cámara' }).click()
+      await ana.getByRole('main').getByRole('button', { name: 'Encender cámara' }).click()
       await ana.getByRole('button', { name: 'Activar cámara' }).click()
       cameras(room, n)
       await ana.getByText(`${n + 1} en la sala`).waitFor({ timeout: 45_000 })
@@ -147,8 +147,8 @@ try {
       await ana.getByLabel('Calidad de la pantalla compartida').selectOption(preset)
       // Chrome refuses the capture if the window just lost the focus: try again.
       for (let attempt = 1; ; attempt++) {
-        await ana.getByRole('button', { name: 'Compartir pantalla' }).click()
-        try { await ana.getByRole('button', { name: 'Dejar de compartir' }).waitFor({ timeout: 8000 }); break }
+        await ana.getByRole('main').getByRole('button', { name: 'Compartir pantalla' }).click()
+        try { await ana.getByRole('main').getByRole('button', { name: 'Dejar de compartir' }).waitFor({ timeout: 8000 }); break }
         catch (e) { if (attempt === 4) throw e; await ana.bringToFront() }
       }
       await content?.bringToFront()
@@ -160,7 +160,7 @@ try {
       })
       await closeFilm?.()
       await ana.bringToFront()
-      await ana.getByRole('button', { name: 'Dejar de compartir' }).click()
+      await ana.getByRole('main').getByRole('button', { name: 'Dejar de compartir' }).click()
       await content?.close()
       for (const p of [ana, beto]) await p.locator('.controls').getByRole('button', { name: 'Salir' }).click()
     }

@@ -200,13 +200,21 @@ main > .notice { margin: 10px 16px 0; }
 .remove { opacity: 0; }
 :is(.channel, .member):hover .remove, .remove:focus-visible, .channel:has(:focus-visible) .remove { opacity: 1; }
 .side footer { flex: none; display: flex; align-items: center; gap: 2px; height: 52px; margin: 8px; padding: 0 6px 0 8px; background: var(--raised); border-radius: 10px; }
-.side footer .icon[aria-pressed="true"] { color: var(--bad); background: #d13c4826; }
-.side footer .icon[aria-pressed="true"]:hover { background: #d13c4840; }
+.side footer .voice { display: contents; }
+.side footer .icon.on { color: var(--live); }
+.side footer .icon.off, .side footer .icon[aria-pressed="true"]:not(.on) { color: var(--bad); background: #d13c4826; }
+.side footer .icon.off:hover, .side footer .icon[aria-pressed="true"]:not(.on):hover { background: #d13c4840; }
 .side footer .avatar::after { border-color: var(--raised); }
 .side footer .me { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; background: none; padding: 0 4px 0 0; text-align: left; }
 .side footer .me > span:nth-child(2) { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
 .side footer strong, .side footer small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side footer strong { font-size: 14px; }
+/* Pointing at your name shows your username in place of what you are doing. */
+.side footer .handle { display: none; }
+@media (hover: hover) {
+  .side footer .me:hover .handle { display: block; }
+  .side footer .me:hover .state { display: none; }
+}
 
 /* Members */
 aside { min-height: 0; overflow-y: auto; background: var(--side); padding: 10px 8px; scrollbar-width: thin; scrollbar-color: var(--high) transparent; }
@@ -358,27 +366,39 @@ figcaption { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 
 .board input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; accent-color: var(--accent); }
 .board ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
 .board li { display: flex; min-width: 0; border-radius: 9px; background: var(--raised); }
-.call .controls .board button { width: auto; height: 44px; border-radius: 9px; }
-.call .controls .board .add { width: auto; display: flex; gap: 6px; padding: 0 12px; font-size: 14px; }
-.call .controls .board .sound { flex: 1; min-width: 0; display: flex; justify-content: flex-start; gap: 8px; padding: 0 10px; font-size: 14px; }
+:is(.call, .call-panel) .controls .board button { width: auto; height: 44px; border-radius: 9px; }
+:is(.call, .call-panel) .controls .board .add { width: auto; display: flex; gap: 6px; padding: 0 12px; font-size: 14px; }
+:is(.call, .call-panel) .controls .board .sound { flex: 1; min-width: 0; display: flex; justify-content: flex-start; gap: 8px; padding: 0 10px; font-size: 14px; }
 .board .sound span:first-child { font-size: 18px; }
 .board .sound span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.call .controls .board .icon { flex: none; width: 40px; background: none; }
+:is(.call, .call-panel) .controls .board .icon { flex: none; width: 40px; background: none; }
 .board button:hover { background: var(--high); }
 .played { position: absolute; top: 8px; left: 10px; font-size: clamp(24px, 22cqh, 64px); line-height: 1; pointer-events: none; }
 .share button { border-radius: 12px 0 0 12px; }
 .share select { height: 48px; max-width: 250px; background: var(--raised); border-left: 1px solid var(--stage); border-radius: 0 12px 12px 0; }
-/* The call you are in while you look at something else: above your name, in the sidebar. */
-.call.docked { flex: none; gap: 8px; padding: 10px; background: var(--raised); border-radius: 10px; }
-.docked .back { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 0; background: none; color: var(--live); font-size: 14px; text-align: left; }
-.docked .back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The call you are in, in the sidebar: always there, above your name. */
+.call-panel { display: grid; gap: 8px; margin: 8px 8px 0; padding: 8px; background: var(--raised); border-radius: 10px; }
+.call-panel .room { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.back { flex: 1; display: flex; align-items: center; gap: 9px; min-width: 0; padding: 0 0 0 2px; background: none; color: var(--live); font-size: 14px; text-align: left; }
+.back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.back small { display: block; }
+.call-panel .hang { color: var(--bad); }
+.call-panel .controls { flex-wrap: nowrap; gap: 4px; }
+.call-panel .controls > *, .call-panel .controls > span > button { flex: 1; width: 100%; min-width: 0; }
+.call-panel .controls > button, .call-panel .controls > span > button { height: 36px; border-radius: 8px; background: var(--high); }
+.call-panel .controls > .on, .call-panel .controls > span > .on { background: var(--text); }
+.call-panel .board { left: 0; transform: none; width: min(440px, 100vw - 104px); }
+/* On a phone the sidebar is hidden, so a bar above the conversation keeps the essentials. */
+.call.docked { flex: none; order: -1; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 6px 10px; background: var(--side); }
+.docked .notice { flex-basis: 100%; }
+.docked .back { min-height: 44px; }
 .docked .controls { flex-wrap: nowrap; }
-.docked .controls button { flex: 1; width: auto; height: 36px; border-radius: 8px; background: var(--high); }
+.docked .controls button { width: 48px; height: 44px; border-radius: 8px; background: var(--high); }
 .docked .controls .off { background: #4d2429; }
 .docked .controls .danger { background: var(--red); }
 @media (min-width: 761px) {
-  .call.docked { position: fixed; left: 80px; bottom: 68px; width: 232px; }
-  .has-dock .side footer { margin-top: 104px; }
+  .docked > .back, .docked > .controls { display: none; }
+  .call.docked:not(:has(> .notice, > .primary)) { padding: 0; }
 }
 .incoming { position: fixed; z-index: 10; top: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: var(--rail); border: 1px solid var(--high); border-radius: 12px; padding: 12px 14px; box-shadow: 0 12px 48px #000c; }
 /* A voice room's own chat: beside the call on a wide screen, below it otherwise. */
@@ -477,6 +497,7 @@ dialog.account { width: 100vw; height: 100dvh; max-width: none; max-height: none
 .sections button:hover { background: var(--raised); color: var(--text); }
 .settings { padding: 56px 0 60px 40px; }
 .settings form, .codes, .sounds { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--line); scroll-margin-top: 0; }
+.settings .sign-out { display: flex; align-items: center; gap: 10px; margin-top: 28px; color: var(--bad); }
 .settings form .primary { justify-self: start; }
 .account h3 { font-size: 17px; }
 .account .close { position: sticky; top: 56px; margin-left: 24px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--dim); background: var(--main); }
@@ -704,9 +725,6 @@ button.face { display: contents; }
   .call:not(.docked) .controls button { width: 44px; }
   .call:not(.docked) .controls .danger { width: 52px; }
   .share select { width: 62px; padding: 0 6px; }
-  .call.docked { order: -1; flex-direction: row; align-items: center; padding: 6px 10px; border-radius: 0; background: var(--side); }
-  .docked .back { flex: 1; min-height: 44px; }
-  .docked .controls button { flex: none; width: 48px; height: 44px; }
   .account[open] { grid-template-columns: minmax(0, 1fr) auto; }
   .sections { display: none; }
   .settings { padding: 18px 0 40px 16px; }
@@ -724,8 +742,8 @@ button.face { display: contents; }
   input, select, textarea { font-size: 16px; }
   button, select, .square, .composer textarea { min-height: 44px; }
   .square { min-width: 44px; }
-  .side footer:has(.icon[aria-pressed]) { flex-wrap: wrap; height: auto; justify-content: space-between; padding-block: 4px; }
-  .side footer:has(.icon[aria-pressed]) .me { flex-basis: 100%; }
+  .side footer { flex-wrap: wrap; height: auto; justify-content: space-between; padding-block: 4px; }
+  .side footer .me { flex-basis: 100%; }
   .icon, .scroll header .icon { min-width: 44px; min-height: 44px; }
   .channel > button:first-child, dialog label.check { min-height: 44px; }
   .member-actions .icon { min-width: 40px; }

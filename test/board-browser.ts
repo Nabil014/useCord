@@ -135,12 +135,12 @@ try {
 
   // In a call: the board takes the screen, the call goes on, and the key to talk isn't a tool.
   await t.join(ana)
-  await ana.getByRole('button', { name: 'Dispositivos' }).click()
+  await ana.getByRole('main').getByRole('button', { name: 'Dispositivos' }).click()
   await ana.getByLabel('Pulsar para hablar').check()
   await ana.getByRole('button', { name: 'Cerrar', exact: true }).click()
   await toggle(ana)
   await canvas(ana).waitFor()
-  await ana.getByText('En llamada: Sala principal').waitFor()
+  await ana.getByRole('region', { name: 'Llamada en curso' }).getByRole('button', { name: /Sala principal/ }).waitFor()
   await canvas(ana).click({ position: { x: 300, y: 300 } })
   const cursor = () => canvas(ana).evaluate((c) => (c as HTMLElement).style.cursor)
   const calm = await cursor(), talk = ana.getByRole('button', { name: 'Mantén para hablar (Espacio)' })
@@ -152,7 +152,7 @@ try {
   await draw(ana, 'r', [300, 300, 400, 400])
   await settle('el dibujo de la sala', async () => (await saved(room)).length === 1)
   if (shots) await ana.screenshot({ path: join(shots, 'pizarra-llamada.png') })
-  await ana.getByRole('button', { name: /En llamada: Sala principal/ }).click()
+  await ana.getByRole('region', { name: 'Llamada en curso' }).getByRole('button', { name: /Sala principal/ }).click()
   await ana.getByText('1 en la sala').waitFor()
   assert.equal(await canvas(ana).count(), 0)
   step('pizarra durante una llamada')

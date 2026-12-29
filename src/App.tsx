@@ -79,6 +79,9 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const [since, setSince] = useState<Record<string, number>>({})
   const [current, setCurrent] = useState(initial.channels.find((c) => c.type === 'text' && !c.direct)?.id)
   const [callId, setCallId] = useState<string | null>(null)
+  /** Where the call puts its controls in the sidebar: the panel, and the microphone and sound beside your name. */
+  const [panel, setPanel] = useState<HTMLElement | null>(null)
+  const [voice, setVoice] = useState<HTMLElement | null>(null)
   const [entry, setEntry] = useState({ muted: false, deaf: false })
   const micOff = entry.muted || entry.deaf
   /** Your microphone, sound and camera in that call, for everyone's channel list. */
@@ -279,7 +282,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
 
   return (
     <ShowProfile value={showProfile}>
-    <div className={'home' + (menu ? ' menu-open' : '') + (people[kind] ? ' people-open' : '') + (callId && !calling ? ' has-dock' : '')}>
+    <div className={'home' + (menu ? ' menu-open' : '') + (people[kind] ? ' people-open' : '')}>
       <a className="skip" href="#content" onClick={(e) => { e.preventDefault(); document.getElementById('content')!.focus() }}>Saltar al contenido</a>
       <nav aria-label="Canales">
         <Rail server={server} view={view} direct={direct} unread={unread} inVoice={shared.some((c) => c.id === callId)} onView={setView} onOpen={open} />
@@ -313,11 +316,15 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
               </section>}
             {alerts === 'default' && <button className="link" onClick={() => Notification.requestPermission().then(setAlerts)}>Activar avisos de menciones</button>}
           </div>
+          <div ref={setPanel} />
           <footer>
-            <button className="me" aria-label="Mi perfil" title="Mi perfil" onClick={() => setEditing({ kind: 'profile' })}>
+            <button className="me" aria-label="Mi perfil" title={user.name} onClick={() => setEditing({ kind: 'profile' })}>
               <Avatar id={user.id} name={user.name} online={connected} />
-              <span><strong>{user.name}</strong><small>{!connected ? 'Sin conexión' : user.status || (user.availability === 'available' ? 'En línea' : AVAILABILITY[user.availability])}</small></span>
+              <span><strong>{user.name}</strong><small className="state">{!connected ? 'Sin conexión' : call ? (call.direct ? `En llamada con ${call.name}` : `En ${call.name}`)
+                : user.status || (user.availability === 'available' ? 'En línea' : AVAILABILITY[user.availability])}</small>
+                <small className="handle" aria-hidden="true">@{user.name}</small></span>
             </button>
+            <span className="voice" ref={setVoice} />
             {!callId && <>
               <button className="icon" aria-pressed={micOff} title="Entrar con el micrófono silenciado" aria-label="Entrar con el micrófono silenciado"
                 onClick={() => setEntry({ muted: !micOff, deaf: false })}>
@@ -329,7 +336,6 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
               </button>
             </>}
             <button className="icon" aria-label="Mi cuenta" title="Ajustes" onClick={() => setEditing({ kind: 'account' })}><Icon name="settings" /></button>
-            <button className="icon" aria-label="Salir" title="Cerrar sesión" onClick={() => api('/logout', { method: 'POST' }).finally(onSignedOut)}><Icon name="leave" /></button>
           </footer>
         </div>
       </nav>
@@ -360,7 +366,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         {channel?.type === 'voice' && callId !== channel.id && !boardOpen && (
           <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
         )}
-        {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} visible={calling && !(chatOpen && narrow())} // On a phone the chat takes the screen.
+        {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} panel={panel} voice={voice} visible={calling && !(chatOpen && narrow())} // On a phone the chat takes the screen.
           onShow={() => { setCurrent(callId); setRoomChat(null); setDrawing(null) }} onLeave={leave} user={user} subscribe={subscribe} onPeople={setTalking} entry={entry} onMedia={setMedia} deafened={presence.deaf} moderate={!!call?.manage}
           rooms={shared.filter((c) => c.type === 'voice' && c.id !== callId && (user.admin || c.manage))} />}
       </main>
@@ -403,7 +409,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         onMessage={() => { setEditing(null); setMenu(false); message(person) }}
         onCall={() => { setEditing(null); setMenu(false); message(person, startCall) }} onClose={() => setEditing(null)} />}
       {editing?.kind === 'profile' && <ProfileDialog me={user} teams={teamsOf(user, roles, positions)} onStyle={() => setEditing({ kind: 'style' })} onSettings={() => setEditing({ kind: 'account' })} onClose={() => setEditing(null)} />}
-      {editing?.kind === 'account' && <AccountDialog me={user} account={initial.user} onStyle={() => setEditing({ kind: 'style' })} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'account' && <AccountDialog me={user} account={initial.user} onStyle={() => setEditing({ kind: 'style' })} onSignOut={() => api('/logout', { method: 'POST' }).finally(onSignedOut)} onClose={() => setEditing(null)} />}
       {editing?.kind === 'style' && <ProfileEditor me={user} teams={teamsOf(user, roles, positions)} onClose={() => setEditing(null)} />}
       {editing?.kind === 'log' && <LogDialog onClose={() => setEditing(null)} />}
       {editing?.kind === 'teams' && <TeamsDialog roles={roles} positions={positions} onClose={() => setEditing(null)} />}

@@ -9,6 +9,7 @@ import { BLUR, blurProcessor, canBlur } from './blur.ts'
 import { CameraDialog } from './CameraDialog.tsx'
 import type { Subscribe } from './App.tsx'
 import { applyVolume, DevicesDialog, keyName, PeopleDialog, volumeOf, type PushToTalk } from './CallDialogs.tsx'
+import { createPortal } from 'react-dom'
 import { Icon } from './Icon.tsx'
 import { keepOrder, promote, tileWidth } from './layout.ts'
 import { Avatar, personStyle } from './Person.tsx'
@@ -122,6 +123,8 @@ function Screen({ track, children }: { track: LocalTrack | RemoteTrack | undefin
 }
 
 interface CallProps {
+  /** Places in the sidebar for the call's panel, and for the microphone and sound beside your name. */
+  panel: HTMLElement | null; voice: HTMLElement | null
   channelId: string; name: string; visible: boolean; onShow: () => void; onLeave: (message?: string) => void
   user: User; subscribe: Subscribe
   /** Who is talking, muted or sharing, for the channel list. */
@@ -140,7 +143,7 @@ interface CallProps {
 const saved = (kind: MediaDeviceKind): string | undefined => localStorage[kind] || undefined
 const savedPtt = (): PushToTalk => ({ enabled: localStorage.ptt === '1', key: localStorage.pttKey || 'Space' })
 
-export function Call({ channelId, name, visible, onShow, onLeave, user, subscribe, onPeople, entry, onMedia, deafened, moderate, rooms }: CallProps) {
+export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, user, subscribe, onPeople, entry, onMedia, deafened, moderate, rooms }: CallProps) {
   // Dynacast stops sending the sizes nobody watches; adaptiveStream asks for the size each tile needs.
   const room = useMemo(() => new Room({
     adaptiveStream: { pixelDensity: 'screen' },
@@ -353,7 +356,9 @@ export function Call({ channelId, name, visible, onShow, onLeave, user, subscrib
     return () => { removeEventListener('pointerdown', outside); removeEventListener('keydown', escape) }
   }, [menu])
   // The soundboard: heard also while you look at something else, and its emoji shows on whoever played it.
-  const [board, setBoard] = useState(false)
+  /** Which of the two buttons opened it: the call's or the sidebar's. */
+  const [board, setBoard] = useState<'call' | 'side' | null>(null)
+  const boardPlace = useRef<'call' | 'side'>('call')
   const boardBox = useRef<HTMLSpanElement>(null)
   const deafNow = useRef(deaf)
   deafNow.current = deaf
@@ -374,8 +379,8 @@ export function Call({ channelId, name, visible, onShow, onLeave, user, subscrib
   useEffect(() => { if (deaf) stopBoard() }, [deaf])
   useEffect(() => {
     if (!board) return
-    const outside = (e: PointerEvent) => { if (!boardBox.current?.contains(e.target as Node)) setBoard(false) }
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setBoard(false) }
+    const outside = (e: PointerEvent) => { if (!boardBox.current?.contains(e.target as Node)) setBoard(null) }
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setBoard(null) }
     addEventListener('pointerdown', outside)
     addEventListener('keydown', escape)
     return () => { removeEventListener('pointerdown', outside); removeEventListener('keydown', escape) }
@@ -426,24 +431,40 @@ export function Call({ channelId, name, visible, onShow, onLeave, user, subscrib
     played={played[p.identity]?.emoji}
     focused={p === focused} onFocus={() => setFocusId(p === focused ? null : p.identity)} />
   const audio = [...room.remoteParticipants.values()].flatMap((p) => [...p.trackPublications.values()]).filter((t) => t.kind === 'audio' && t.track)
+  /** The microphone and the sound: in the call's own controls and beside your name. */
+  const voiceButtons = (kind = '', size = 23) => <>
+    {ptt.enabled
+      ? <button className={kind + (me.isMicrophoneEnabled ? 'on' : 'off')} {...named(`Mantén para hablar (${keyName(ptt.key)})`)} aria-pressed={me.isMicrophoneEnabled} disabled={deaf}
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); talk(true) }} onPointerUp={() => talk(false)} onPointerCancel={() => talk(false)}>
+        <Icon name={me.isMicrophoneEnabled ? 'mic' : 'micOff'} size={size} />
+      </button>
+      : <button className={kind + (me.isMicrophoneEnabled ? '' : 'off')} {...named(me.isMicrophoneEnabled ? 'Silenciar' : 'Activar micro')} disabled={busy} onClick={toggleMic}>
+        <Icon name={me.isMicrophoneEnabled ? 'mic' : 'micOff'} size={size} />
+      </button>}
+    <button className={kind + (deaf ? 'off' : '')} {...named(deaf ? 'Dejar de ensordecer' : 'Ensordecer')} disabled={busy} onClick={toggleDeaf}>
+      <Icon name={deaf ? 'deaf' : 'headphones'} size={size} />
+    </button>
+  </>
+  const cameraButton = (size = 23) => (
+    <button className={me.isCameraEnabled ? 'on' : ''} {...named(me.isCameraEnabled ? 'Apagar cámara' : 'Encender cámara')} disabled={busy} onClick={toggleCamera}><Icon name="cam" size={size} /></button>
+  )
+  const shareButton = (size = 23) => (
+    <button className={sharing ? 'on' : ''} {...named(sharing ? 'Dejar de compartir' : 'Compartir pantalla')} disabled={busy} onClick={() => act(share, 'la pantalla')}><Icon name="screen" size={size} /></button>
+  )
+  const moreButtons = (place: 'call' | 'side', size = 23) => <>
+    <span ref={board === place ? boardBox : undefined}>
+      <button className={board === place ? 'on' : ''} {...named('Sonidos')} aria-expanded={board === place} onClick={() => setBoard(board === place ? null : place)}><Icon name="board" size={size} /></button>
+      {board === place && <Soundboard channelId={channelId} me={user.id} admin={!!user.admin} deaf={deaf} subscribe={subscribe} onAdd={() => { boardPlace.current = place; setBoard(null); setDialog('sound') }} />}
+    </span>
+    <button {...named('Personas en la sala')} onClick={() => setDialog('people')}><Icon name="users" size={size} /></button>
+    <button {...named('Dispositivos')} onClick={() => setDialog('devices')}><Icon name="settings" size={size} /></button>
+  </>
   const controls = (
     <div className="controls">
-      {ptt.enabled
-        ? <button className={me.isMicrophoneEnabled ? 'on' : 'off'} {...named(`Mantén para hablar (${keyName(ptt.key)})`)} aria-pressed={me.isMicrophoneEnabled} disabled={deaf}
-          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); talk(true) }} onPointerUp={() => talk(false)} onPointerCancel={() => talk(false)}>
-          <Icon name={me.isMicrophoneEnabled ? 'mic' : 'micOff'} size={23} />
-        </button>
-        : <button className={me.isMicrophoneEnabled ? '' : 'off'} {...named(me.isMicrophoneEnabled ? 'Silenciar' : 'Activar micro')} disabled={busy} onClick={toggleMic}>
-          <Icon name={me.isMicrophoneEnabled ? 'mic' : 'micOff'} size={23} />
-        </button>}
-      <button className={deaf ? 'off' : ''} {...named(deaf ? 'Dejar de ensordecer' : 'Ensordecer')} disabled={busy} onClick={toggleDeaf}>
-        <Icon name={deaf ? 'deaf' : 'headphones'} size={23} />
-      </button>
+      {voiceButtons()}
       {visible && <>
         <span className="cam" ref={cameraMenu}>
-          <button className={me.isCameraEnabled ? 'on' : ''} {...named(me.isCameraEnabled ? 'Apagar cámara' : 'Encender cámara')} disabled={busy} onClick={toggleCamera}>
-            <Icon name="cam" size={23} />
-          </button>
+          {cameraButton()}
           <button className="more" {...named('Opciones de cámara')} aria-expanded={menu} disabled={busy} onClick={() => setMenu(!menu)}>
             <Icon name="down" size={14} />
           </button>
@@ -453,19 +474,12 @@ export function Call({ channelId, name, visible, onShow, onLeave, user, subscrib
           </span>}
         </span>
         <span className="share">
-          <button className={sharing ? 'on' : ''} {...named(sharing ? 'Dejar de compartir' : 'Compartir pantalla')} disabled={busy} onClick={() => act(share, 'la pantalla')}><Icon name="screen" size={23} /></button>
+          {shareButton()}
           <select aria-label="Calidad de la pantalla compartida" value={preset} disabled={sharing} onChange={(e) => { if (isPreset(e.target.value)) setPreset(e.target.value); localStorage.screen = e.target.value }}>
             {Object.entries(SCREEN).map(([id, q]) => <option key={id} value={id}>{q.label}</option>)}
           </select>
         </span>
-      </>}
-      {visible && <>
-        <span ref={boardBox}>
-          <button className={board ? 'on' : ''} {...named('Sonidos')} aria-expanded={board} onClick={() => setBoard(!board)}><Icon name="board" size={23} /></button>
-          {board && <Soundboard channelId={channelId} me={user.id} admin={!!user.admin} deaf={deaf} subscribe={subscribe} onAdd={() => { setBoard(false); setDialog('sound') }} />}
-        </span>
-        <button {...named('Personas en la sala')} onClick={() => setDialog('people')}><Icon name="users" size={23} /></button>
-        <button {...named('Dispositivos')} onClick={() => setDialog('devices')}><Icon name="settings" size={23} /></button>
+        {moreButtons('call')}
       </>}
       <button className="danger" {...named('Salir')} onClick={() => onLeave()}><Icon name="hang" size={23} /></button>
     </div>
@@ -507,10 +521,19 @@ export function Call({ channelId, name, visible, onShow, onLeave, user, subscrib
         </select></label>
       </div>}
       {controls}
-      {visible && dialog === 'camera' && <CameraDialog room={room} live={me.isCameraEnabled} blurs={blurs} initialBlur={blur} onStart={startCamera} onClose={() => setDialog(null)} />}
-      {visible && dialog === 'sound' && <AddSoundDialog onClose={() => { setDialog(null); setBoard(true) }} />}
-      {visible && dialog === 'devices' && <DevicesDialog room={room} ptt={ptt} onPtt={changePtt} onClose={() => setDialog(null)} />}
-      {visible && dialog === 'people' && <PeopleDialog people={everyone} me={me} channelId={channelId} moderate={moderate} rooms={rooms} onClose={() => setDialog(null)} />}
+      {voice && createPortal(voiceButtons('icon ', 20), voice)}
+      {panel && createPortal(
+        <section className="call-panel" aria-label="Llamada en curso">
+          <div className="room">
+            <button className="back" title="Ver la llamada" onClick={onShow}><Icon name="bars" /><span>{name}<small>{state === ConnectionState.Connected ? 'Voz conectada' : state === ConnectionState.Reconnecting ? 'Reconectando…' : 'Conectando…'}</small></span></button>
+            <button className="icon hang" {...named('Salir')} onClick={() => onLeave()}><Icon name="hang" /></button>
+          </div>
+          <div className="controls">{cameraButton(20)}{shareButton(20)}{moreButtons('side', 20)}</div>
+        </section>, panel)}
+      {dialog === 'camera' && <CameraDialog room={room} live={me.isCameraEnabled} blurs={blurs} initialBlur={blur} onStart={startCamera} onClose={() => setDialog(null)} />}
+      {dialog === 'sound' && <AddSoundDialog onClose={() => { setDialog(null); setBoard(visible ? boardPlace.current : 'side') }} />}
+      {dialog === 'devices' && <DevicesDialog room={room} ptt={ptt} onPtt={changePtt} onClose={() => setDialog(null)} />}
+      {dialog === 'people' && <PeopleDialog people={everyone} me={me} channelId={channelId} moderate={moderate} rooms={rooms} onClose={() => setDialog(null)} />}
     </div>
   )
 }

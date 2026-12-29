@@ -266,7 +266,7 @@ function TwoStep({ on, google }: { on: boolean; google: boolean }) {
   )
 }
 
-export function AccountDialog({ me, account, onStyle, onClose }: { me: Member; account: Me['user']; onStyle: () => void; onClose: () => void }) {
+export function AccountDialog({ me, account, onStyle, onSignOut, onClose }: { me: Member; account: Me['user']; onStyle: () => void; onSignOut: () => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current!.showModal() }, [])
   const [sounds, setOn] = useState(soundsOn)
@@ -300,6 +300,7 @@ export function AccountDialog({ me, account, onStyle, onClose }: { me: Member; a
         <Password label="Contraseña nueva" name="next" autoComplete="new-password" required minLength={8} />
       </Section>}
       <TwoStep google={account.google} on={!!me.twoStep} />
+      <button type="button" className="sign-out" onClick={onSignOut}><Icon name="leave" />Cerrar sesión</button>
       </div>
       <button type="button" className="close" aria-label="Cerrar" title="Cerrar" onClick={onClose}><Icon name="close" /></button>
     </dialog>
