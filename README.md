@@ -158,6 +158,10 @@ Cada canal, sala de voz y mensaje privado tiene una pizarra compartida, hecha co
 
 Un mensaje admite hasta 20 000 caracteres (`MAX_MESSAGE` en `shared/schema.ts`). Cerca del límite se ve cuántos quedan; si te pasas, el texto pegado no se corta, pero no se puede enviar hasta acortarlo. Los de más de 4000 se muestran plegados, con «Ver mensaje completo». Al llegar desde el buscador se abren solos.
 
+## «Está escribiendo»
+
+Mientras alguien escribe en un canal, chat de sala o mensaje privado, los demás ven «Ana está escribiendo…» sobre la caja. Desaparece al enviar, al vaciar la caja, al salir del chat o tras unos segundos sin teclear. Se avisa como mucho una vez cada 3 segundos, solo a quien ve el chat, y no se guarda (`src/typing.ts`).
+
 ## Borradores
 
 Lo que escribes sin enviar se guarda por conversación en ese navegador: sigue ahí al cambiar de canal, abrir la pizarra o recargar (`src/drafts.ts`). Se borra al enviarlo y al cerrar sesión, para que no lo vea otra persona en el mismo equipo. Los archivos adjuntos no se guardan.

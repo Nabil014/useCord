@@ -150,6 +150,26 @@ try {
   await openChat(/general/)
   step('borrador por conversación')
 
+  await box.pressSequentially('hola a t')
+  const writing = ana.getByRole('status').filter({ hasText: 'Beto está escribiendo…' })
+  await ana.getByRole('button', { name: /general/ }).first().click()
+  await box.pressSequentially('o') // Again, now that Ana is surely looking.
+  await ana.waitForTimeout(3100)
+  await box.pressSequentially('d')
+  await writing.waitFor()
+  const gap = (await writing.boundingBox())!.y - await ana.locator('.messages article .avatar').last().evaluate((el) => el.getBoundingClientRect().bottom)
+  assert.ok(gap >= 6, `el aviso queda a ${gap}px del último mensaje`)
+  assert.deepEqual(await problems(ana), [])
+  assert.equal(await beto.getByText('está escribiendo').count(), 0) // Not to yourself.
+  await box.fill('')
+  await writing.waitFor({ state: 'detached', timeout: 2000 })
+  await ana.waitForTimeout(100)
+  await box.pressSequentially('otra vez')
+  await writing.waitFor()
+  await writing.waitFor({ state: 'detached', timeout: 9000 }) // Nobody typing any more.
+  await box.fill('')
+  step('aviso de «está escribiendo»')
+
   const create = async (name: string, type: string) => {
     await ana.getByRole('button', { name: 'Crear canal sin categoría' }).click()
     await ana.getByLabel('Nombre del canal').fill(name)

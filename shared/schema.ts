@@ -182,6 +182,8 @@ export const clientEvent = z.discriminatedUnion('t', [
   z.object({ t: z.literal('pointer'), x: coordinate, y: coordinate, laser: z.boolean(), down: z.boolean() }),
   /** Whether the page is on screen. If it is, it shows its own notices. */
   z.object({ t: z.literal('visible'), visible: z.boolean() }),
+  /** You are writing in that conversation, or you have stopped. */
+  z.object({ t: z.literal('typing'), channelId: id, typing: z.boolean() }),
 ])
 
 export type ChannelType = z.infer<typeof channelType>
@@ -243,6 +245,8 @@ export type ServerEvent =
   | { t: 'roles'; roles: Role[] }
   | { t: 'positions'; positions: Position[] }
   | { t: 'message'; message: Message }
+  /** Someone else is writing, or has stopped. */
+  | { t: 'typing'; channelId: string; userId: string; typing: boolean }
   | { t: 'message-updated'; message: Message }
   | { t: 'message-deleted'; id: number; channelId: string }
   | { t: 'sounds'; sounds: BoardSound[] }

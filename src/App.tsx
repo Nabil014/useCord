@@ -382,7 +382,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         {boardOpen && <Suspense fallback={<p className="empty" role="status">Abriendo la pizarra…</p>}>
           <Board key={'board' + channel.id} channel={channel} members={members} subscribe={subscribe} tell={tell} />
         </Suspense>}
-        {channel && ((channel.type === 'text' && !boardOpen) || chatOpen) && <Chat key={'chat' + channel.id} channel={channel} channels={channels} user={user} members={members} maxUpload={maxUpload} subscribe={subscribe}
+        {channel && ((channel.type === 'text' && !boardOpen) || chatOpen) && <Chat key={'chat' + channel.id} channel={channel} channels={channels} user={user} members={members} maxUpload={maxUpload} subscribe={subscribe} tell={tell}
           focus={focus?.channel === channel.id ? focus.message : undefined} />}
         {channel?.type === 'voice' && callId !== channel.id && !boardOpen && (
           <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
