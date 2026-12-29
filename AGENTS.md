@@ -27,14 +27,31 @@ En todo cambio que se vea en pantalla, antes de darlo por terminado sigue `.clau
 2. Antes de empezar, comprueba que nadie la tenga: responsable en Notion y en el issue, y PR abiertos. Márcala «In progress» y asígnatela.
 3. Un issue sigue la plantilla de `.github/ISSUE_TEMPLATE/tarea.md`. Si al programar aparece un criterio o una decisión que falta, añádelo al issue.
 
-## Ramas y commits
+## Ramas (Gitflow)
 
-- Una rama por tarea, desde `main` actualizada: `feat/...` o `fix/...`, en minúsculas y con guiones.
-- El título del commit dice qué hace el cambio, en infinitivo: «Fijar mensajes en los chats».
-- No se sube nada directamente a `main`.
+Por ahora, sin `develop`: la app aún no está en producción, así que todo sale de `main` y vuelve a `main`.
+
+| Rama | Para qué |
+| --- | --- |
+| `feature/25-aviso-escribiendo` | Una función |
+| `bugfix/31-nombre-corto` | Un fallo |
+
+- Una rama por tarea, desde `main` actualizada. Nombre en español, en minúsculas y con guiones, con el número del issue si lo hay.
+- No se sube nada directamente a `main`: todo entra por pull request.
+- Se une con *merge commit*, sin *squash* ni *rebase*, y se borra la rama unida.
+- Cuando se publique, se añadirán `develop`, `release/` y `hotfix/` y se actualizará esta sección.
+
+## Commits
+
+- Formato `tipo: descripción`, o `tipo(área): descripción`. La descripción va en español, en infinitivo, sin punto final y en 72 caracteres como mucho.
+- Tipos: `feat` (función), `fix` (arreglo), `docs`, `style` (formato, sin cambiar lo que hace), `refactor`, `test` y `chore` (dependencias, configuración, versiones).
+- Ejemplos: `feat(chat): avisar de quién está escribiendo`, `fix: no perder el borrador al cambiar de canal`.
+- Un commit por cambio con sentido propio. El porqué va en el cuerpo.
 
 ## Pull requests
 
+- El título usa el formato de los commits: `feat(chat): avisar de quién está escribiendo`.
+- Va contra `main`.
 - Antes de abrirlo: `npm run typecheck`, `npm test` y, si tocas la interfaz o las llamadas, `npm run build && npm run test:e2e`.
 - Usa `.github/pull_request_template.md`. Con `Closes #N` el issue se cierra al unir.
 - Di qué probaste y qué no, incluidos los fallos intermitentes.

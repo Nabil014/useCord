@@ -286,7 +286,7 @@ Los banners están en `public/banners/`. `scripts/pixel-banners.ts` dibuja los c
 ## Trabajo en equipo
 
 1. Toma una tarea en Notion, márcala «In progress» y asígnatela.
-2. Crea una rama desde `main`: `feat/...` o `fix/...`.
+2. Crea una rama según Gitflow, `feature/...` o `bugfix/...` desde `main`. Los nombres de ramas, commits y pull requests están en [AGENTS.md](AGENTS.md#ramas-gitflow).
 3. Antes del pull request: `npm run typecheck`, `npm test` y, si tocas la interfaz o las llamadas, `npm run test:e2e`.
 4. Otra persona revisa antes de unir.
 
