@@ -12,3 +12,6 @@ spikes/*/target/
 
 # EnvVault: archivos .env
 !.env.example
+
+# Ajustes de Claude Code de cada persona.
+.claude/settings.local.json
