@@ -11,6 +11,10 @@ useCord es una app web privada de equipo parecida a Discord. Antes de cambiar na
 - **Base de datos:** las migraciones van al final de `migrations` en `server/db.ts` y se numeran por posición. Antes de añadir una, mira si otra rama abierta también lo hace.
 - **Rust:** [PLAN-RUST.md](PLAN-RUST.md) explica qué implica para las funciones nuevas mientras el plan siga.
 
+## Interfaz
+
+En todo cambio que se vea en pantalla, antes de darlo por terminado sigue `.claude/skills/revisar-ui/SKILL.md`. Es una guía en texto: aplícala aunque tu herramienta no cargue skills.
+
 ## Límites
 
 - No hagas commit, push ni escribas en GitHub o Notion sin que te lo pidan.
