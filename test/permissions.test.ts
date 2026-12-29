@@ -97,6 +97,24 @@ test('live events and presence do not leak', async () => {
   mine.close(); theirs.close()
 })
 
+test('who is writing is told only to others who can see the chat', async () => {
+  const [mine, theirs, boss] = [await api.socket(inside), await api.socket(outside), await api.socket(admin)]
+  const open = (await me(outside)).channels.find((c) => c.name === 'general')!.id
+  const talk = (await api.call(inside, 'POST', `/api/direct/${outsideId}`)).data.id
+  const heard = (ws: typeof mine) => ws.events.filter((e) => e.t === 'typing').map((e) => [e.channelId, e.userId])
+  const write = (ws: typeof mine, channelId: string) => ws.send(JSON.stringify({ t: 'typing', channelId, typing: true }))
+  write(theirs, secret) // From outside: nobody hears it.
+  write(mine, secret)
+  write(mine, talk)
+  write(theirs, open) // Sent last on their side; once it arrives, the first one was dealt with.
+  await until(() => heard(boss).length === 2 && heard(theirs).length === 1 && heard(mine).length === 1)
+  assert.deepEqual(heard(theirs), [[talk, insideId]]) // Not the private channel.
+  assert.deepEqual(heard(mine), [[open, outsideId]]) // Nothing about itself, nor the outsider's try.
+  // The administrator isn't in the private conversation.
+  assert.deepEqual(heard(boss).sort(), [[secret, insideId], [open, outsideId]].sort())
+  for (const ws of [mine, theirs, boss]) ws.close()
+})
+
 test('losing the team closes everything at once; joining it opens it', async () => {
   const ws = await api.socket(inside)
   await api.call(admin, 'PUT', `/api/members/${insideId}/roles`, { roles: [] })

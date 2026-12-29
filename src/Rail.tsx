@@ -2,21 +2,27 @@
 import type { Channel, ServerProfile, Unread } from '../shared/schema.ts'
 import { Icon, Mark } from './Icon.tsx'
 import { Avatar } from './Person.tsx'
+import { TypingDots } from './TypingDots.tsx'
+import { typingText } from './typing.ts'
 
 export type View = 'team' | 'direct'
 
-export function Rail({ server, view, direct, unread, inVoice, onView, onOpen }: {
+export function Rail({ server, view, direct, unread, writing, inVoice, onView, onOpen }: {
   server: ServerProfile; view: View; direct: Channel[]; unread: Record<string, Unread>
+  writing: Record<string, string>
   /** You are in one of the team's voice rooms. */
   inVoice: boolean; onView: (v: View) => void; onOpen: (c: Channel) => void
 }) {
   const waiting = direct.filter((c) => unread[c.id]?.count)
+  // Whoever has no avatar here shows on the button of the private messages, while their list is out of sight.
+  const hidden = view === 'team' ? typingText(direct.filter((c) => writing[c.id] && !unread[c.id]?.count).map((c) => c.name)) : ''
   return (
     <div className="rail">
-      <button aria-label="Mensajes privados" title="Mensajes privados" aria-pressed={view === 'direct'} onClick={() => onView('direct')}><Icon name="chat" size={24} /></button>
+      <button aria-label="Mensajes privados" title="Mensajes privados" aria-pressed={view === 'direct'} aria-description={hidden || undefined}
+        onClick={() => onView('direct')}><Icon name="chat" size={24} /><TypingDots who={hidden} /></button>
       {!!waiting.length && <ul aria-label="Mensajes sin leer">{waiting.map((c) => (
-        <li key={c.id}><button aria-label={`${c.name}, ${unread[c.id]!.count} sin leer`} title={c.name} onClick={() => onOpen(c)}>
-          <Avatar id={c.peer!} name={c.name} /><b className="badge">{unread[c.id]!.count}</b>
+        <li key={c.id}><button aria-label={`${c.name}, ${unread[c.id]!.count} sin leer`} title={c.name} aria-description={writing[c.id]} onClick={() => onOpen(c)}>
+          <Avatar id={c.peer!} name={c.name} /><b className="badge">{unread[c.id]!.count}</b><TypingDots who={writing[c.id]} />
         </button></li>
       ))}</ul>}
       <hr />

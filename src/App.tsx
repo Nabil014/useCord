@@ -16,6 +16,8 @@ import { MemberCard, ProfileDialog, teamsOf } from './Profile.tsx'
 import { ProfileEditor } from './ProfileEditor.tsx'
 import { Rail, type View } from './Rail.tsx'
 import { Search } from './Search.tsx'
+import { typingText, useTypists } from './typing.ts'
+import { TypingDots } from './TypingDots.tsx'
 import { moveChannel, Sidebar, type Layout, type Live } from './Sidebar.tsx'
 import { clearNotices, isSubscribed, notify, usePush } from './push.ts'
 import { play } from './sounds.ts'
@@ -246,6 +248,14 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   useEffect(() => { document.title = waiting ? `(${waiting}) ${server.name}` : server.name }, [waiting, server.name])
   const call = channels.find((c) => c.id === callId)
   const subscribe: Subscribe = useCallback((f) => { listeners.current.add(f); return () => { listeners.current.delete(f) } }, [])
+  const typists = useTypists(subscribe)
+  // What the side panel says about the chats that aren't on screen; the open one says it over its own box.
+  const onScreen = channel && ((channel.type === 'text' && !boardOpen) || chatOpen) ? channel.id : undefined
+  const writing: Record<string, string> = {}
+  for (const [id, who] of Object.entries(typists)) {
+    const text = typingText(who.map((u) => members.find((m) => m.id === u)?.name ?? '').filter(Boolean))
+    if (text && id !== onScreen) writing[id] = text
+  }
   const leave = useCallback((message = '') => {
     setNotice(message)
     setCallId(null)
@@ -306,7 +316,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
     <div className={'home' + (menu ? ' menu-open' : '') + (people[kind] ? ' people-open' : '')}>
       <a className="skip" href="#content" onClick={(e) => { e.preventDefault(); document.getElementById('content')!.focus() }}>Saltar al contenido</a>
       <nav aria-label="Canales">
-        <Rail server={server} view={view} direct={direct} unread={unread} inVoice={shared.some((c) => c.id === callId)} onView={setView} onOpen={open} />
+        <Rail server={server} view={view} direct={direct} unread={unread} writing={writing} inVoice={shared.some((c) => c.id === callId)} onView={setView} onOpen={open} />
         <div className="side">
           {view === 'team' && <ServerBanner theme={theme} />}
           <header className="side-top"><h1>{view === 'team' ? server.name : 'Mensajes privados'}</h1>
@@ -319,7 +329,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           </header>
           <div className="scroll">
             {view === 'team' ? <Sidebar categories={categories} channels={shared} admin={!!user.admin} current={channel?.id} callId={callId}
-              unread={unread} inside={inside} live={talking} muted={presence.muted} deaf={presence.deaf} cameras={presence.cameras} topics={presence.topics} since={since} onTopic={(channel) => setEditing({ kind: 'topic', channel })} onOpen={open} onChat={showChat} onLayout={reorder}
+              unread={unread} writing={writing} inside={inside} live={talking} muted={presence.muted} deaf={presence.deaf} cameras={presence.cameras} topics={presence.topics} since={since} onTopic={(channel) => setEditing({ kind: 'topic', channel })} onOpen={open} onChat={showChat} onLayout={reorder}
               onEdit={(c) => setEditing({ kind: 'channel', channel: c, categoryId: c.categoryId })}
               onAdd={(categoryId) => setEditing({ kind: 'channel', categoryId })}
               onEditCategory={(category) => setEditing({ kind: 'category', category })} />
@@ -328,7 +338,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
                 <ul>{direct.map((c) => (
                   <li key={c.id}><div className={'channel talk' + (channel?.id === c.id ? ' active' : '')}>
                     <button onClick={() => open(c)} aria-current={channel?.id === c.id ? 'page' : undefined}>
-                      <Avatar id={c.peer!} name={c.name} online={online.has(c.peer!)} />
+                      <span className="face"><Avatar id={c.peer!} name={c.name} online={online.has(c.peer!)} /><TypingDots who={writing[c.id]} /></span>
                       <span className="name">{c.name}<small>{members.find((m) => m.id === c.peer)?.status}</small></span>
                       {!!unread[c.id]?.count && <b className="badge">{unread[c.id]!.count}</b>}
                     </button>
@@ -382,7 +392,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         {boardOpen && <Suspense fallback={<p className="empty" role="status">Abriendo la pizarra…</p>}>
           <Board key={'board' + channel.id} channel={channel} members={members} subscribe={subscribe} tell={tell} />
         </Suspense>}
-        {channel && ((channel.type === 'text' && !boardOpen) || chatOpen) && <Chat key={'chat' + channel.id} channel={channel} channels={channels} user={user} members={members} maxUpload={maxUpload} subscribe={subscribe}
+        {channel && ((channel.type === 'text' && !boardOpen) || chatOpen) && <Chat key={'chat' + channel.id} channel={channel} channels={channels} user={user} members={members} maxUpload={maxUpload} subscribe={subscribe} tell={tell} typists={typists[channel.id] ?? []}
           focus={focus?.channel === channel.id ? focus.message : undefined} />}
         {channel?.type === 'voice' && callId !== channel.id && !boardOpen && (
           <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>

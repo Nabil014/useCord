@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { openBlock } from '../shared/code.ts'
-import type { Channel, Member, Message, User } from '../shared/schema.ts'
+import type { Channel, ClientEvent, Member, Message, User } from '../shared/schema.ts'
 import { api, messageOf, size, upload } from './api.ts'
 import type { AppEvent, Subscribe } from './App.tsx'
 import { joined, onReturn, readDraft, saveDraft, sending as holdDraft } from './drafts.ts'
@@ -9,6 +9,7 @@ import { Icon } from './Icon.tsx'
 import { MessageView } from './Message.tsx'
 import { change, changePins, lengthNote } from './messages.ts'
 import { Pins } from './Pins.tsx'
+import { typingText, useSayTyping } from './typing.ts'
 
 const day = new Intl.DateTimeFormat('es', { dateStyle: 'long' })
 
@@ -16,9 +17,12 @@ interface Props {
   channel: Channel; channels: Channel[]; user: User; members: Member[]; maxUpload: number; subscribe: Subscribe
   /** A message to show, from a search result. */
   focus?: number | undefined
+  tell: (e: ClientEvent) => void
+  /** Who else is writing here. */
+  typists: string[]
 }
 
-export function Chat({ channel, channels, user, members, maxUpload, subscribe, focus }: Props) {
+export function Chat({ channel, channels, user, members, maxUpload, subscribe, focus, tell, typists }: Props) {
   const [replying, setReplying] = useState<Message | null>(null)
   const [forwarding, setForwarding] = useState<Message | null>(null)
   // A new object each time, so that jumping again to the same message scrolls again.
@@ -42,6 +46,8 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
 
   useEffect(() => saveDraft(user.id, channel.id, text), [text])
   useEffect(() => onReturn(user.id, channel.id, (failed) => setText((next) => joined(failed, next))), [channel.id])
+
+  const typing = useSayTyping(channel.id, tell)
 
   const path = `/channels/${channel.id}/messages`
   /** The latest ones, or a given message with what came before and after it. */
@@ -137,6 +143,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
     const giveBack = holdDraft(user.id, channel.id, text)
     // Empty the box right away, so what is written or attached meanwhile belongs to the next message.
     setText('')
+    typing(false)
     setFile(null)
     setSending(file)
     try {
@@ -187,6 +194,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
           </Fragment>
         })}
       </div>
+      <div className="typing"><p role="status">{typingText(typists.map(nameOf).filter(Boolean))}</p></div>
       {forwarding && <Forward message={forwarding} channels={channels.filter((c) => c.id !== channel.id)} members={members.filter((m) => m.id !== user.id && m.id !== channel.peer)} onClose={() => setForwarding(null)} />}
       {replying && <p className="attached"><Icon name="reply" /><span>Respondiendo a <b>{replying.author}</b>: {(replying.text || replying.fileName || '').slice(0, 80)}</span>
         <button className="icon" aria-label="Cancelar respuesta" onClick={() => setReplying(null)}><Icon name="close" size={16} /></button>
@@ -206,7 +214,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
         <button type="button" className="square" aria-label="Adjuntar archivo" title="Adjuntar archivo" onClick={() => picker.current?.click()}><Icon name="plus" /></button>
         <input type="file" hidden ref={picker} onChange={(e) => { choose(e.target.files?.[0]); e.target.value = '' }} />
         <textarea ref={area} value={text} rows={1} aria-label="Mensaje" aria-invalid={!!note?.over} aria-describedby={note ? 'length-note' : undefined} placeholder={`Mensaje ${channel.direct ? 'a' : 'en'} ${channel.name}`}
-          onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setDismissed(-1) }}
+          onChange={(e) => { setText(e.target.value); typing(!!e.target.value.trim()); setCaret(e.target.selectionStart); setDismissed(-1) }}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onPaste={(e) => { if (e.clipboardData.files[0]) { e.preventDefault(); choose(e.clipboardData.files[0]) } }}
           onKeyDown={(e) => {

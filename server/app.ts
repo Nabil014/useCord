@@ -1352,6 +1352,13 @@ export async function createApp(options: Options) {
         if (!event.success) return
         if (event.data.t === 'visible') { ws.visible = event.data.visible; return }
         if (event.data.t === 'board') return openBoard(ws, event.data.channelId)
+        if (event.data.t === 'typing') {
+          const { channelId, typing } = event.data
+          if (!channelFor(ws.userId, channelId)) return
+          // Only to the others who can see it: not to your own other devices.
+          for (const other of clients()) if (other.userId !== ws.userId && channelFor(other.userId, channelId)) send(other, { t: 'typing', channelId, userId: ws.userId, typing })
+          return
+        }
         if (event.data.t === 'pointer') {
           if (ws.board && channelFor(ws.userId, ws.board)) toBoard(ws.board, { ...event.data, channelId: ws.board, key: ws.key, userId: ws.userId }, ws)
           return
