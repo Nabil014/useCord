@@ -97,13 +97,19 @@ export function write(box: HTMLTextAreaElement, change: Change) {
 }
 
 const MAC = () => /Mac|iPhone|iPad/.test(navigator.platform)
+/** How the key that goes with the shortcuts is written. */
+export const MOD = typeof navigator !== 'undefined' && MAC() ? '⌘' : 'Ctrl+'
 
-/** The shortcuts and Shift+Enter of a box where messages are written. True if the key was dealt with. */
-export function formatKey(e: KeyboardEvent<HTMLTextAreaElement>) {
+/**
+ * The shortcuts and line breaks of a box where messages are written. True if the key was dealt with.
+ * With `writing`, Enter breaks the line like Shift+Enter does.
+ */
+export function formatKey(e: KeyboardEvent<HTMLTextAreaElement>, writing = false) {
   const box = e.currentTarget, { selectionStart: start, selectionEnd: end, value } = box
   let change: Change | null = null
-  if (e.key === 'Enter' && e.shiftKey && !e.nativeEvent.isComposing && start === end) change = newLine(value, start)
-  else if ((MAC() ? e.metaKey : e.ctrlKey) && !e.altKey) {
+  const mod = MAC() ? e.metaKey : e.ctrlKey
+  if (e.key === 'Enter' && !mod && (e.shiftKey || writing) && !e.nativeEvent.isComposing && start === end) change = newLine(value, start)
+  else if (mod && !e.altKey) {
     const key = e.key.toLowerCase()
     const format = !e.shiftKey ? ({ b: 'bold', i: 'italic', e: 'code' } as const)[key as 'b'] : key === 'x' ? 'strike' : undefined
     if (format) change = toggle(value, start, end, format)

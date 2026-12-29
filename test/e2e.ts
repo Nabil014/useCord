@@ -767,15 +767,19 @@ try {
   await composer.pressSequentially('uno')
   await composer.press('Shift+Enter')
   await composer.pressSequentially('dos')
-  await composer.press('Shift+Enter')
-  await composer.press('Shift+Enter') // On an empty item: out of the list.
+  await composer.press('Enter') // With the bar open, Enter doesn't send.
+  await composer.press('Enter') // On an empty item: out of the list.
   await composer.pressSequentially('fin')
-  assert.equal(await composer.inputValue(), '1. uno\n2. dos\nfin')
+  await composer.press('Enter')
+  await composer.pressSequentially('y más')
+  assert.equal(await composer.inputValue(), '1. uno\n2. dos\nfin\ny más')
   assert.deepEqual(await problems(ana), [])
   if (shots) await ana.screenshot({ path: join(shots, 'barra.png') })
+  await composer.press(`${mod}+Enter`)
+  await beto.locator('article .text ol', { hasText: 'dos' }).waitFor()
+  assert.equal(await composer.inputValue(), '')
   await ana.getByRole('button', { name: 'Formato', exact: true }).click()
   await toolbar.waitFor({ state: 'detached' })
-  await composer.fill('')
   step('barra de formato, atajos y listas que siguen solas')
 
   // A long text: over the limit it is kept but not sent; once sent it is folded for everyone.

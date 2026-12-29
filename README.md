@@ -170,7 +170,8 @@ Un mensaje admite hasta 20 000 caracteres (`MAX_MESSAGE` en `shared/schema.ts`).
 
 No hace falta escribir los signos:
 
-- Al seleccionar texto en la caja aparece una barra con negrita, cursiva, tachado, código, lista, lista numerada y cita. El botón «Aa» la deja abierta.
+- Al seleccionar texto en la caja aparece una barra con negrita, cursiva, tachado, código, lista, lista numerada y cita.
+- El botón «Aa» la deja abierta para redactar: Enter baja de línea y se envía con el botón o con ⌘Enter (Ctrl+Enter). Se recuerda en cada dispositivo.
 - Atajos: ⌘B negrita, ⌘I cursiva, ⌘⇧X tachado y ⌘E código (Ctrl en Windows y Linux). También al editar un mensaje.
 - Dentro de una lista o una cita, Shift+Enter pone la siguiente marca; en una vacía, sale.
 

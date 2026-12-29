@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { openBlock } from '../shared/code.ts'
-import { formatKey } from './compose.ts'
+import { formatKey, MOD } from './compose.ts'
 import { FormatBar } from './FormatBar.tsx'
 import type { Channel, ClientEvent, Member, Message, User } from '../shared/schema.ts'
 import { api, messageOf, size, upload } from './api.ts'
@@ -34,7 +34,9 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
   const [pick, setPick] = useState(0)
   const [dismissed, setDismissed] = useState(-1)
   const [selected, setSelected] = useState(false)
-  const [formats, setFormats] = useState(false)
+  // Kept on this device, so that Enter does the same in every channel.
+  const [formats, setFormats] = useState(() => localStorage.getItem('formats') === '1')
+  const keepFormats = (open: boolean) => { setFormats(open); localStorage.setItem('formats', open ? '1' : '') }
   const area = useRef<HTMLTextAreaElement>(null)
   const [messages, setMessages] = useState<Message[] | null>(null)
   const [pins, setPins] = useState<Message[]>([])
@@ -231,12 +233,14 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
               if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); return mention(options[chosenOption]!) }
               if (e.key === 'Escape') return setDismissed(typed!.index)
             }
-            if (formatKey(e)) return
+            if (formatKey(e, formats)) return
             if (e.key === 'Escape') setReplying(null)
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !openBlock(text.slice(0, e.currentTarget.selectionStart))) send(e)
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+            // With the formatting open one is composing: Enter breaks the line. ⌘/Ctrl+Enter always sends.
+            if (e.metaKey || e.ctrlKey || (!e.shiftKey && !formats && !openBlock(text.slice(0, e.currentTarget.selectionStart)))) send(e)
           }} />
-        <button type="button" className="square" aria-label="Formato" title="Formato del texto" aria-pressed={formats} onClick={() => { setFormats(!formats); area.current?.focus() }}><b aria-hidden="true">Aa</b></button>
-        <button className="square send" aria-label="Enviar" title="Enviar" disabled={progress !== null || !!note?.over || (!text.trim() && !file)}><Icon name="send" size={22} /></button>
+        <button type="button" className="square" aria-label="Formato" title="Formato del texto" aria-pressed={formats} onClick={() => { keepFormats(!formats); area.current?.focus() }}><b aria-hidden="true">Aa</b></button>
+        <button className="square send" aria-label="Enviar" title={formats ? `Enviar (${MOD}Enter)` : 'Enviar'} disabled={progress !== null || !!note?.over || (!text.trim() && !file)}><Icon name="send" size={22} /></button>
       </form>
     </div>
   )

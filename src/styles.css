@@ -352,7 +352,9 @@ progress { accent-color: var(--accent); }
 .formats > div { display: flex; flex-wrap: wrap; gap: 2px; }
 .formats .square { width: 34px; height: 34px; color: var(--dim); }
 .formats .square:hover, .composer [aria-pressed=true] { color: var(--text); background: var(--high); }
-.formats.pinned { position: static; flex-basis: 100%; border: 0; border-bottom: 1px solid var(--high); border-radius: 0; padding: 0 0 4px; }
+.formats p { margin: 0 6px 0 auto; font-size: 12px; color: var(--dim); white-space: nowrap; }
+@media (hover: none) { .formats p { display: none; } }
+.formats.pinned { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; position: static; flex-basis: 100%; border: 0; border-bottom: 1px solid var(--high); border-radius: 0; padding: 0 0 4px; }
 .composer .square { color: var(--dim); }
 .composer .send:not(:disabled) { color: var(--on-accent); background: var(--accent); }
 .composer textarea { flex: 1; min-width: 0; min-height: 38px; resize: none; field-sizing: content; max-height: 180px; background: none; padding: 8px 6px; outline: 0; }
