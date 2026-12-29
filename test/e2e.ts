@@ -466,11 +466,12 @@ try {
   await ana.getByRole('region', { name: 'Laburo' }).getByRole('button', { name: /general/ }).first().waitFor()
   step('plegar y ordenar arrastrando')
 
-  await beto.getByRole('button', { name: 'Sala temporal' }).click()
-  await beto.getByText('1 en la sala').waitFor()
-  await ana.getByRole('button', { name: /Sala de Beto/ }).first().waitFor()
-  await beto.getByRole('button', { name: 'Salir', exact: true }).last().click()
-  step('sala temporal')
+  assert.equal(await beto.getByRole('button', { name: 'Sala temporal' }).count(), 0)
+  await ana.getByRole('button', { name: 'Sala temporal' }).click()
+  await ana.getByText('1 en la sala').waitFor()
+  await beto.getByRole('button', { name: /Sala de Ana/ }).first().waitFor()
+  await ana.getByRole('button', { name: 'Salir', exact: true }).last().click()
+  step('sala temporal, solo para administradores')
 
   // Losing access in the middle of a call.
   await ana.request.patch(`${t.base}/api/channels/${room}`, { data: { private: false } })

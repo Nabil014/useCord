@@ -121,7 +121,7 @@ Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, *
 - Compartir pantalla necesita permiso del servidor (`POST /api/voice/:id/screen`), que respeta el límite de la sala.
 - Silenciar, mover y sacar es de administradores. No es un veto: la persona puede volver a activar el micrófono o entrar.
 - Las llamadas privadas usan la conversación `direct` como sala. No tienen moderador.
-- Cualquier miembro puede abrir una sala temporal (pública); se borra tras un minuto vacía.
+- Solo un administrador puede abrir una sala temporal (pública); se borra tras un minuto vacía.
 
 ## Cámaras
 
