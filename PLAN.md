@@ -81,6 +81,7 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 ## Etapa 4. Llamadas
 - [x] En la sala de voz, mostrar la barra superior y los controles al pasar el puntero y ocultarlos con un fundido al salir
 - [x] Cuadrícula con personas y pantallas compartidas, y foco al pulsar cualquiera
+- [x] Acciones sobre cada persona en la llamada: dejar de oírla, ocultar su video, enviarle un mensaje y ver su perfil
 - [x] Pausar en la cuadrícula las pantallas ajenas a los 30 segundos para ahorrar ancho de banda
 - [x] Elegir resolución y fps antes de compartir pantalla desde la sala o la barra lateral (720p, 1080p y 1440p)
 - [x] Elegir si entrar silenciado o ensordecido desde el perfil

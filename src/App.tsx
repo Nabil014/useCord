@@ -388,6 +388,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         )}
         {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} panel={panel} voice={voice} visible={calling && !(chatOpen && narrow())} // On a phone the chat takes the screen.
           onShow={() => { setCurrent(callId); setRoomChat(null); setDrawing(null) }} onLeave={leave} user={user} subscribe={subscribe} onPeople={setTalking} entry={entry} onMedia={setMedia} deafened={presence.deaf} moderate={!!call?.manage}
+          onMessage={(id) => { const m = members.find((x) => x.id === id); if (m) message(m) }}
           rooms={shared.filter((c) => c.type === 'voice' && c.id !== callId && (user.admin || c.manage))} />}
       </main>
       {people[kind] && <aside aria-label="Miembros">

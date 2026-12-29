@@ -333,6 +333,21 @@ progress { accent-color: var(--accent); }
 :is(.tile, .screen) .focus { position: absolute; inset: 0; z-index: 1; display: flex; justify-content: flex-end; align-items: flex-start; padding: 8px; background: none; border: 0; border-radius: 10px; }
 :is(.tile, .screen) .focus span { display: grid; padding: 6px; border-radius: 7px; background: var(--rail); color: var(--text); opacity: 0; }
 :is(.tile, .screen) .focus:hover span, :is(.tile, .screen) .focus:focus-visible span, :is(.tile, .screen) .focus[aria-pressed=true] span { opacity: 1; }
+/* What you can do with someone: over their tile, above the button that focuses it. */
+.person-actions { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; gap: 4px; opacity: 0; pointer-events: none; }
+.tile:hover .person-actions, .tile:focus-within .person-actions { opacity: 1; pointer-events: auto; }
+.person-actions button { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 7px; background: var(--rail); color: var(--text); }
+.person-actions button[aria-pressed=true] { color: var(--bad); }
+@container (max-width: 220px) {
+  .person-actions { top: 4px; left: 4px; gap: 2px; }
+  .person-actions button { width: 26px; height: 26px; }
+}
+/* Without a pointer there is no hover: tap someone to focus them, and the buttons are there. */
+@media (hover: none) {
+  .person-actions { display: none; }
+  .stage.focused .person-actions { display: flex; opacity: 1; pointer-events: auto; }
+  .stage.focused .person-actions button { width: 44px; height: 44px; }
+}
 .tile.speaking figcaption::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
 .tile > .avatar + figcaption { left: 50%; transform: translateX(-50%); width: max-content; bottom: max(3cqh, calc(50% - min(22cqh, 66px) - 40px)); }
 .grid.strip { flex: 0 0 96px; flex-wrap: nowrap; }
