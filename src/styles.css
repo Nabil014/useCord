@@ -191,14 +191,7 @@ main > .notice { margin: 10px 16px 0; }
 .talk > button:first-child { min-height: 46px; gap: 11px; }
 .topic { display: block; width: 100%; padding: 0 8px 4px 34px; background: none; text-align: left; font-size: 12px; font-weight: 500; color: var(--dim); overflow-wrap: anywhere; }
 .inside { margin: 0 0 6px; }
-.inside li { position: relative; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 2px 8px 2px 34px; color: var(--dim); font-size: 14px; font-weight: 500; }
-.inside .room-people { position: absolute; left: 0; }
-@media (hover: hover) {
-  .inside li:not(:hover, :has(:focus-visible)) .room-people { opacity: 0; pointer-events: none; }
-}
-@media (pointer: coarse) {
-  .inside li:has(.room-people) { padding-left: 48px; }
-}
+.inside li { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 2px 8px 2px 34px; color: var(--dim); font-size: 14px; font-weight: 500; }
 .inside .avatar { width: 24px; height: 24px; font-size: 12px; }
 .inside [role=img] { display: grid; }
 .inside .speaking { color: var(--text); }
@@ -336,7 +329,8 @@ progress { accent-color: var(--accent); }
 .tile .focus { position: absolute; inset: 0; z-index: 1; display: flex; justify-content: flex-end; align-items: flex-start; padding: 8px; background: none; border: 0; border-radius: 10px; }
 .tile .focus span { display: grid; padding: 6px; border-radius: 7px; background: var(--rail); color: var(--text); opacity: 0; }
 .tile .focus:hover span, .tile .focus:focus-visible span, .tile .focus[aria-pressed=true] span { opacity: 1; }
-.tile.speaking::after { pointer-events: none; content: ""; position: absolute; inset: 0; border: 2px solid var(--live); border-radius: 10px; }
+.tile.speaking figcaption::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
+.tile > .avatar + figcaption { left: 50%; transform: translateX(-50%); width: max-content; bottom: max(3cqh, calc(50% - min(22cqh, 66px) - 40px)); }
 .grid.strip { flex: 0 0 96px; flex-wrap: nowrap; }
 .strip .tile { width: auto; flex: 0 1 170px; aspect-ratio: auto; height: 96px; }
 figcaption { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); display: flex; align-items: center; gap: 6px; background: var(--rail); border-radius: 7px; padding: 4px 9px; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -424,6 +418,15 @@ main > .chat ~ .empty { order: -1; margin: 10px 16px; grid-auto-flow: column; ju
   .calling.with-chat > .top, .calling.with-chat > .notice { grid-column: 1 / -1; }
   .calling.with-chat > .call { grid-column: 1; grid-row: 3; }
   .calling.with-chat > .chat { grid-column: 2; grid-row: 3; }
+}
+/* In a voice room, the bar above and the controls below fade out when the pointer leaves. They keep their place, so nothing moves.
+   They stay for the keyboard, for an open menu and while the connection is lost. */
+@media (hover: hover) and (min-width: 761px) {
+  .calling:not(:hover, :has(:is(.top, .call) :focus-visible, .controls [aria-expanded=true], > .top > .status)) > .top,
+  .calling:not(:hover, :has(:is(.top, .call) :focus-visible, .controls [aria-expanded=true], > .top > .status)) > .call > :is(.pager, .controls) { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .calling > .top, .calling > .call > :is(.pager, .controls) { transition: opacity .25s ease; }
 }
 /* A private call leaves the conversation in view below it. */
 main > .call:not(.docked) ~ .chat, main > .chat ~ .call:not(.docked) { flex: 1 1 0; }

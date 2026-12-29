@@ -2,7 +2,7 @@ import {
   ConnectionState, DisconnectReason, Room, RoomEvent, Track, VideoPreset, VideoPresets,
   type LocalTrack, type LocalVideoTrack, type Participant, type RemoteTrack,
 } from 'livekit-client'
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Channel, User } from '../shared/schema.ts'
 import { api, messageOf } from './api.ts'
 import { BLUR, blurProcessor, canBlur } from './blur.ts'
@@ -129,7 +129,6 @@ interface CallProps {
   channelId: string; name: string; visible: boolean; onShow: () => void; onLeave: (message?: string) => void
   user: User; subscribe: Subscribe
   /** Who is talking, muted or sharing, for the channel list. */
-  showPeople: Ref<(id: string) => void>
   onPeople: (people: Record<string, Live>) => void
   /** Your own microphone, sound and camera, for those outside the room. */
   entry: { muted: boolean; deaf: boolean }
@@ -145,7 +144,7 @@ interface CallProps {
 const saved = (kind: MediaDeviceKind): string | undefined => localStorage[kind] || undefined
 const savedPtt = (): PushToTalk => ({ enabled: localStorage.ptt === '1', key: localStorage.pttKey || 'Space' })
 
-export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, user, subscribe, onPeople, showPeople, entry, onMedia, deafened, moderate, rooms }: CallProps) {
+export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, user, subscribe, onPeople, entry, onMedia, deafened, moderate, rooms }: CallProps) {
   // Dynacast stops sending the sizes nobody watches; adaptiveStream asks for the size each tile needs.
   const room = useMemo(() => new Room({
     adaptiveStream: { pixelDensity: 'screen' },
@@ -174,8 +173,7 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
   const lastSpoke = useRef<Record<string, number>>({})
   const firstPage = useRef(perPage)
   const [ptt, setPtt] = useState(savedPtt)
-  const [dialog, setDialog] = useState<'devices' | { kind: 'people'; first?: string } | 'camera' | 'sound' | null>(null)
-  useImperativeHandle(showPeople, () => (id: string) => setDialog({ kind: 'people', first: id }), [])
+  const [dialog, setDialog] = useState<'devices' | 'people' | 'camera' | 'sound' | null>(null)
   const [joined, setJoined] = useState(false)
   /** The microphone was opened, or couldn't be: from here on, off means muted. */
   const [tried, setTried] = useState(false)
@@ -491,7 +489,6 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
       <button className={board === place ? 'on' : ''} {...named('Sonidos')} aria-expanded={board === place} onClick={() => setBoard(board === place ? null : place)}><Icon name="board" size={size} /></button>
       {board === place && <Soundboard channelId={channelId} me={user.id} admin={!!user.admin} deaf={deaf} subscribe={subscribe} onAdd={() => { boardPlace.current = place; setBoard(null); setDialog('sound') }} />}
     </span>
-    {place === 'call' && <button {...named('Personas en la sala')} onClick={() => setDialog({ kind: 'people' })}><Icon name="users" size={size} /></button>}
     <button {...named('Dispositivos')} onClick={() => setDialog('devices')}><Icon name="settings" size={size} /></button>
   </>
   const controls = (
@@ -534,7 +531,7 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
       </div>
       </div>
       {visible && <div className="pager">
-        <span>{everyone.length} en la sala</span>
+        <button title="Volumen y opciones de cada persona" onClick={() => setDialog('people')}>{everyone.length} en la sala</button>
         {pages > 1 && <><button disabled={at === 0} onClick={() => setPage(at - 1)}>Anterior</button><span>{at + 1} de {pages}</span><button disabled={at === pages - 1} onClick={() => setPage(at + 1)}>Siguiente</button></>}
         <label>Cámaras por página <select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(0); localStorage.perPage = e.target.value }}>
           {[4, 9, 16, 25].map((n) => <option key={n}>{n}</option>)}
@@ -553,9 +550,7 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
       {dialog === 'camera' && <CameraDialog room={room} live={me.isCameraEnabled} blurs={blurs} initialBlur={blur} onStart={startCamera} onClose={() => setDialog(null)} />}
       {dialog === 'sound' && <AddSoundDialog onClose={() => { setDialog(null); setBoard(visible ? boardPlace.current : 'side') }} />}
       {dialog === 'devices' && <DevicesDialog room={room} ptt={ptt} onPtt={changePtt} onClose={() => setDialog(null)} />}
-      {dialog && typeof dialog === 'object' && <PeopleDialog people={dialog.first
-        ? everyone.toSorted((a, b) => Number(b.identity === dialog.first) - Number(a.identity === dialog.first))
-        : everyone} me={me} channelId={channelId} moderate={moderate} rooms={rooms} onClose={() => setDialog(null)} />}
+      {dialog === 'people' && <PeopleDialog people={everyone} me={me} channelId={channelId} moderate={moderate} rooms={rooms} onClose={() => setDialog(null)} />}
     </div>
   )
 }
