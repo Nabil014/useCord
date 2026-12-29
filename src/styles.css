@@ -329,7 +329,8 @@ progress { accent-color: var(--accent); }
 .tile .focus { position: absolute; inset: 0; z-index: 1; display: flex; justify-content: flex-end; align-items: flex-start; padding: 8px; background: none; border: 0; border-radius: 10px; }
 .tile .focus span { display: grid; padding: 6px; border-radius: 7px; background: var(--rail); color: var(--text); opacity: 0; }
 .tile .focus:hover span, .tile .focus:focus-visible span, .tile .focus[aria-pressed=true] span { opacity: 1; }
-.tile.speaking::after { pointer-events: none; content: ""; position: absolute; inset: 0; border: 2px solid var(--live); border-radius: 10px; }
+.tile.speaking figcaption::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
+.tile > .avatar + figcaption { left: 50%; transform: translateX(-50%); width: max-content; bottom: max(3cqh, calc(50% - min(22cqh, 66px) - 40px)); }
 .grid.strip { flex: 0 0 96px; flex-wrap: nowrap; }
 .strip .tile { width: auto; flex: 0 1 170px; aspect-ratio: auto; height: 96px; }
 figcaption { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); display: flex; align-items: center; gap: 6px; background: var(--rail); border-radius: 7px; padding: 4px 9px; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -353,13 +354,14 @@ figcaption { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 
 .controls .on { background: var(--text); color: var(--ink); }
 .controls .off { background: #4d2429; color: #ffc4c8; }
 .controls .danger { width: 68px; background: var(--red); color: #fff; }
-.share { display: flex; }
-.cam { display: flex; position: relative; }
-.controls .cam > button:first-child { border-radius: 12px 0 0 12px; }
-.controls .cam > .more { width: 28px; border-left: 1px solid var(--stage); border-radius: 0 12px 12px 0; }
-.cam .menu { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 5; display: grid; gap: 2px; width: max-content; padding: 6px; border-radius: 10px; background: var(--rail); box-shadow: 0 8px 24px #000a; }
-.controls .cam .menu button, .cam .menu label { display: flex; align-items: center; gap: 10px; width: auto; height: auto; min-height: 44px; padding: 0 12px; border-radius: 7px; background: none; font-size: 14px; font-weight: 600; }
-.controls .cam .menu button:hover, .cam .menu label:hover { background: var(--raised); }
+.split { display: flex; position: relative; }
+.controls .split > button:first-child { border-radius: 12px 0 0 12px; }
+.controls .split > .more { width: 28px; border-left: 1px solid var(--stage); border-radius: 0 12px 12px 0; }
+.split .menu { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 5; display: grid; gap: 2px; width: max-content; padding: 6px; border-radius: 10px; background: var(--rail); box-shadow: 0 8px 24px #000a; }
+.controls .split .menu button, .split .menu label { display: flex; align-items: center; gap: 10px; width: auto; height: auto; min-height: 44px; padding: 0 12px; border-radius: 7px; background: none; font-size: 14px; font-weight: 600; }
+.controls .split .menu button:hover, .split .menu label:hover { background: var(--raised); }
+.share .menu button[aria-pressed=true] { color: var(--live); }
+.share .menu button span { margin-left: auto; }
 /* The soundboard, over the whole row of controls so that it fits on a phone. */
 .controls { position: relative; }
 .board { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 5; display: grid; gap: 10px; width: min(440px, 100%); max-height: min(440px, 55dvh); overflow-y: auto; padding: 14px; border-radius: 12px; background: var(--rail); box-shadow: 0 8px 24px #000a; text-align: left; }
@@ -378,8 +380,6 @@ figcaption { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 
 :is(.call, .call-panel) .controls .board .icon { flex: none; width: 40px; background: none; }
 .board button:hover { background: var(--high); }
 .played { position: absolute; top: 8px; left: 10px; font-size: clamp(24px, 22cqh, 64px); line-height: 1; pointer-events: none; }
-.share button { border-radius: 12px 0 0 12px; }
-.share select { height: 48px; max-width: 250px; background: var(--raised); border-left: 1px solid var(--stage); border-radius: 0 12px 12px 0; }
 /* The call you are in, in the sidebar: always there, above your name. */
 .call-panel { display: grid; gap: 8px; margin: 8px 8px 0; padding: 8px; background: var(--raised); border-radius: 10px; }
 .call-panel .room { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -387,10 +387,12 @@ figcaption { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 
 .back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .back small { display: block; }
 .call-panel .hang { color: var(--bad); }
-.call-panel .controls { flex-wrap: nowrap; gap: 4px; }
+.call-panel .controls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
 .call-panel .controls > *, .call-panel .controls > span > button { flex: 1; width: 100%; min-width: 0; }
 .call-panel .controls > button, .call-panel .controls > span > button { height: 36px; border-radius: 8px; background: var(--high); }
 .call-panel .controls > .on, .call-panel .controls > span > .on { background: var(--text); }
+.call-panel .controls > .split { position: static; }
+.call-panel .controls .split > .more { flex: 0 0 32px; }
 .call-panel .board { left: 0; transform: none; width: min(440px, 100vw - 104px); }
 /* On a phone the sidebar is hidden, so a bar above the conversation keeps the essentials. */
 .call.docked { flex: none; order: -1; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 6px 10px; background: var(--side); }
@@ -416,6 +418,15 @@ main > .chat ~ .empty { order: -1; margin: 10px 16px; grid-auto-flow: column; ju
   .calling.with-chat > .top, .calling.with-chat > .notice { grid-column: 1 / -1; }
   .calling.with-chat > .call { grid-column: 1; grid-row: 3; }
   .calling.with-chat > .chat { grid-column: 2; grid-row: 3; }
+}
+/* In a voice room, the bar above and the controls below fade out when the pointer leaves. They keep their place, so nothing moves.
+   They stay for the keyboard, for an open menu and while the connection is lost. */
+@media (hover: hover) and (min-width: 761px) {
+  .calling:not(:hover, :has(:is(.top, .call) :focus-visible, .controls [aria-expanded=true], > .top > .status)) > .top,
+  .calling:not(:hover, :has(:is(.top, .call) :focus-visible, .controls [aria-expanded=true], > .top > .status)) > .call > :is(.pager, .controls) { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .calling > .top, .calling > .call > :is(.pager, .controls) { transition: opacity .25s ease; }
 }
 /* A private call leaves the conversation in view below it. */
 main > .call:not(.docked) ~ .chat, main > .chat ~ .call:not(.docked) { flex: 1 1 0; }
@@ -732,9 +743,9 @@ button.face { display: contents; }
   .grid.strip { flex-basis: 80px; gap: 6px; }
   .strip .tile { height: 80px; }
   .controls { gap: 5px; }
-  .call:not(.docked) .controls button { width: 44px; }
+  .call:not(.docked) .controls .share { position: static; }
+  .call:not(.docked) .controls button:not(.menu button) { width: 44px; }
   .call:not(.docked) .controls .danger { width: 52px; }
-  .share select { width: 62px; padding: 0 6px; }
   .account[open] { grid-template-columns: minmax(0, 1fr) auto; }
   .sections { display: none; }
   .settings { padding: 18px 0 40px 16px; }
@@ -749,6 +760,7 @@ button.face { display: contents; }
 /* Fingers: bigger targets, and 16px fields so phones don't zoom in on them. */
 @media (hover: none) { .remove { opacity: 1; } .member-actions { position: static; } }
 @media (pointer: coarse) {
+  .call-panel .controls .split > .more { flex-basis: 44px; }
   input, select, textarea { font-size: 16px; }
   button, select, .square, .composer textarea { min-height: 44px; }
   .square { min-width: 44px; }

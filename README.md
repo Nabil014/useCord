@@ -174,7 +174,7 @@ Entre comillas invertidas se muestra como código: `` `así` `` en la línea, o 
 
 ## Panel de sonidos
 
-En una sala o llamada privada, el botón «Sonidos» abre un panel: al pulsar uno lo oye quien esté dentro y no esté ensordecido, y, mientras suena, quien lo puso lleva su emoji sobre la cámara y el borde verde de quien habla. Hay diez sonidos fijos y cualquiera puede añadir los suyos para todo el equipo: MP3, WAV u OGG de hasta 5 segundos y 512 KB, con un máximo de 48. Cada persona borra los suyos y un administrador, cualquiera. Los audios se guardan en la base de datos.
+En una sala o llamada privada, el botón «Sonidos» abre un panel: al pulsar uno lo oye quien esté dentro y no esté ensordecido, y, mientras suena, quien lo puso lleva su emoji sobre la cámara y el punto verde de quien habla. Hay diez sonidos fijos y cualquiera puede añadir los suyos para todo el equipo: MP3, WAV u OGG de hasta 5 segundos y 512 KB, con un máximo de 48. Cada persona borra los suyos y un administrador, cualquiera. Los audios se guardan en la base de datos.
 
 Cada persona puede poner un sonido por segundo. El volumen del panel es solo para ti (0 % lo calla) y se suma al que hayas elegido para esa persona. El audio no pasa por LiveKit: el servidor avisa por el WebSocket y cada app lo reproduce. El servidor no comprueba la duración; cada app corta a los 5 segundos.
 
@@ -182,7 +182,7 @@ Cada persona puede poner un sonido por segundo. El volumen del panel es solo par
 
 Antes de entrar a una sala o llamada privada, usa el micrófono o los auriculares junto a tu perfil. El rojo indica qué está apagado. La elección se conserva hasta que la cambies o recargues la página. Los controles dentro de la llamada solo afectan a esa llamada.
 
-Mientras estás en una llamada, la barra lateral muestra siempre un panel con la sala, cámara, pantalla, «Sonidos», personas, dispositivos y salir, y el micrófono y los auriculares siguen junto a tu perfil. Bajo tu nombre se lee en qué sala estás; al pasar el puntero, tu nombre de usuario. `Call.tsx` dibuja ahí esos controles con portales, así que muchos botones están dos veces: en las pruebas, búscalos dentro de `main` o de la barra.
+Mientras estás en una llamada, la barra lateral muestra siempre un panel con la sala, cámara, pantalla, «Sonidos», dispositivos y salir. El micrófono y los auriculares siguen junto a tu perfil. En la vista principal de la llamada, el texto «N en la sala» abre la lista de personas, con su volumen y la moderación. En una sala de voz, en el ordenador, la barra superior y los controles solo se ven con el puntero encima, al usar el teclado o con un menú abierto. Bajo tu nombre se lee en qué sala estás; al pasar el puntero, tu nombre de usuario. `Call.tsx` dibuja ahí esos controles con portales, así que muchos botones están dos veces: en las pruebas, búscalos dentro de `main` o de la barra.
 
 La lista de canales muestra quién tiene el micrófono o el sonido apagado, también a quien no está en la sala (y puede verla). «Ensordecer» apaga además el micrófono. Cada app informa de su estado por el WebSocket. Con pulsar para hablar no se cuenta como silenciado.
 

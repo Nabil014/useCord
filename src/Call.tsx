@@ -25,13 +25,14 @@ const M = 1_000_000
 // `motion` keeps the frame rate and gives up sharpness when bandwidth runs short; `detail` is the reverse.
 interface Quality { label: string; width: number; height: number; fps: number; rate: number; hint: 'detail' | 'motion' }
 export const SCREEN = {
-  text: { label: 'Texto y código · 1440p, 15 fps', width: 2560, height: 1440, fps: 15, rate: 5 * M, hint: 'detail' },
-  hd: { label: 'Normal · 1080p, 30 fps', width: 1920, height: 1080, fps: 30, rate: 5 * M, hint: 'detail' },
-  game: { label: 'Juegos y video · 1080p, 60 fps', width: 1920, height: 1080, fps: 60, rate: 9 * M, hint: 'motion' },
-  max: { label: 'Máxima · 1440p, 60 fps', width: 2560, height: 1440, fps: 60, rate: 15 * M, hint: 'motion' },
+  low: { label: 'Ahorro de datos', width: 1280, height: 720, fps: 30, rate: 2 * M, hint: 'detail' },
+  hd: { label: 'Normal', width: 1920, height: 1080, fps: 30, rate: 5 * M, hint: 'detail' },
+  game: { label: 'Juegos y video', width: 1920, height: 1080, fps: 60, rate: 9 * M, hint: 'motion' },
+  text: { label: 'Texto y código', width: 2560, height: 1440, fps: 15, rate: 5 * M, hint: 'detail' },
+  max: { label: 'Máxima', width: 2560, height: 1440, fps: 60, rate: 15 * M, hint: 'motion' },
 } satisfies Record<string, Quality>
 type Preset = keyof typeof SCREEN
-const isPreset = (id: string): id is Preset => id in SCREEN
+const isPreset = (id: string): id is Preset => Object.hasOwn(SCREEN, id)
 
 const SCREEN_PERMISSION = 3 // LiveKit's protocol number for a shared screen.
 /** The server's permission reaches the room a moment after its answer reaches us. */
@@ -162,8 +163,8 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
   const [error, setError] = useState('')
   const [focusId, setFocusId] = useState<string | null>(null)
   const [blur, setBlur] = useState(() => Number(localStorage.backgroundBlur) || BLUR.none)
-  const [menu, setMenu] = useState(false)
-  const cameraMenu = useRef<HTMLSpanElement>(null)
+  const [menu, setMenu] = useState<{ place: 'call' | 'side'; kind: 'cam' | 'share' } | null>(null)
+  const menuBox = useRef<HTMLSpanElement>(null)
   const [blurs, setBlurs] = useState(false)
   useEffect(() => { canBlur().then(setBlurs) }, [])
   const [busy, setBusy] = useState(false)
@@ -349,8 +350,8 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
   }, 'el desenfoque')
   useEffect(() => {
     if (!menu) return
-    const outside = (e: PointerEvent) => { if (!cameraMenu.current?.contains(e.target as Node)) setMenu(false) }
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false) }
+    const outside = (e: PointerEvent) => { if (!menuBox.current?.contains(e.target as Node)) setMenu(null) }
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(null) }
     addEventListener('pointerdown', outside)
     addEventListener('keydown', escape)
     return () => { removeEventListener('pointerdown', outside); removeEventListener('keydown', escape) }
@@ -400,7 +401,7 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
       videoCodec: 'h264', // Can use the graphics hardware; check the encoder on each platform (see test/load.ts).
       screenShareEncoding: { maxBitrate: q.rate, maxFramerate: q.fps },
       // A lighter copy for people on slow connections.
-      screenShareSimulcastLayers: [new VideoPreset(1280, 720, 1.5 * M, Math.min(30, q.fps))],
+      screenShareSimulcastLayers: q.height <= 720 ? [] : [new VideoPreset(1280, 720, 1.5 * M, Math.min(30, q.fps))],
       degradationPreference: q.hint === 'motion' ? 'maintain-framerate' : 'maintain-resolution',
       audioPreset: { maxBitrate: 128_000 }, dtx: false, forceStereo: true,
     })
@@ -445,40 +446,56 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
       <Icon name={deaf ? 'deaf' : 'headphones'} size={size} />
     </button>
   </>
-  const cameraButton = (size = 23) => (
-    <button className={me.isCameraEnabled ? 'on' : ''} {...named(me.isCameraEnabled ? 'Apagar cámara' : 'Encender cámara')} disabled={busy} onClick={toggleCamera}><Icon name="cam" size={size} /></button>
-  )
-  const shareButton = (size = 23) => (
-    <button className={sharing ? 'on' : ''} {...named(sharing ? 'Dejar de compartir' : 'Compartir pantalla')} disabled={busy} onClick={() => act(share, 'la pantalla')}><Icon name="screen" size={size} /></button>
-  )
+  const mediaButtons = (place: 'call' | 'side', size = 23) => {
+    const split = (kind: 'cam' | 'share', label: string, button: ReactNode, options: ReactNode) => {
+      const open = menu?.place === place && menu.kind === kind
+      return (
+        <span className={`split ${kind}`} ref={open ? menuBox : undefined}>
+          {button}
+          <button className="more" {...named(label)} aria-expanded={open} disabled={busy || (kind === 'share' && sharing)}
+            onClick={() => setMenu(open ? null : { place, kind })}>
+            <Icon name="down" size={14} />
+          </button>
+          {open && <span className="menu">{options}</span>}
+        </span>
+      )
+    }
+    return <>
+      {split('cam', 'Opciones de cámara',
+        <button className={me.isCameraEnabled ? 'on' : ''} {...named(me.isCameraEnabled ? 'Apagar cámara' : 'Encender cámara')} disabled={busy}
+          onClick={() => { setMenu(null); toggleCamera() }}><Icon name="cam" size={size} /></button>,
+        <>
+          <button onClick={() => { setMenu(null); setDialog('camera') }}>Vista previa de la cámara</button>
+          {blurs && <label><input type="checkbox" checked={!!blur} onChange={toggleBlur} />Desenfocar fondo</label>}
+        </>)}
+      {split('share', 'Resolución de la pantalla compartida',
+        <button className={sharing ? 'on' : ''} {...named(sharing ? 'Dejar de compartir' : 'Compartir pantalla')} disabled={busy}
+          onClick={() => { setMenu(null); act(share, 'la pantalla') }}><Icon name="screen" size={size} /></button>,
+        Object.entries(SCREEN).map(([id, q]) => (
+          <button key={id} value={id} title={q.label} aria-pressed={preset === id} onClick={() => {
+            if (!isPreset(id)) return
+            menuBox.current?.querySelector<HTMLButtonElement>('.more')?.focus()
+            setMenu(null)
+            setPreset(id)
+            localStorage.screen = id
+          }}>
+            {q.height}p · {q.fps} fps {preset === id && <span aria-hidden="true">✓</span>}
+          </button>
+        )))}
+    </>
+  }
   const moreButtons = (place: 'call' | 'side', size = 23) => <>
     <span ref={board === place ? boardBox : undefined}>
       <button className={board === place ? 'on' : ''} {...named('Sonidos')} aria-expanded={board === place} onClick={() => setBoard(board === place ? null : place)}><Icon name="board" size={size} /></button>
       {board === place && <Soundboard channelId={channelId} me={user.id} admin={!!user.admin} deaf={deaf} subscribe={subscribe} onAdd={() => { boardPlace.current = place; setBoard(null); setDialog('sound') }} />}
     </span>
-    <button {...named('Personas en la sala')} onClick={() => setDialog('people')}><Icon name="users" size={size} /></button>
     <button {...named('Dispositivos')} onClick={() => setDialog('devices')}><Icon name="settings" size={size} /></button>
   </>
   const controls = (
     <div className="controls">
       {voiceButtons()}
       {visible && <>
-        <span className="cam" ref={cameraMenu}>
-          {cameraButton()}
-          <button className="more" {...named('Opciones de cámara')} aria-expanded={menu} disabled={busy} onClick={() => setMenu(!menu)}>
-            <Icon name="down" size={14} />
-          </button>
-          {menu && <span className="menu">
-            <button onClick={() => { setMenu(false); setDialog('camera') }}>Vista previa de la cámara</button>
-            {blurs && <label><input type="checkbox" checked={!!blur} onChange={toggleBlur} />Desenfocar fondo</label>}
-          </span>}
-        </span>
-        <span className="share">
-          {shareButton()}
-          <select aria-label="Calidad de la pantalla compartida" value={preset} disabled={sharing} onChange={(e) => { if (isPreset(e.target.value)) setPreset(e.target.value); localStorage.screen = e.target.value }}>
-            {Object.entries(SCREEN).map(([id, q]) => <option key={id} value={id}>{q.label}</option>)}
-          </select>
-        </span>
+        {mediaButtons('call')}
         {moreButtons('call')}
       </>}
       <button className="danger" {...named('Salir')} onClick={() => onLeave()}><Icon name="hang" size={23} /></button>
@@ -514,7 +531,7 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
       </div>
       </div>
       {visible && <div className="pager">
-        <span>{everyone.length} en la sala</span>
+        <button title="Volumen y opciones de cada persona" onClick={() => setDialog('people')}>{everyone.length} en la sala</button>
         {pages > 1 && <><button disabled={at === 0} onClick={() => setPage(at - 1)}>Anterior</button><span>{at + 1} de {pages}</span><button disabled={at === pages - 1} onClick={() => setPage(at + 1)}>Siguiente</button></>}
         <label>Cámaras por página <select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(0); localStorage.perPage = e.target.value }}>
           {[4, 9, 16, 25].map((n) => <option key={n}>{n}</option>)}
@@ -528,7 +545,7 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
             <button className="back" title="Ver la llamada" onClick={onShow}><Icon name="bars" /><span>{name}<small>{state === ConnectionState.Connected ? 'Voz conectada' : state === ConnectionState.Reconnecting ? 'Reconectando…' : 'Conectando…'}</small></span></button>
             <button className="icon hang" {...named('Salir')} onClick={() => onLeave()}><Icon name="hang" /></button>
           </div>
-          <div className="controls">{cameraButton(20)}{shareButton(20)}{moreButtons('side', 20)}</div>
+          <div className="controls">{mediaButtons('side', 20)}{moreButtons('side', 20)}</div>
         </section>, panel)}
       {dialog === 'camera' && <CameraDialog room={room} live={me.isCameraEnabled} blurs={blurs} initialBlur={blur} onStart={startCamera} onClose={() => setDialog(null)} />}
       {dialog === 'sound' && <AddSoundDialog onClose={() => { setDialog(null); setBoard(visible ? boardPlace.current : 'side') }} />}
