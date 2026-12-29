@@ -5,7 +5,7 @@ import { api, messageOf, size, upload } from './api.ts'
 import type { AppEvent, Subscribe } from './App.tsx'
 import { Icon } from './Icon.tsx'
 import { MessageView } from './Message.tsx'
-import { change } from './messages.ts'
+import { change, lengthNote } from './messages.ts'
 
 const day = new Intl.DateTimeFormat('es', { dateStyle: 'long' })
 
@@ -65,7 +65,9 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
   }
   useEffect(() => { if (focus) jump(focus) }, [focus])
   useEffect(() => {
-    if (focused) document.getElementById('m' + focused)?.scrollIntoView({ block: 'center' })
+    const el = focused && document.getElementById('m' + focused)
+    // The middle of a message taller than the screen would be a confusing place to land.
+    if (el) el.scrollIntoView({ block: el.offsetHeight > box.current!.clientHeight ? 'start' : 'center' })
   }, [focused, messages === null])
 
   useEffect(() => { api<string[]>(`/channels/${channel.id}/people`).then(setPeople, () => {}) }, [channel.id, members])
@@ -97,6 +99,10 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
     else if (atEnd.current) el.scrollTop = el.scrollHeight
   }, [messages])
 
+  const track = () => {
+    const el = box.current
+    if (el) atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+  }
   const older = async () => {
     try {
       const list = await api<Message[]>(`/channels/${channel.id}/messages?before=${messages![0]!.id}`)
@@ -111,9 +117,10 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
     setError('')
     setFile(f)
   }
+  const note = lengthNote(text)
   const send = async (e?: SyntheticEvent) => {
     e?.preventDefault()
-    if (progress !== null || (!text.trim() && !file)) return
+    if (progress !== null || note?.over || (!text.trim() && !file)) return
     setError('')
     setProgress(0)
     // Empty the box right away, so what is written or attached meanwhile belongs to the next message.
@@ -151,10 +158,7 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
 
   return (
     <div className="chat" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files[0]) }}>
-      <div className="messages" role="log" aria-label="Mensajes" tabIndex={0} ref={box} onScroll={(e) => {
-        const el = e.currentTarget
-        atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
-      }} onLoadCapture={() => { if (atEnd.current) box.current!.scrollTop = box.current!.scrollHeight }}>
+      <div className="messages" role="log" aria-label="Mensajes" tabIndex={0} ref={box} onScroll={track} onLoadCapture={() => { if (atEnd.current) box.current!.scrollTop = box.current!.scrollHeight }}>
         {more && <button className="link" onClick={older}>Ver mensajes anteriores</button>}
         {messages?.length === 0 && <p className="empty">Aún no hay mensajes. Escribe el primero.</p>}
         {messages?.map((m, i) => {
@@ -164,7 +168,7 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
             {newDay && <p className="day"><span>{day.format(m.created)}</span></p>}
             <MessageView m={m} same={!newDay && prev.userId === m.userId && m.created - prev.created < 300_000} user={user}
               canDelete={m.userId === user.id || (!!user.admin && !channel.direct)} focused={focused === m.id} nameOf={nameOf}
-              onReply={() => { setReplying(m); area.current?.focus() }} onJump={jump} onError={(e) => setError(messageOf(e))} />
+              onReply={() => { setReplying(m); area.current?.focus() }} onJump={jump} onResize={track} onError={(e) => setError(messageOf(e))} />
           </Fragment>
         })}
       </div>
@@ -181,10 +185,11 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
       {file && <p className="attached"><Icon name="file" /><span>{file.name} · {size(file.size)}</span>
         <button className="icon" aria-label="Quitar archivo" onClick={() => setFile(null)}><Icon name="close" size={16} /></button>
       </p>}
+      {note && <p id="length-note" className={'length' + (note.over ? ' error' : '')}>{note.text}</p>}
       <form className="composer" onSubmit={send}>
         <button type="button" className="square" aria-label="Adjuntar archivo" title="Adjuntar archivo" onClick={() => picker.current?.click()}><Icon name="plus" /></button>
         <input type="file" hidden ref={picker} onChange={(e) => { choose(e.target.files?.[0]); e.target.value = '' }} />
-        <textarea ref={area} value={text} rows={1} maxLength={4000} aria-label="Mensaje" placeholder={`Mensaje ${channel.direct ? 'a' : 'en'} ${channel.name}`}
+        <textarea ref={area} value={text} rows={1} aria-label="Mensaje" aria-invalid={!!note?.over} aria-describedby={note ? 'length-note' : undefined} placeholder={`Mensaje ${channel.direct ? 'a' : 'en'} ${channel.name}`}
           onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setDismissed(-1) }}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onPaste={(e) => { if (e.clipboardData.files[0]) { e.preventDefault(); choose(e.clipboardData.files[0]) } }}
@@ -200,7 +205,7 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
             if (e.key === 'Escape') setReplying(null)
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !openBlock(text.slice(0, e.currentTarget.selectionStart))) send(e)
           }} />
-        <button className="square send" aria-label="Enviar" title="Enviar" disabled={progress !== null || (!text.trim() && !file)}><Icon name="send" size={22} /></button>
+        <button className="square send" aria-label="Enviar" title="Enviar" disabled={progress !== null || !!note?.over || (!text.trim() && !file)}><Icon name="send" size={22} /></button>
       </form>
     </div>
   )

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Message } from '../shared/schema.ts'
-import { change } from '../src/messages.ts'
+import { change, excerpt, lengthNote } from '../src/messages.ts'
 
 const message = (id: number, text = '', channelId = 'a') => ({ id, text, channelId }) as Message
 
@@ -13,4 +13,17 @@ test('live events change the list once, and only for their channel', () => {
   assert.equal(change(list, 'a', { t: 'message', message: message(4, '', 'b') }), list)
   assert.equal(change(list, 'a', { t: 'message-updated', message: message(2, 'nuevo') })[1]!.text, 'nuevo')
   assert.deepEqual(change(list, 'a', { t: 'message-deleted', id: 1, channelId: 'a' }).map((m) => m.id), [2])
+})
+
+test('the length is mentioned only near the limit, without counting outer spaces', () => {
+  assert.equal(lengthNote('a'.repeat(5000)), null)
+  assert.equal(lengthNote('a'.repeat(20_000) + '  ')!.over, false)
+  assert.equal(lengthNote('a'.repeat(20_001))!.over, true)
+})
+
+test('a long search result shows the part that matches', () => {
+  assert.equal(excerpt('corto', 'x'), 'corto')
+  const part = excerpt('é😀 '.repeat(2000) + 'La Reunión final' + ' z'.repeat(2000), 'reunion')
+  assert.ok(part.includes('La Reunión final') && part.length <= 302, part)
+  assert.ok(excerpt('a'.repeat(5000), 'archivo').startsWith('aaa'))
 })

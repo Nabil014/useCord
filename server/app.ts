@@ -333,6 +333,8 @@ export async function createApp(options: Options) {
   const api = express.Router()
   app.use('/api', api)
   const json = express.json({ limit: '64kb' })
+  /** The longest message fits even if every character is escaped. */
+  const messageJson = express.json({ limit: '256kb' })
 
   // For the reverse proxy and the monitor: no session, nothing private.
   api.get('/health', (_req, res) => { one('SELECT 1'); res.json({ ok: true }) })
@@ -883,7 +885,7 @@ export async function createApp(options: Options) {
       ? all<Message>(`${MESSAGE} WHERE m.channel_id = ? AND m.id >= ? AND m.id < ? ORDER BY m.id`, id, since, before)
       : all<Message>(`${MESSAGE} WHERE m.channel_id = ? AND m.id < ? ORDER BY m.id DESC LIMIT 50`, id, before).reverse()))
   })
-  api.post('/channels/:id/messages', json, (req, res) => {
+  api.post('/channels/:id/messages', messageJson, (req, res) => {
     const channel = parse(input.byId, req.params).id
     const { text, fileId = null, replyTo = null } = parse(input.newMessage, req.body)
     if (visible(req.user.id, channel).direct) { // Voice rooms have their own chat too.
@@ -917,7 +919,7 @@ export async function createApp(options: Options) {
     broadcast({ t: 'message-updated', message }, m.channel_id)
     return message
   }
-  api.patch('/messages/:id', json, (req, res) => {
+  api.patch('/messages/:id', messageJson, (req, res) => {
     const m = seenMessage(req)
     const { text } = parse(input.editMessage, req.body)
     need(m.user_id === req.user.id, 403, 'Solo puedes editar tus mensajes.')
