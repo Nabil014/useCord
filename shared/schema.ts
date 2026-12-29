@@ -96,6 +96,8 @@ export const move = z.object({ to: id })
 export const editMessage = z.object({ text })
 /** How many different emojis fit under one message. */
 export const MAX_REACTIONS = 20
+/** How many messages can be pinned in one conversation. */
+export const MAX_PINS = 50
 let emojiPattern: RegExp | undefined
 /** Exactly one emoji, written the standard way, so that the same one is never counted apart. Built on first use: old browsers can't read it. */
 export const isEmoji = (s: string) => (emojiPattern ??= new RegExp('^\\p{RGI_Emoji}$', 'v')).test(s)
@@ -194,6 +196,8 @@ export interface Message {
   replyTo: number | null; replyAuthor: string | null; replyText: string | null
   reactions: Reaction[]
   mentions: string[]
+  /** When it was pinned, and the name of who did it. */
+  pinned: number | null; pinnedBy: string | null
 }
 /** A sound someone added to the soundboard. */
 export interface BoardSound { id: string; name: string; emoji: string; userId: string }

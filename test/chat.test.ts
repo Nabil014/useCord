@@ -1,7 +1,7 @@
 // Editing, replies, reactions, mentions, unread marks, search and private messages.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { MAX_MESSAGE, MAX_REACTIONS } from '../shared/schema.ts'
+import { MAX_MESSAGE, MAX_PINS, MAX_REACTIONS } from '../shared/schema.ts'
 import type { Channel, Me, Message } from '../shared/schema.ts'
 import { startApi, until, type Api } from './api-harness.ts'
 
@@ -119,6 +119,41 @@ test('unread and mentions wait until they are read', async () => {
   assert.equal((await me(beto)).unread[general], undefined)
 })
 
+test('pinning is for whoever manages the channel, and everyone sees it', async () => {
+  const pin = (who: string, id: number, method = 'PUT') => api.call(who, method, `/api/messages/${id}/pin`)
+  const pins = async (who: string) => ((await api.call(who, 'GET', `/api/channels/${general}/pins`)).data as Message[]).map((m) => m.id)
+  const [first, second] = [await say(beto, general, 'horario'), await say(ana, general, 'enlaces')]
+  assert.equal(first.pinned, null)
+  assert.equal((await pin(beto, first.id)).status, 403)
+  const ws = await api.socket(caro)
+  const done = (await pin(admin, first.id)).data as Message
+  assert.ok(done.pinned)
+  assert.equal(done.pinnedBy, 'Ana')
+  await until(() => ws.events.some((e) => e.t === 'message-updated' && e.message.id === first.id && e.message.pinned))
+  ws.close()
+  await until(() => Date.now() > done.pinned!)
+  await pin(admin, second.id)
+  assert.equal((await pin(admin, first.id)).data.pinned, done.pinned) // Again changes nothing.
+  assert.deepEqual(await pins(beto), [second.id, first.id])
+  assert.equal((await pin(beto, first.id, 'DELETE')).status, 403)
+  assert.equal((await pin(admin, first.id, 'DELETE')).data.pinned, null)
+  await api.call(ana, 'DELETE', `/api/messages/${second.id}`)
+  assert.deepEqual(await pins(beto), [])
+  const log = JSON.stringify((await api.call(admin, 'GET', '/api/audit')).data)
+  assert.ok(log.includes('Fijó un mensaje') && log.includes('Desfijó un mensaje') && !log.includes('horario'))
+})
+
+test('a conversation has a limit of pinned messages', async () => {
+  const channel = (await api.call(admin, 'POST', '/api/channels', { name: 'fijados', type: 'text' })).data.id
+  const all: Message[] = []
+  for (let i = 0; i <= MAX_PINS; i++) all.push(await say(ana, channel, `nota ${i}`))
+  const pin = async (m: Message, method = 'PUT') => (await api.call(ana, method, `/api/messages/${m.id}/pin`)).status
+  for (const m of all.slice(0, MAX_PINS)) assert.equal(await pin(m), 200)
+  assert.equal(await pin(all[MAX_PINS]!), 409)
+  await pin(all[0]!, 'DELETE')
+  assert.equal(await pin(all[MAX_PINS]!), 200)
+})
+
 test('search ignores accents and never shows what you cannot see', async () => {
   await say(beto, general, 'La Reunión general')
   await say(admin, secret, 'reunion privada')
@@ -148,6 +183,7 @@ test('private messages belong to two people, not even to administrators', async 
   assert.ok(!(await me(admin)).channels.some((c) => c.id === talk.id))
   const tries = [
     ['GET', `/api/channels/${talk.id}/messages`], ['POST', `/api/channels/${talk.id}/messages`, { text: 'x' }],
+    ['GET', `/api/channels/${talk.id}/pins`], ['PUT', `/api/messages/${sent.id}/pin`], ['DELETE', `/api/messages/${sent.id}/pin`],
     ['GET', `/api/channels/${talk.id}/people`], ['POST', `/api/channels/${talk.id}/read`, { id: sent.id }],
     ['PATCH', `/api/messages/${sent.id}`, { text: 'x' }], ['DELETE', `/api/messages/${sent.id}`],
     ['POST', `/api/messages/${sent.id}/reactions`, { emoji: '👍' }], ['GET', `/api/files/${file}`],
@@ -156,6 +192,12 @@ test('private messages belong to two people, not even to administrators', async 
   ] as const
   for (const [method, path, body] of tries) assert.equal((await api.call(admin, method, path, body)).status, 404, `${method} ${path}`)
   assert.equal((await api.call(caro, 'GET', `/api/files/${file}`)).status, 200)
+  const logged = async () => (await api.call(admin, 'GET', '/api/audit')).data.length, before = await logged()
+  // Either of the two can pin, also what the other wrote, and it isn't in the administrators' log.
+  assert.equal((await api.call(caro, 'PUT', `/api/messages/${sent.id}/pin`)).data.pinnedBy, 'Caro Luz')
+  assert.equal((await api.call(beto, 'GET', `/api/channels/${talk.id}/pins`)).data.length, 1)
+  assert.equal(await logged(), before)
+  assert.equal((await api.call(beto, 'DELETE', `/api/messages/${sent.id}/pin`)).status, 200)
   // A private call: only the two, seen only by the two, with no moderator.
   assert.ok((await api.call(beto, 'POST', `/api/voice/${talk.id}/token`)).data.token)
   const [mine, hers] = [await api.socket(beto), await api.socket(caro)]

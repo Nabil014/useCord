@@ -78,13 +78,13 @@ function Reactions({ list, user, nameOf, onReact }: { list: Reaction[]; user: Us
 }
 
 interface Props {
-  m: Message; same: boolean; user: User; canDelete: boolean; focused: boolean; nameOf: (id: string) => string
+  m: Message; same: boolean; user: User; canDelete: boolean; canPin: boolean; focused: boolean; nameOf: (id: string) => string
   onReply: () => void; onJump: (id: number) => void; onError: (e: unknown) => void
   /** It was unfolded or folded back. */
   onResize: () => void
 }
 
-export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply, onJump, onError, onResize }: Props) {
+export function MessageView({ m, same, user, canDelete, canPin, focused, nameOf, onReply, onJump, onError, onResize }: Props) {
   const [draft, setDraft] = useState<string | null>(null)
   const [unfolded, setUnfolded] = useState<boolean | null>(null)
   const article = useRef<HTMLElement>(null)
@@ -132,6 +132,7 @@ export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply
         </div>
       )}
       {m.fileId && <Attachment m={m} />}
+      {m.pinned && <p className="pinned" title={`${m.pinnedBy ? `Fijado por ${m.pinnedBy}, ` : ''}${time.format(m.pinned)}`}><Icon name="pin" size={13} />Fijado</p>}
       <Reactions list={m.reactions} user={user} nameOf={nameOf} onReact={react} />
       <div className={'on-message' + (picking ? ' open' : '') + (picking && big ? ' super' : '')}>
         {picking ? <>
@@ -143,6 +144,8 @@ export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply
             <button className="icon" aria-label="Reaccionar" title="Reaccionar" onClick={() => { setBig(false); setPicking(true) }}><Icon name="smile" size={16} /></button>
             <button className="icon" aria-label="Responder" title="Responder" onClick={onReply}><Icon name="reply" size={16} /></button>
             {m.userId === user.id && <button className="icon" aria-label="Editar mensaje" title="Editar" onClick={() => setDraft(m.text)}><Icon name="edit" size={16} /></button>}
+            {canPin && <button className="icon" aria-label={m.pinned ? 'Desfijar mensaje' : 'Fijar mensaje'} title={m.pinned ? 'Desfijar' : 'Fijar'} aria-pressed={!!m.pinned}
+              onClick={() => api(`/messages/${m.id}/pin`, { method: m.pinned ? 'DELETE' : 'PUT' }).catch(onError)}><Icon name="pin" size={16} /></button>}
             {canDelete && <button className="icon" aria-label="Borrar mensaje" title="Borrar" onClick={() => {
               if (confirm('¿Borrar este mensaje?')) api('/messages/' + m.id, { method: 'DELETE' }).catch(onError)
             }}><Icon name="close" size={16} /></button>}

@@ -71,6 +71,7 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/EmojiPicker.tsx`, `src/emojis.ts` | Selector de emojis y su buscador |
 | `src/Board.tsx` | Pizarra (Excalidraw) y su sincronización |
 | `src/Search.tsx` | Buscador |
+| `src/Pins.tsx` | Barra y lista de mensajes fijados |
 | `src/Call.tsx` | Llamada, cámaras y pantalla compartida |
 | `src/CallDialogs.tsx` | Dispositivos, volumen y moderación |
 | `src/usePushToTalk.ts` | Pulsar para hablar |
@@ -151,6 +152,10 @@ Cada canal, sala de voz y mensaje privado tiene una pizarra compartida, hecha co
 ## Mensajes largos
 
 Un mensaje admite hasta 20 000 caracteres (`MAX_MESSAGE` en `shared/schema.ts`). Cerca del límite se ve cuántos quedan; si te pasas, el texto pegado no se corta, pero no se puede enviar hasta acortarlo. Los de más de 4000 se muestran plegados, con «Ver mensaje completo». Al llegar desde el buscador se abren solos.
+
+## Mensajes fijados
+
+Al pasar por un mensaje, la chincheta lo fija o lo quita. Mientras haya alguno, una barra sobre el chat muestra cuántos son y el último; al pulsarla sale la lista, y desde ella se salta al mensaje. En los canales y salas los fija quien los gestiona (`canManage`): los administradores y, en los de su equipo, su líder; queda en el «Registro». En un mensaje privado, cualquiera de los dos, sin registro. Todos los ven. Caben 50 por chat (`MAX_PINS`).
 
 ## Reacciones
 

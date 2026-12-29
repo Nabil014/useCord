@@ -39,3 +39,12 @@ export function change(list: Message[], channelId: string, e: ServerEvent | { t:
   if (e.t === 'message-deleted') return list.filter((m) => m.id !== e.id)
   return list
 }
+
+/** The same for its pinned messages, the last one pinned first. */
+export function changePins(list: Message[], channelId: string, e: ServerEvent | { t: 'reconnected' }): Message[] {
+  const id = e.t === 'message-deleted' ? e.id : e.t === 'message-updated' && e.message.channelId === channelId ? e.message.id : null
+  if (id === null) return list
+  const rest = list.filter((m) => m.id !== id)
+  if (e.t === 'message-updated' && e.message.pinned) return [...rest, e.message].sort((a, b) => b.pinned! - a.pinned! || b.id - a.id)
+  return rest.length === list.length ? list : rest
+}
