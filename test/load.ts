@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import type { Page } from 'playwright-core'
-import { playing, shots, start, step } from './harness.ts'
+import { inRoom, playing, shots, start, step } from './harness.ts'
 
 const what = process.argv[2] ?? 'crowd'
 assert.ok(['crowd', 'quality', 'screens'].includes(what), 'usa: crowd, quality o screens')
@@ -97,7 +97,7 @@ try {
       await p.getByRole('button', { name: 'Activar cámara' }).click()
     }
     stops.push(crowd(room, ['--video-publishers', '98']))
-    await ana.getByText('100 en la sala').waitFor({ timeout: 45_000 })
+    await inRoom(ana, 100, 45_000)
     const full = () => ana.waitForFunction(() => {
       const v = [...document.querySelectorAll<HTMLVideoElement>('.tile video')]
       return v.length === 16 && v.every((e) => e.videoWidth > 0 && !e.paused)
@@ -125,6 +125,7 @@ try {
   if (what === 'quality') {
     for (const [preset, noise] of [['low', false], ['hd', false], ['game', false], ['game', true], ['max', false], ['max', true], ['text', false]] as const) {
       const stop = await share(beto, preset, noise)
+      await ana.getByRole('button', { name: 'Enfocar la pantalla de Beto' }).click()
       await playing(ana, '.stage video')
       await sleep(8000) // The encoder ramps up.
       const [out, incoming] = await Promise.all([video(beto, 'outbound-rtp'), video(ana, 'inbound-rtp')])
@@ -144,13 +145,13 @@ try {
       for (const viewers of [20, 50, 96]) {
         const stop = crowd(room, ['--subscribers', String(viewers)])
         stops.push(stop)
-        await ana.getByText(`${viewers + 4} en la sala`).waitFor({ timeout: 45_000 })
+        await inRoom(ana, viewers + 4, 45_000)
         await sleep(8000)
         const load = await serverLoad()
         const out = await video(beto, 'outbound-rtp', 3)
         console.log(`${screens} pantalla(s), ${viewers} espectadores — ${load}\n    Beto envía: ${show(out)}`)
         stop()
-        await ana.getByText('4 en la sala').waitFor({ timeout: 45_000 })
+        await inRoom(ana, 4, 45_000)
       }
     }
   }

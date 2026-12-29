@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { THEMES } from '../shared/schema.ts'
 import { codeAt, stepOf } from '../server/totp.ts'
 import { problems } from './a11y.ts'
-import { playing, shots, start, step } from './harness.ts'
+import { inRoom, playing, shots, start, step } from './harness.ts'
 
 const t = await start(['--use-fake-ui-for-media-stream'])
 try {
@@ -332,7 +332,7 @@ try {
   await ana.getByRole('button', { name: 'Miembros' }).click() // The list starts closed during a call.
   await ana.getByRole('button', { name: 'Expulsar a Caro' }).click({ force: true })
   await caro.getByRole('button', { name: 'Entrar', exact: true }).waitFor()
-  await ana.getByText('2 en la sala').waitFor()
+  await inRoom(ana, 2)
   await heard(ana, 'leave') // Someone else went.
   await heard(caro, 'leave') // And she was taken out.
   step('expulsar a un miembro durante la llamada')
@@ -349,10 +349,35 @@ try {
   await beto.keyboard.press('Escape')
   await beto.locator('.share .menu').waitFor({ state: 'hidden' })
   await beto.getByRole('main').getByRole('button', { name: 'Compartir pantalla' }).click()
-  await playing(ana, '.stage video')
+  // The screen is one more tile in the grid: nothing comes to the front until you click it.
+  await playing(ana, '.grid:not(.strip) .tile.shared video')
   await heard(ana, 'screenOn')
+  assert.equal(await ana.locator('.stage').count(), 0)
+  assert.equal(await ana.locator('.grid .tile').count(), 3)
   assert.ok(await resolution.isDisabled() && await sideResolution.isDisabled())
+  if (shots) await ana.screenshot({ path: join(shots, 'cuadricula.png') })
+  // Someone else keeps the focus over the screen, which is not downloaded while it is small.
+  await ana.getByRole('button', { name: 'Enfocar a Beto' }).click()
+  await ana.locator('.stage.focused .tile', { hasText: 'Beto' }).waitFor()
+  assert.equal(await ana.locator('.strip .tile.shared video').count(), 0)
+  await ana.getByRole('button', { name: 'Enfocar la pantalla de Beto' }).click()
+  await playing(ana, '.stage .screen video')
   if (shots) await ana.screenshot({ path: join(shots, 'screen.png') })
+  await ana.getByRole('button', { name: 'Ver cuadrícula' }).click()
+  await ana.locator('.stage').waitFor({ state: 'detached' })
+  await playing(ana, '.grid:not(.strip) .tile.shared video')
+  await ana.getByRole('button', { name: 'Enfocar la pantalla de Beto' }).click()
+  await playing(ana, '.stage .screen video')
+  // Clicking it again goes back to the grid; in full screen it doesn't.
+  await ana.getByRole('button', { name: 'Pantalla completa' }).click()
+  await ana.waitForFunction(() => !!document.fullscreenElement)
+  await ana.getByRole('button', { name: 'Quitar foco de la pantalla de Beto' }).waitFor({ state: 'hidden' })
+  await ana.getByRole('button', { name: 'Pantalla completa' }).click()
+  await ana.waitForFunction(() => !document.fullscreenElement)
+  await ana.getByRole('button', { name: 'Quitar foco de la pantalla de Beto' }).click()
+  await ana.locator('.stage').waitFor({ state: 'detached' })
+  await ana.getByRole('button', { name: 'Enfocar la pantalla de Beto' }).click()
+  await playing(ana, '.stage .screen video')
   // No black bars: the frame has the video's shape, also in a window of another shape.
   const before = ana.viewportSize()!
   for (const size of [{ width: 1000, height: 1000 }, { width: 1600, height: 600 }]) {
@@ -363,7 +388,7 @@ try {
     })
   }
   await ana.setViewportSize(before)
-  step('pantalla compartida, sin márgenes negros')
+  step('pantalla compartida, en foco y en la cuadrícula, sin márgenes negros')
 
   // Room for one screen only: the second person is told why, and gets it when the first stops.
   const room = await t.roomId(ana)
@@ -375,7 +400,7 @@ try {
   await heard(ana, 'screenOff')
   assert.ok(await resolution.isEnabled())
   await ana.getByRole('main').getByRole('button', { name: 'Compartir pantalla' }).click()
-  await playing(beto, '.stage video')
+  await playing(beto, '.tile.shared video')
   await ana.getByRole('main').getByRole('button', { name: 'Dejar de compartir' }).click()
   step('límite de pantallas por sala')
 
@@ -415,7 +440,7 @@ try {
   await panel.getByRole('button', { name: 'Vista previa de la cámara' }).click()
   await ana.getByRole('button', { name: 'Activar cámara' }).click()
   await panel.getByRole('button', { name: 'Compartir pantalla' }).click()
-  await playing(beto, '.stage video')
+  await playing(beto, '.tile.shared video')
   await panel.getByRole('button', { name: 'Dejar de compartir' }).click()
   await panel.getByRole('button', { name: 'Sonidos' }).click()
   await board(ana).getByRole('button', { name: 'Campana' }).click()
@@ -426,12 +451,12 @@ try {
   await panel.getByRole('button', { name: 'Dispositivos' }).click()
   await ana.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
   await ana.getByRole('button', { name: 'Salir', exact: true }).last().click()
-  await beto.getByText('1 en la sala').waitFor()
+  await inRoom(beto, 1)
   step('chat durante la llamada y salir')
   await ana.getByRole('button', { name: 'Abrir chat de Sala principal' }).click({ force: true })
   await ana.getByRole('log').getByText('Perfecta').waitFor()
   await ana.getByText('No estás en esta sala.').waitFor()
-  await beto.getByText('1 en la sala').waitFor()
+  await inRoom(beto, 1)
   await ana.getByRole('button', { name: /general/ }).first().click()
   step('leer el chat de una sala sin entrar')
   // Teams and private channels, as an administrator sets them up.
@@ -508,7 +533,7 @@ try {
 
   assert.equal(await beto.getByRole('button', { name: 'Sala temporal' }).count(), 0)
   await ana.getByRole('button', { name: 'Sala temporal' }).click()
-  await ana.getByText('1 en la sala').waitFor()
+  await inRoom(ana, 1)
   await beto.getByRole('button', { name: /Sala de Ana/ }).first().waitFor()
   await ana.getByRole('button', { name: 'Salir', exact: true }).last().click()
   step('sala temporal, solo para administradores')
@@ -698,13 +723,13 @@ try {
   await entryMic.click()
   await entryDeaf.click()
   await beto.getByRole('button', { name: /Sala principal/ }).first().click()
-  await beto.getByText('2 en la sala').waitFor()
+  await inRoom(beto, 2)
   assert.equal(await beto.locator('.call audio').count(), 0)
   await beto.getByRole('main').getByRole('button', { name: 'Dejar de ensordecer' }).click()
   await beto.locator('.call audio').first().waitFor({ state: 'attached' })
   await beto.getByRole('main').getByRole('button', { name: 'Activar micro' }).click()
   await beto.getByRole('main').getByRole('button', { name: 'Silenciar', exact: true }).waitFor()
-  await ana.getByText('2 en la sala').waitFor()
+  await inRoom(ana, 2)
   const hang = (p: typeof ana) => p.getByRole('main').getByRole('button', { name: 'Salir', exact: true }).click()
   const open = async (p: typeof ana, name: string) => p.getByRole('button', { name, exact: true }).click()
   const betoMuted = ana.locator('figure', { hasText: 'Beto' }).getByRole('img', { name: 'Sin micro' })
@@ -736,7 +761,7 @@ try {
   await beto.getByRole('button', { name: 'Guardar' }).click()
   await ana.locator('p.topic', { hasText: 'Revisando el diseño' }).waitFor()
   await t.join(ana)
-  await ana.getByText('2 en la sala').waitFor()
+  await inRoom(ana, 2)
   await speaker.waitFor()
   if (shots) await ana.screenshot({ path: join(shots, 'parlante.png') })
   step('quien está fuera ve quién está silenciado o ensordecido')
@@ -770,7 +795,12 @@ try {
   await open(beto, 'Cerrar')
   await beto.getByRole('main').getByRole('button', { name: 'Activar micro' }).click()
   await betoMuted.waitFor({ state: 'detached' })
-  assert.equal(await ana.getByRole('button', { name: 'Personas en la sala' }).count(), 0)
+  // Someone without a camera can be focused too.
+  await ana.getByRole('button', { name: 'Enfocar a Beto' }).click()
+  await ana.locator('.stage.focused .avatar').waitFor()
+  await ana.getByRole('button', { name: 'Quitar foco de Beto' }).click()
+  await ana.locator('.stage').waitFor({ state: 'detached' })
+  assert.equal(await ana.getByText(/^\d+ en la sala$/).count(), 0)
   const betoTile = ana.locator('.tile', { hasText: 'Beto' })
   const tileBox = () => betoTile.evaluate((el) => [getComputedStyle(el, '::after').content, getComputedStyle(el).backgroundColor])
   // The bar and the controls follow the pointer; the person's box is always there, and the same.
@@ -792,7 +822,7 @@ try {
   await ana.waitForTimeout(400)
   await bars('1')
   await ana.keyboard.press('Escape')
-  await ana.getByRole('main').getByRole('button', { name: /^\d+ en la sala$/ }).click()
+  await ana.getByRole('main').getByRole('button', { name: 'Personas', exact: true }).click()
   await ana.getByRole('slider', { name: 'Volumen de Beto' }).fill('40')
   await ana.waitForFunction(() => [...document.querySelectorAll('audio')].some((x) => x.volume === 0.4))
   step('volumen por persona')
@@ -803,13 +833,13 @@ try {
   await ana.getByRole('combobox', { name: 'Mover a Beto' }).selectOption({ label: 'Reuniones' })
   await beto.getByText('Un administrador te ha movido de sala.').waitFor()
   await beto.getByRole('main').getByRole('heading', { name: 'Reuniones' }).waitFor()
-  await beto.getByText('1 en la sala').waitFor()
+  await inRoom(beto, 1)
   await beto.waitForTimeout(3500) // The server only removes someone who stayed behind.
-  await beto.getByText('1 en la sala').waitFor()
+  await inRoom(beto, 1)
   await open(ana, 'Cerrar')
   await ana.getByRole('button', { name: /Reuniones/ }).first().click()
-  await ana.getByText('2 en la sala').waitFor()
-  await ana.getByRole('main').getByRole('button', { name: /^\d+ en la sala$/ }).click()
+  await inRoom(ana, 2)
+  await ana.getByRole('main').getByRole('button', { name: 'Personas', exact: true }).click()
   await open(ana, 'Sacar a Beto')
   await beto.getByText('Te han sacado de la sala.').waitFor()
   await open(ana, 'Cerrar')
@@ -824,17 +854,17 @@ try {
   await open(ana, 'Llamar')
   await heard(beto, 'ring')
   await beto.getByRole('alertdialog', { name: 'Llamada de Ana' }).getByRole('button', { name: 'Contestar' }).click()
-  for (const p of [ana, beto]) await p.getByText('2 en la sala').waitFor()
+  for (const p of [ana, beto]) await inRoom(p, 2)
   await beto.getByRole('main').getByRole('button', { name: 'Activar micro' }).waitFor()
   await beto.locator('.call audio').first().waitFor({ state: 'attached' })
   step('entrar ensordecido o solo con el micrófono apagado')
   await ana.getByLabel('Mensaje', { exact: true }).waitFor() // The conversation stays in view.
-  await ana.getByRole('main').getByRole('button', { name: /^\d+ en la sala$/ }).click()
+  await ana.getByRole('main').getByRole('button', { name: 'Personas', exact: true }).click()
   assert.equal(await ana.getByRole('button', { name: 'Sacar a Beto' }).count(), 0)
   await open(ana, 'Cerrar')
   if (shots) await ana.screenshot({ path: join(shots, 'private-call.png') })
   await hang(beto)
-  await ana.getByText('1 en la sala').waitFor()
+  await inRoom(ana, 1)
   await hang(ana)
   step('llamada privada')
   // Accounts: profile, password, two steps, recovery and the log.
@@ -1177,6 +1207,11 @@ try {
   await mobile.getByText('En llamada: Sala principal').tap()
   await mobile.setViewportSize({ width: 320, height: 640 })
   await check('llamada-320')
+  await mobile.getByRole('button', { name: 'Enfocar a Beto' }).tap()
+  await mobile.locator('.stage.focused').waitFor()
+  await check('foco-320')
+  await mobile.getByRole('button', { name: 'Ver cuadrícula' }).tap()
+  await mobile.locator('.stage').waitFor({ state: 'detached' })
   await mobile.getByRole('button', { name: 'Canales', exact: true }).tap()
   await check('canales-en-llamada-320')
   await mobile.getByRole('region', { name: 'Llamada en curso' }).getByRole('button', { name: 'Sonidos' }).tap()
@@ -1198,12 +1233,12 @@ try {
   for (const p of await problems(ana, { touch: true })) review.push(`perfil completo 320: ${p}`)
   await ana.setViewportSize({ width: 1440, height: 900 })
   await theirs.getByRole('button', { name: 'Unirse' }).click()
-  await ana.getByText('2 en la sala').waitFor()
+  await inRoom(ana, 2)
   await whole()
   assert.equal(await theirs.getByRole('button', { name: 'Unirse' }).count(), 0) // Already there.
   await theirs.getByRole('button', { name: 'Llamar' }).click()
   await ana.getByRole('main').getByRole('heading', { name: 'Beto' }).first().waitFor()
-  await ana.getByText('1 en la sala').waitFor()
+  await inRoom(ana, 1)
   await hang(ana)
   await mobile.getByRole('main').getByRole('button', { name: 'Salir', exact: true }).tap()
   await check('chat-320')

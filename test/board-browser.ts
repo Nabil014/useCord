@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { Page } from 'playwright-core'
 import type { Board } from '../shared/schema.ts'
 import { problems } from './a11y.ts'
-import { shots, start, step } from './harness.ts'
+import { inRoom, shots, start, step } from './harness.ts'
 
 const t = await start(['--use-fake-ui-for-media-stream'])
 try {
@@ -153,7 +153,7 @@ try {
   await settle('el dibujo de la sala', async () => (await saved(room)).length === 1)
   if (shots) await ana.screenshot({ path: join(shots, 'pizarra-llamada.png') })
   await ana.getByRole('region', { name: 'Llamada en curso' }).getByRole('button', { name: /Sala principal/ }).click()
-  await ana.getByText('1 en la sala').waitFor()
+  await inRoom(ana, 1)
   assert.equal(await canvas(ana).count(), 0)
   step('pizarra durante una llamada')
 
