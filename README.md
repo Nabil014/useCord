@@ -158,6 +158,10 @@ Cada canal, sala de voz y mensaje privado tiene una pizarra compartida, hecha co
 
 Un mensaje admite hasta 20 000 caracteres (`MAX_MESSAGE` en `shared/schema.ts`). Cerca del límite se ve cuántos quedan; si te pasas, el texto pegado no se corta, pero no se puede enviar hasta acortarlo. Los de más de 4000 se muestran plegados, con «Ver mensaje completo». Al llegar desde el buscador se abren solos.
 
+## Borradores
+
+Lo que escribes sin enviar se guarda por conversación en ese navegador: sigue ahí al cambiar de canal, abrir la pizarra o recargar (`src/drafts.ts`). Se borra al enviarlo y al cerrar sesión, para que no lo vea otra persona en el mismo equipo. Los archivos adjuntos no se guardan.
+
 ## Mensajes fijados
 
 Al pasar por un mensaje, la chincheta lo fija o lo quita. Mientras haya alguno, una barra sobre el chat muestra cuántos son y el último; al pulsarla sale la lista, y desde ella se salta al mensaje. En los canales y salas los fija quien los gestiona (`canManage`): los administradores y, en los de su equipo, su líder; queda en el «Registro». En un mensaje privado, cualquiera de los dos, sin registro. Todos los ven. Caben 50 por chat (`MAX_PINS`).
