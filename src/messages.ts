@@ -1,5 +1,5 @@
 import { MAX_MESSAGE } from '../shared/schema.ts'
-import type { Message, ServerEvent } from '../shared/schema.ts'
+import type { Message, Reaction, ServerEvent } from '../shared/schema.ts'
 
 const number = new Intl.NumberFormat('es')
 /** What to say about a text's length: nothing until it gets close to the limit. */
@@ -10,7 +10,7 @@ export function lengthNote(text: string): { over: boolean; text: string } | null
     : { over: false, text: `Caracteres restantes: ${number.format(left)}.` }
 }
 
-const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+export const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 /** The part of a long text around what was searched, so the match is visible. */
 export function excerpt(text: string, q: string) {
   if (text.length <= 300) return text
@@ -27,6 +27,10 @@ export function excerpt(text: string, q: string) {
   const start = Math.max(0, (from[folded.indexOf(fold(q))] ?? 0) - 60)
   return (start ? '…' : '') + text.slice(start, start + 300) + (start + 300 < text.length ? '…' : '')
 }
+
+/** The emojis that someone has just made a super reaction with. */
+export const newSupers = (before: Reaction[], now: Reaction[]) => now.filter((r) =>
+  r.supers.some((user) => !before.find((b) => b.emoji === r.emoji)?.supers.includes(user))).map((r) => r.emoji)
 
 /** A channel's messages after something happened. Applying the same event twice changes nothing. */
 export function change(list: Message[], channelId: string, e: ServerEvent | { t: 'reconnected' }): Message[] {

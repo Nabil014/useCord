@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Message } from '../shared/schema.ts'
-import { change, excerpt, lengthNote } from '../src/messages.ts'
+import { change, excerpt, lengthNote, newSupers } from '../src/messages.ts'
 
 const message = (id: number, text = '', channelId = 'a') => ({ id, text, channelId }) as Message
 
@@ -26,4 +26,13 @@ test('a long search result shows the part that matches', () => {
   const part = excerpt('é😀 '.repeat(2000) + 'La Reunión final' + ' z'.repeat(2000), 'reunion')
   assert.ok(part.includes('La Reunión final') && part.length <= 302, part)
   assert.ok(excerpt('a'.repeat(5000), 'archivo').startsWith('aaa'))
+})
+
+test('only a super reaction that was not there before bursts', () => {
+  const party = (users: string[], supers: string[]) => ({ emoji: '🎉', users, supers })
+  assert.deepEqual(newSupers([], [party(['a'], ['a'])]), ['🎉'])
+  assert.deepEqual(newSupers([party(['a'], [])], [party(['a'], ['a'])]), ['🎉'])
+  assert.deepEqual(newSupers([party(['a'], ['a'])], [party(['a', 'b'], ['a', 'b'])]), ['🎉'])
+  assert.deepEqual(newSupers([party(['a'], ['a'])], [party(['a', 'b'], ['a'])]), [])
+  assert.deepEqual(newSupers([party(['a', 'b'], ['a', 'b'])], [party(['a'], ['a'])]), [])
 })

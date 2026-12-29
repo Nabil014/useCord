@@ -67,6 +67,8 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 
 ## Etapa 3. Chat
 - [x] 15. Editar mensajes, respuestas y reacciones
+- [x] Reaccionar con cualquier emoji, con buscador en español
+- [x] Superreacciones, con animación para quien ve el mensaje
 - [x] 16. Menciones y notificaciones
 - [x] 17. Búsqueda, respetando los permisos
 - [x] 18. Mensajes privados

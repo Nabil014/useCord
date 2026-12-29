@@ -105,6 +105,8 @@ export const migrations: string[] = [
    CREATE TABLE board_images (
      channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE, id TEXT NOT NULL,
      file_id TEXT NOT NULL UNIQUE REFERENCES files(id), created INTEGER NOT NULL, PRIMARY KEY (channel_id, id));`,
+  // 14. Super reactions.
+  `ALTER TABLE reactions ADD COLUMN super INTEGER NOT NULL DEFAULT 0;`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {
