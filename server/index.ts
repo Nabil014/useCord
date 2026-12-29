@@ -14,6 +14,7 @@ const { server, firstInvite, close } = await createApp({
   maxUpload: (Number(env.MAX_UPLOAD_MB) || 200) * 1024 * 1024,
   secureCookie: env.PUBLIC_HTTPS === '1',
   trustProxy: env.PUBLIC_HTTPS === '1',
+  pushContact: env.PUSH_CONTACT || undefined,
   livekit: {
     url, internalUrl: env.LIVEKIT_INTERNAL_URL || url.replace(/^ws/, 'http'),
     key: required('LIVEKIT_API_KEY'), secret: required('LIVEKIT_API_SECRET'),

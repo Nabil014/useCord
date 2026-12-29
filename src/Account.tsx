@@ -10,6 +10,7 @@ import { Icon } from './Icon.tsx'
 import { Password } from './Password.tsx'
 import { Identity, Moving, themeOf } from './Person.tsx'
 import { ThemePicker } from './Theme.tsx'
+import type { Push } from './push.ts'
 import { play, setSounds, soundsOn } from './sounds.ts'
 
 /** A form of its own inside the dialog, with its own result message. */
@@ -266,7 +267,38 @@ function TwoStep({ on, google }: { on: boolean; google: boolean }) {
   )
 }
 
-export function AccountDialog({ me, account, onStyle, onSignOut, onClose }: { me: Member; account: Me['user']; onStyle: () => void; onSignOut: () => void; onClose: () => void }) {
+const PUSH_HELP = {
+  blocked: 'Los avisos están bloqueados. Permítelos para esta página en los ajustes del navegador o del sistema, y recarga.',
+  install: 'En iPhone y iPad, pulsa Compartir → «Añadir a pantalla de inicio», abre useCord desde ese icono y activa aquí los avisos.',
+  unsupported: 'Este navegador no admite avisos.',
+}
+
+function Notices({ push }: { push: Push }) {
+  const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const attempt = async (work: () => Promise<unknown>, done = '') => {
+    setBusy(true); setMessage(null)
+    try { await work(); if (done) setMessage({ text: done }) }
+    catch (e) { setMessage({ text: messageOf(e), bad: true }) }
+    setBusy(false)
+  }
+  const { state } = push
+  return (
+    <div className="sounds" role="group" aria-label="Avisos"><h3>Avisos</h3>
+      {state !== 'on' && state !== 'off' ? <p className="hint">{PUSH_HELP[state]}</p> : <>
+        <label className="check"><input type="checkbox" checked={state === 'on'} disabled={busy}
+          onChange={() => attempt(state === 'on' ? push.disable : push.enable)} />Avisos en este dispositivo</label>
+        {state === 'on' && <label className="check"><input type="checkbox" checked={push.preview} disabled={busy}
+          onChange={(e) => attempt(() => push.setPreview(e.target.checked))} />Mostrar el texto del mensaje</label>}
+        <p className="hint">Menciones y mensajes privados, también con useCord cerrado. El texto se ve en la pantalla bloqueada.</p>
+        {state === 'on' && <button type="button" disabled={busy} onClick={() => attempt(() => api('/push/test', { method: 'POST' }), 'Aviso enviado.')}>Enviar aviso de prueba</button>}
+      </>}
+      {message && <p className={message.bad ? 'error' : 'ok'} role={message.bad ? 'alert' : 'status'}>{message.text}</p>}
+    </div>
+  )
+}
+
+export function AccountDialog({ me, push, account, onStyle, onSignOut, onClose }: { me: Member; push: Push; account: Me['user']; onStyle: () => void; onSignOut: () => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current!.showModal() }, [])
   const [sounds, setOn] = useState(soundsOn)
@@ -275,7 +307,7 @@ export function AccountDialog({ me, account, onStyle, onSignOut, onClose }: { me
     <dialog ref={ref} className="account" onClose={onClose} aria-label="Mi cuenta">
       <div className="sections">
         <strong>Ajustes</strong>
-        {['Perfil', 'Sonidos', ...(account.google ? [] : ['Contraseña']), 'Verificación en dos pasos'].map((title) => <button key={title} type="button" onClick={() => go(title)}>{title}</button>)}
+        {['Perfil', 'Sonidos', 'Avisos', ...(account.google ? [] : ['Contraseña']), 'Verificación en dos pasos'].map((title) => <button key={title} type="button" onClick={() => go(title)}>{title}</button>)}
       </div>
       <div className="settings">
       <h2>Mi cuenta</h2>
@@ -291,6 +323,7 @@ export function AccountDialog({ me, account, onStyle, onSignOut, onClose }: { me
         <p className="hint">Con «No molestar» no suenan ni avisan las menciones, los mensajes privados ni las llamadas.</p>
       </Section>
       <div className="sounds" role="group" aria-label="Sonidos"><h3>Sonidos</h3><label className="check"><input type="checkbox" checked={sounds} onChange={(e) => { setSounds(e.target.checked); setOn(e.target.checked); play('join') }} />Sonidos en este navegador</label></div>
+      <Notices push={push} />
       {!account.google && <Section title="Contraseña" submit="Cambiar contraseña" done="Contraseña cambiada. Se cerraron tus otras sesiones."
         onSubmit={async (data, form) => {
           await api('/me/password', { method: 'POST', body: { current: data.get('current'), next: data.get('next') } })

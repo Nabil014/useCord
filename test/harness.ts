@@ -11,9 +11,9 @@ const env = process.env as Record<string, string>
 export const shots = env.SHOTS
 export const step = (s: string) => console.log('ok ', s)
 
-export async function start(args: string[] = [], google: Pick<Options, 'googleClientId' | 'googleKeys'> = {}) {
+export async function start(args: string[] = [], options: Partial<Options> = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'usecord-e2e-'))
-  const app = await createApp({ ...google, dataDir: dir, livekit: {
+  const app = await createApp({ ...options, dataDir: dir, livekit: {
     url: env.LIVEKIT_URL!, internalUrl: env.LIVEKIT_INTERNAL_URL!, key: env.LIVEKIT_API_KEY!, secret: env.LIVEKIT_API_SECRET! } })
   await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r))
   const base = `http://localhost:${(app.server.address() as AddressInfo).port}`

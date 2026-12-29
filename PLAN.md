@@ -18,7 +18,7 @@ Primero la web. El escritorio (Tauri 2) viene después y reutiliza la misma inte
 | Base de datos | SQLite | En uso |
 | Búsqueda | SQLite FTS5 | Añadir |
 | Validación de datos | Zod | En uso |
-| Notificaciones | Web Push | Añadir |
+| Notificaciones | Web Push | En uso |
 | Pruebas | node:test + Playwright | En uso |
 | Publicación | Docker Compose + Caddy (HTTPS) | Añadir al final |
 | Copias de seguridad | Litestream, y copia aparte de los archivos | Añadir al final |
@@ -70,6 +70,8 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 - [x] Reaccionar con cualquier emoji, con buscador en español
 - [x] Superreacciones, con animación para quien ve el mensaje
 - [x] 16. Menciones y notificaciones
+- [~] Avisos de menciones y mensajes privados con la app cerrada (Web Push). Probado en Chrome para Mac, con entrega real; faltan teléfonos y los demás navegadores.
+- [ ] Avisos de llamadas privadas con la app cerrada
 - [x] 17. Búsqueda, respetando los permisos
 - [x] 18. Mensajes privados
 - [x] Fijar mensajes, con barra y lista en cada chat

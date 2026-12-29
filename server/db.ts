@@ -111,6 +111,11 @@ export const migrations: string[] = [
   `ALTER TABLE messages ADD COLUMN pinned INTEGER;
    ALTER TABLE messages ADD COLUMN pinned_by TEXT REFERENCES users(id);
    CREATE INDEX messages_pinned ON messages(channel_id, pinned) WHERE pinned IS NOT NULL;`,
+  // 16. Notices with the app closed: the server's keys, and one subscription per session, which goes with it.
+  `CREATE TABLE push_keys (id INTEGER PRIMARY KEY CHECK (id = 1), public TEXT NOT NULL, private TEXT NOT NULL);
+   CREATE TABLE push_subscriptions (
+     session TEXT PRIMARY KEY REFERENCES sessions(hash) ON DELETE CASCADE,
+     endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, preview INTEGER NOT NULL);`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {
