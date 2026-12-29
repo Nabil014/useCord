@@ -269,11 +269,15 @@ article :not(pre) > code { background: var(--side); border-radius: 4px; padding:
 .code button { background: none; padding: 3px 8px; font-size: 12px; }
 .code pre { margin: 0; padding: 10px 12px; overflow: auto; max-height: 360px; white-space: pre; overflow-wrap: normal; font-size: 13px; }
 .mention { background: var(--mention); color: var(--text); border-radius: 4px; padding: 0 3px; font-weight: 600; }
+.text.folded { max-height: 320px; overflow: hidden; mask-image: linear-gradient(#000 75%, transparent); }
+.unfold { color: var(--link); padding-inline: 0; }
+.length { margin: 0 16px 6px; color: var(--dim); font-size: 13px; }
+.edit .length { flex: 1 1 100%; margin: 0; }
 .quote { position: relative; display: block; max-width: 100%; background: none; border-radius: 0; padding: 0; margin-bottom: 4px; color: var(--dim); font-size: 13px; font-weight: 400; text-align: left; }
 article .quote { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 article:has(> .quote)::before { content: ""; position: absolute; left: 36px; top: 11px; width: 30px; height: 12px; border: solid #5d606e; border-width: 2px 0 0 2px; border-top-left-radius: 7px; }
 .edit { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
-.edit textarea { flex: 1 1 100%; min-height: 64px; resize: vertical; border: 1px solid var(--field); background: var(--raised); }
+.edit textarea { flex: 1 1 100%; min-height: 64px; max-height: 60dvh; field-sizing: content; resize: vertical; border: 1px solid var(--field); background: var(--raised); }
 .reactions { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0 3px; }
 .reactions button { padding: 2px 9px; font-size: 14px; background: var(--raised); border: 1px solid transparent; }
 .reactions button[aria-pressed=true] { background: var(--high); border-color: var(--accent); }

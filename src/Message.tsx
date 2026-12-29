@@ -1,10 +1,11 @@
 // One message: its text, quote, attachment, reactions and what you can do with it.
-import { useContext, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { openBlock, pieces } from '../shared/code.ts'
-import { REACTIONS } from '../shared/schema.ts'
+import { LONG_MESSAGE, REACTIONS } from '../shared/schema.ts'
 import type { Message, User } from '../shared/schema.ts'
 import { api, size } from './api.ts'
 import { Icon } from './Icon.tsx'
+import { lengthNote } from './messages.ts'
 import { Avatar, personStyle, ShowProfile } from './Person.tsx'
 
 export const time = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
@@ -48,17 +49,33 @@ function Attachment({ m }: { m: Message }) {
 interface Props {
   m: Message; same: boolean; user: User; canDelete: boolean; focused: boolean; nameOf: (id: string) => string
   onReply: () => void; onJump: (id: number) => void; onError: (e: unknown) => void
+  /** It was unfolded or folded back. */
+  onResize: () => void
 }
 
-export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply, onJump, onError }: Props) {
+export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply, onJump, onError, onResize }: Props) {
   const [draft, setDraft] = useState<string | null>(null)
+  const [unfolded, setUnfolded] = useState<boolean | null>(null)
+  const article = useRef<HTMLElement>(null)
+  const long = m.text.length > LONG_MESSAGE
+  // Whoever jumps here from a search wants to see the match, which may be far down.
+  const open = unfolded ?? focused
+  useEffect(() => { if (focused) setUnfolded(null) }, [focused])
+  const note = draft === null ? null : lengthNote(draft)
+  const toggle = () => {
+    setUnfolded(!open)
+    requestAnimationFrame(() => {
+      if (open) article.current?.scrollIntoView({ block: 'nearest' }) // Folding from the bottom would leave you further down the chat.
+      onResize()
+    })
+  }
   const [picking, setPicking] = useState(false)
   const show = useContext(ShowProfile)
   const react = (emoji: string) => { setPicking(false); api(`/messages/${m.id}/reactions`, { method: 'POST', body: { emoji } }).catch(onError) }
-  const save = () => api('/messages/' + m.id, { method: 'PATCH', body: { text: draft } }).then(() => setDraft(null), onError)
+  const save = () => note?.over ? undefined : api('/messages/' + m.id, { method: 'PATCH', body: { text: draft } }).then(() => setDraft(null), onError)
   const full = !same || !!m.replyTo
   return (
-    <article id={'m' + m.id} tabIndex={-1} className={(full ? '' : 'same') + (m.mentions.includes(user.id) ? ' for-me' : '') + (focused ? ' focused' : '')} style={personStyle(m.userId)}>
+    <article ref={article} id={'m' + m.id} tabIndex={-1} className={(full ? '' : 'same') + (m.mentions.includes(user.id) ? ' for-me' : '') + (focused ? ' focused' : '')} style={personStyle(m.userId)}>
       {m.replyTo && (m.replyAuthor
         ? <button className="quote" onClick={() => onJump(m.replyTo!)}><b>{m.replyAuthor}</b> {m.replyText}</button>
         : <p className="quote">Respuesta a un mensaje borrado</p>)}
@@ -67,15 +84,17 @@ export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply
       {full && <h3>{nameOf(m.userId) // Someone who was removed has no profile left.
         ? <button type="button" className="who" title="Ver perfil" onClick={() => show(m.userId)}>{nameOf(m.userId)}</button>
         : m.author} <time title={time.format(m.created)}>{hour.format(m.created)}</time></h3>}
-      {draft === null ? (m.text && <div className="text"><Text text={m.text} mentioned={m.mentions.map(nameOf).filter(Boolean)} />
-        {m.edited && <small title={time.format(m.edited)}> (editado)</small>}</div>) : (
+      {draft === null ? (m.text && <><div className={'text' + (long && !open ? ' folded' : '')} onFocus={long && !open ? toggle : undefined}><Text text={m.text} mentioned={m.mentions.map(nameOf).filter(Boolean)} />
+        {m.edited && <small title={time.format(m.edited)}> (editado)</small>}</div>
+        {long && <button type="button" className="link unfold" aria-expanded={open} onClick={toggle}>{open ? 'Ver menos' : 'Ver mensaje completo'}</button>}</>) : (
         <div className="edit">
-          <textarea value={draft} autoFocus maxLength={4000} aria-label="Editar mensaje" onChange={(e) => setDraft(e.target.value)}
+          <textarea value={draft} autoFocus aria-label="Editar mensaje" aria-invalid={!!note?.over} aria-describedby={note ? `length-${m.id}` : undefined} onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') setDraft(null)
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !openBlock(e.currentTarget.value.slice(0, e.currentTarget.selectionStart))) { e.preventDefault(); save() }
             }} />
-          <button className="primary" onClick={save}>Guardar</button>
+          {note && <p id={`length-${m.id}`} className={'length' + (note.over ? ' error' : '')}>{note.text}</p>}
+          <button className="primary" disabled={!!note?.over} onClick={save}>Guardar</button>
           <button onClick={() => setDraft(null)}>Cancelar</button>
         </div>
       )}

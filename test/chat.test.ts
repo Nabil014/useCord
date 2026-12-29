@@ -1,6 +1,7 @@
 // Editing, replies, reactions, mentions, unread marks, search and private messages.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { MAX_MESSAGE } from '../shared/schema.ts'
 import type { Channel, Me, Message } from '../shared/schema.ts'
 import { startApi, until, type Api } from './api-harness.ts'
 
@@ -40,6 +41,19 @@ test('only the author edits; the edit reaches everyone and updates quotes', asyn
   const after = (await history(caro, general)).find((m) => m.id === reply.id)!
   assert.deepEqual([after.replyTo, after.replyAuthor, after.replyText], [first.id, null, null])
   ws.close()
+})
+
+test('long messages are kept whole, up to the limit', async () => {
+  // Three bytes per character, and characters that JSON escapes.
+  for (const long of ['字'.repeat(MAX_MESSAGE), 'a' + '\u0001'.repeat(MAX_MESSAGE - 2) + 'b']) {
+    const sent = await post(beto, general, { text: long })
+    assert.deepEqual([sent.status, sent.data.text === long], [201, true])
+    const edited = await api.call(beto, 'PATCH', `/api/messages/${sent.data.id}`, { text: long })
+    assert.deepEqual([edited.status, edited.data.text === long], [200, true])
+    assert.equal((await post(beto, general, { text: long + 'b' })).status, 400)
+    assert.equal((await api.call(beto, 'PATCH', `/api/messages/${sent.data.id}`, { text: long + 'b' })).status, 400)
+    assert.equal((await api.call(beto, 'DELETE', `/api/messages/${sent.data.id}`)).status, 200)
+  }
 })
 
 test('a reply cannot quote another channel', async () => {

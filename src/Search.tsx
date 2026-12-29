@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Channel, SearchResult } from '../shared/schema.ts'
 import { api, messageOf } from './api.ts'
 import { time } from './Message.tsx'
+import { excerpt } from './messages.ts'
 
 /** Looks through everything you can see; the server decides what that is. */
 export function Search({ channels, onPick, onClose }: { channels: Channel[]; onPick: (m: SearchResult) => void; onClose: () => void }) {
@@ -32,7 +33,7 @@ export function Search({ channels, onPick, onClose }: { channels: Channel[]; onP
       <ul>{results?.map((m) => (
         <li key={m.id}><button onClick={() => onPick(m)}>
           <small>{where(m.channelId)} · {m.author} · {time.format(m.created)}</small>
-          <span>{m.text || m.fileName}</span>
+          <span>{excerpt(m.text, q.trim()) || m.fileName}</span>
         </button></li>
       ))}</ul>
     </dialog>

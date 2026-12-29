@@ -79,7 +79,10 @@ export const layout = z.object({
   categories: z.array(id).max(100),
   channels: z.array(z.object({ id, categoryId: id.nullable() })).max(500),
 })
-const text = z.string().trim().max(4000, 'El mensaje supera los 4000 caracteres.')
+export const MAX_MESSAGE = 20_000
+/** Messages longer than this are shown folded. */
+export const LONG_MESSAGE = 4000
+const text = z.string().trim().max(MAX_MESSAGE, `El mensaje supera los ${MAX_MESSAGE} caracteres.`)
 export const REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'] as const
 const messageId = z.int().positive()
 export const newMessage = z.object({

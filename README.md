@@ -147,6 +147,10 @@ Cada canal, sala de voz y mensaje privado tiene una pizarra compartida, hecha co
 
 `overrides` en `package.json` sube dependencias de Excalidraw con fallos de seguridad conocidos. Al actualizar Excalidraw, comprueba con `npm audit` si siguen haciendo falta.
 
+## Mensajes largos
+
+Un mensaje admite hasta 20 000 caracteres (`MAX_MESSAGE` en `shared/schema.ts`). Cerca del límite se ve cuántos quedan; si te pasas, el texto pegado no se corta, pero no se puede enviar hasta acortarlo. Los de más de 4000 se muestran plegados, con «Ver mensaje completo». Al llegar desde el buscador se abren solos.
+
 ## Código en el chat
 
 Entre comillas invertidas se muestra como código: `` `así` `` en la línea, o entre ``` ``` ``` en un bloque con botón «Copiar» (opcionalmente con el lenguaje, por ejemplo ```` ```ts ````). Dentro de un bloque sin cerrar, Intro añade una línea en vez de enviar. En el código no hay enlaces ni menciones (`shared/code.ts`).
