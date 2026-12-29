@@ -131,10 +131,11 @@ test('order, names and categories', async () => {
   assert.equal((await me(admin)).channels.length, channels.length) // Channels survive their category.
 })
 
-test('temporary rooms: anyone opens one and it goes away when empty', async () => {
-  assert.equal((await api.call(outside, 'POST', '/api/channels', { name: 'x', type: 'voice', temporary: true, private: true })).status, 400)
-  assert.equal((await api.call(outside, 'POST', '/api/channels', { name: 'x', type: 'text', temporary: true })).status, 400)
-  const room = (await api.call(outside, 'POST', '/api/channels', { name: 'Café', type: 'voice', temporary: true })).data.id
+test('temporary rooms: only an administrator opens one and it goes away when empty', async () => {
+  assert.equal((await api.call(outside, 'POST', '/api/channels', { name: 'x', type: 'voice', temporary: true })).status, 403)
+  assert.equal((await api.call(admin, 'POST', '/api/channels', { name: 'x', type: 'voice', temporary: true, private: true })).status, 400)
+  assert.equal((await api.call(admin, 'POST', '/api/channels', { name: 'x', type: 'text', temporary: true })).status, 400)
+  const room = (await api.call(admin, 'POST', '/api/channels', { name: 'Café', type: 'voice', temporary: true })).data.id
   const ws = await api.socket(outside)
   ws.send(JSON.stringify({ t: 'voice', channelId: room }))
   await new Promise((r) => setTimeout(r, 400))

@@ -681,7 +681,8 @@ export async function createApp(options: Options) {
 
   api.post('/channels', json, (req, res) => {
     const data = parse(input.newChannel, req.body)
-    if (data.temporary) { // Anyone can open one: a public voice room that goes away when it empties.
+    if (data.temporary) { // A public voice room that goes away when it empties.
+      need(req.user.admin, 403, 'Solo un administrador puede abrir salas temporales.')
       need(data.type === 'voice' && !data.private, 400, 'Las salas temporales son de voz y públicas.')
       need(one<{ n: number }>('SELECT count(*) n FROM channels WHERE temporary = 1')!.n < MAX_TEMPORARY, 409, 'Ya hay demasiadas salas temporales.')
     } else if (!req.user.admin) {

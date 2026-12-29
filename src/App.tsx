@@ -290,7 +290,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
               {!!user.admin && <button className="icon" aria-label="Editar servidor" title="Editar servidor" onClick={() => setEditing({ kind: 'server' })}><Icon name="edit" /></button>}
               {!!user.admin && <button className="icon" aria-label="Categoría" title="Crear categoría" onClick={() => setEditing({ kind: 'category' })}><Icon name="folder" /></button>}
               {!user.admin && !!led.length && <button className="icon" aria-label="Canal de equipo" title="Crear canal de equipo" onClick={() => setEditing({ kind: 'channel', categoryId: null })}><Icon name="plus" /></button>}
-              <button className="icon" aria-label="Sala temporal" title="Abrir una sala temporal" onClick={temporaryRoom}><Icon name="addVoice" /></button>
+              {!!user.admin && <button className="icon" aria-label="Sala temporal" title="Abrir una sala temporal" onClick={temporaryRoom}><Icon name="addVoice" /></button>}
             </>}
           </header>
           <div className="scroll">
