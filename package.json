@@ -16,12 +16,13 @@
     "dev:web": "vite",
     "tailscale": "vite build && node --env-file=.env scripts/tailscale.ts",
     "test": "node --test test/*.test.ts",
-    "test:e2e": "node --env-file=.env test/e2e.ts && node --env-file=.env test/google-browser.ts",
+    "test:e2e": "node --env-file=.env test/e2e.ts && node --env-file=.env test/google-browser.ts && node --env-file=.env test/board-browser.ts",
     "typecheck": "tsc --noEmit",
     "test:deploy": "node test/deploy.ts",
     "test:load": "node --env-file=.env test/load.ts"
   },
   "dependencies": {
+    "@excalidraw/excalidraw": "^0.18.1",
     "@fontsource-variable/onest": "^6.0.0",
     "@fontsource/bangers": "^6.0.1",
     "@fontsource/bungee": "^6.0.1",
@@ -48,5 +49,15 @@
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
+  },
+  "overrides": {
+    "@excalidraw/excalidraw": {
+      "nanoid": "^3.3.18"
+    },
+    "@excalidraw/mermaid-to-excalidraw": {
+      "nanoid": "^5.1.16"
+    },
+    "lodash-es": "^4.18.1",
+    "katex": "^0.19.4"
   }
 }

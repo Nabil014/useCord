@@ -97,6 +97,14 @@ export const migrations: string[] = [
    ALTER TABLE users ADD COLUMN google_sub TEXT;
    CREATE UNIQUE INDEX users_google ON users(google_sub);
    CREATE UNIQUE INDEX users_email ON users(email);`,
+  // 13. A whiteboard for each channel. One row per drawn element, so a change only writes what changed.
+  `CREATE TABLE board_elements (
+     channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE, id TEXT NOT NULL,
+     version INTEGER NOT NULL, nonce INTEGER NOT NULL, deleted INTEGER NOT NULL,
+     image TEXT, data TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (channel_id, id));
+   CREATE TABLE board_images (
+     channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE, id TEXT NOT NULL,
+     file_id TEXT NOT NULL UNIQUE REFERENCES files(id), created INTEGER NOT NULL, PRIMARY KEY (channel_id, id));`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {
@@ -125,6 +133,18 @@ export function openDb(path: string) {
     one: <T>(sql: string, ...args: SQLInputValue[]) => db.prepare(sql).get(...args) as T | undefined,
     all: <T>(sql: string, ...args: SQLInputValue[]) => db.prepare(sql).all(...args) as T[],
     run: (sql: string, ...args: SQLInputValue[]) => db.prepare(sql).run(...args),
+    /** All or nothing, and a single write to disk. `work` can't be async. */
+    together: <T>(work: () => T) => {
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        const result = work()
+        db.exec('COMMIT')
+        return result
+      } catch (e) {
+        db.exec('ROLLBACK')
+        throw e
+      }
+    },
     close: () => db.close(),
   }
 }

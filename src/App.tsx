@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AVAILABILITY } from '../shared/schema.ts'
-import type { Category, Channel, Me, Member, Presence, ServerEvent, Theme, Unread } from '../shared/schema.ts'
+import type { Category, Channel, ClientEvent, Me, Member, Presence, ServerEvent, Theme, Unread } from '../shared/schema.ts'
 import { AccountDialog, LogDialog, ServerDialog } from './Account.tsx'
 import { Dialog, leads, TeamMemberDialog, CategoryDialog, ChannelDialog, MemberDialog, TeamsDialog } from './Admin.tsx'
 import { api, ApiError, messageOf } from './api.ts'
@@ -18,6 +18,12 @@ import { Search } from './Search.tsx'
 import { moveChannel, Sidebar, type Layout, type Live } from './Sidebar.tsx'
 import { play } from './sounds.ts'
 import { ServerBanner, useTheme } from './Theme.tsx'
+
+/** Heavy, so it is only downloaded when someone opens a whiteboard. Its fonts come from this server too. */
+const Board = lazy(() => {
+  Object.assign(window, { EXCALIDRAW_ASSET_PATH: '/excalidraw/' })
+  return import('./Board.tsx').catch(() => ({ default: () => <p className="empty" role="alert">No se pudo abrir la pizarra. Recarga la página.</p> }))
+})
 
 type Editing =
   | { kind: 'server' }
@@ -91,7 +97,10 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const [people, setPeople] = useState(() => ({ text: !narrow(), voice: false }))
   /** The voice room whose chat is open. */
   const [roomChat, setRoomChat] = useState<string | null>(null)
+  /** The channel whose whiteboard is open. */
+  const [drawing, setDrawing] = useState<string | null>(null)
   const socket = useRef<WebSocket | null>(null)
+  const tell = useCallback((e: ClientEvent) => { if (socket.current?.readyState === 1) socket.current.send(JSON.stringify(e)) }, [])
   const listeners = useRef(new Set<(e: AppEvent) => void>())
   const live = useRef<{ callId: string | null; current: string | undefined }>({ callId: null, current: undefined })
   useEffect(() => {
@@ -158,7 +167,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           if (!quiet.current && (mentioned || from?.direct)) play('message')
           if (!quiet.current && (mentioned || from?.direct) && 'Notification' in window && Notification.permission === 'granted') {
             const note = new Notification(from?.direct ? author : `${author} en #${from?.name ?? ''}`, { body: (text || fileName || '').slice(0, 140), tag: channelId })
-            note.onclick = () => { window.focus(); setCurrent(channelId); setRoomChat(channelId); note.close() }
+            note.onclick = () => { window.focus(); setCurrent(channelId); setRoomChat(channelId); setDrawing(null); note.close() }
           }
         }
         for (const f of listeners.current) f(e)
@@ -186,9 +195,10 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const channel = channels.find((c) => c.id === current) ?? shared.find((c) => c.type === 'text')
   // The sidebar follows the conversation you open, from wherever you open it.
   useEffect(() => setView(channel?.direct ? 'direct' : 'team'), [channel?.id])
-  const chatOpen = channel?.type === 'voice' && roomChat === channel.id
+  const boardOpen = !!channel && drawing === channel.id
+  const chatOpen = channel?.type === 'voice' && roomChat === channel.id && !boardOpen
   // The conversation on screen, if any: its messages are read, not counted.
-  const reading = channel?.type === 'text' || chatOpen ? channel?.id : undefined
+  const reading = (channel?.type === 'text' && !boardOpen) || chatOpen ? channel?.id : undefined
   live.current = { callId, current: reading }
   useEffect(() => {
     const seen = () => { if (!document.hidden) setUnread((u) => (reading && u[reading] ? { ...u, [reading]: { count: 0, mentions: 0 } } : u)) }
@@ -201,6 +211,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
     setFocus(null)
     setCurrent(c.id)
     setRoomChat(c.id)
+    setDrawing(null)
     setMenu(false)
     if (narrow()) setPeople({ text: false, voice: false })
   }
@@ -215,6 +226,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   }, [])
   const open = (c: Channel) => {
     setFocus(null)
+    setDrawing(null)
     setCurrent(c.id)
     setMenu(false)
     if (narrow()) setPeople({ text: false, voice: false })
@@ -263,7 +275,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   })
 
   const kind = channel?.type ?? 'text'
-  const calling = !!callId && callId === channel?.id
+  const calling = !!callId && callId === channel?.id && !boardOpen
 
   return (
     <ShowProfile value={showProfile}>
@@ -329,22 +341,27 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           <h2>{channel?.name ?? 'Sin canales'}</h2>
           {!connected && <span className="status" role="status">Reconectando…</span>}
           {channel?.type === 'voice' && <button className="square room-chat" aria-label="Chat de la sala" title="Chat de la sala" aria-pressed={chatOpen}
-            onClick={() => setRoomChat(chatOpen ? null : channel.id)}>
+            onClick={() => { setDrawing(null); setRoomChat(chatOpen ? null : channel.id) }}>
             <Icon name="chat" />{!!unread[channel.id]?.count && <b className="badge">{unread[channel.id]!.count}</b>}
           </button>}
+          {channel && <button className="square" aria-label="Pizarra" title="Pizarra" aria-pressed={boardOpen}
+            onClick={() => { setDrawing(boardOpen ? null : channel.id); if (narrow()) setPeople({ text: false, voice: false }) }}><Icon name="draw" /></button>}
           {!!channel?.direct && callId !== channel.id && <button className="square" aria-label="Llamar" title="Llamar" onClick={() => startCall(channel)}><Icon name="phone" /></button>}
           <button className="square" aria-label="Miembros" title="Miembros" aria-expanded={people[kind]}
             onClick={() => { setMenu(false); setPeople((p) => ({ ...p, [kind]: !p[kind] })) }}><Icon name="users" /></button>
           <button className="find" aria-label="Buscar" title="Buscar mensajes" onClick={() => setSearching(true)}><span>Buscar</span><Icon name="search" size={16} /></button>
         </div>
         {notice && <p className="notice" role="alert">{notice}<button className="icon" aria-label="Cerrar aviso" onClick={() => setNotice('')}><Icon name="close" size={16} /></button></p>}
-        {channel && (channel.type === 'text' || chatOpen) && <Chat key={'chat' + channel.id} channel={channel} user={user} members={members} maxUpload={maxUpload} subscribe={subscribe}
+        {boardOpen && <Suspense fallback={<p className="empty" role="status">Abriendo la pizarra…</p>}>
+          <Board key={'board' + channel.id} channel={channel} members={members} subscribe={subscribe} tell={tell} />
+        </Suspense>}
+        {channel && ((channel.type === 'text' && !boardOpen) || chatOpen) && <Chat key={'chat' + channel.id} channel={channel} user={user} members={members} maxUpload={maxUpload} subscribe={subscribe}
           focus={focus?.channel === channel.id ? focus.message : undefined} />}
-        {channel?.type === 'voice' && callId !== channel.id && (
+        {channel?.type === 'voice' && callId !== channel.id && !boardOpen && (
           <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
         )}
-        {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} visible={channel?.id === callId && !(chatOpen && narrow())} // On a phone the chat takes the screen.
-          onShow={() => { setCurrent(callId); setRoomChat(null) }} onLeave={leave} user={user} subscribe={subscribe} onPeople={setTalking} entry={entry} onMedia={setMedia} deafened={presence.deaf} moderate={!!call?.manage}
+        {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} visible={calling && !(chatOpen && narrow())} // On a phone the chat takes the screen.
+          onShow={() => { setCurrent(callId); setRoomChat(null); setDrawing(null) }} onLeave={leave} user={user} subscribe={subscribe} onPeople={setTalking} entry={entry} onMedia={setMedia} deafened={presence.deaf} moderate={!!call?.manage}
           rooms={shared.filter((c) => c.type === 'voice' && c.id !== callId && (user.admin || c.manage))} />}
       </main>
       {people[kind] && <aside aria-label="Miembros">
@@ -369,7 +386,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
       </aside>}
       {ringing && <IncomingCall silent={dnd} from={ringing} onAnswer={() => startCall(ringing)} onIgnore={() => setIgnored((list) => [...list, ringing.id])} />}
       {searching && <Search channels={channels} onClose={() => setSearching(false)}
-        onPick={(m) => { setSearching(false); setMenu(false); setCurrent(m.channelId); setRoomChat(m.channelId); setFocus({ channel: m.channelId, message: m.id }) }} />}
+        onPick={(m) => { setSearching(false); setMenu(false); setCurrent(m.channelId); setRoomChat(m.channelId); setDrawing(null); setFocus({ channel: m.channelId, message: m.id }) }} />}
       {editing?.kind === 'channel' && <ChannelDialog channel={editing.channel} categoryId={editing.categoryId} categories={categories} roles={roles} led={asLeader}
         onMove={(id, categoryId) => api('/layout', { method: 'PUT', body: moveChannel(categories, known.current.filter((c) => !c.direct), id, categoryId) })}
         onClose={() => setEditing(null)} />}

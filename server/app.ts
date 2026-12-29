@@ -12,7 +12,7 @@ import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
 import { pieces } from '../shared/code.ts'
 import * as input from '../shared/schema.ts'
-import type { BoardSound, Category, Channel, LogEntry, Member, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
+import type { Board, BoardElement, BoardSound, Category, Channel, LogEntry, Member, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
 import { verifyGoogle, type FindKey } from './google.ts'
 import { openDb } from './db.ts'
 import { newSecret, verify } from './totp.ts'
@@ -27,7 +27,7 @@ declare global {
   namespace Express { interface Request { user: SessionUser } }
 }
 type SessionUser = User & { session: string }
-type Client = WebSocket & { userId: string; session: string; voice: string | null; muted: boolean; deaf: boolean; camera: boolean; alive: boolean }
+type Client = WebSocket & { userId: string; session: string; voice: string | null; muted: boolean; deaf: boolean; camera: boolean; alive: boolean; key: string; board: string | null }
 
 export interface Options {
   googleClientId?: string
@@ -97,7 +97,7 @@ export async function createApp(options: Options) {
   const rooms = new RoomServiceClient(livekit.internalUrl, livekit.key, livekit.secret)
   const dummyHash = await hashPassword(randomUUID())
 
-  const { one, all, run } = db
+  const { one, all, run, together } = db
 
   if (!one('SELECT 1 FROM channels')) {
     const seed = 'INSERT INTO channels (id, name, type, created, position) VALUES (?,?,?,?,?)'
@@ -220,6 +220,15 @@ export async function createApp(options: Options) {
   const broadcast = (event: ServerEvent, channelId?: string) => {
     for (const ws of clients()) if (!channelId || channelFor(ws.userId, channelId)) send(ws, event)
   }
+  /** To whoever has that whiteboard open. */
+  const toBoard = (channelId: string, event: ServerEvent, except?: Client) => {
+    for (const ws of clients()) if (ws !== except && ws.board === channelId && channelFor(ws.userId, channelId)) send(ws, event)
+  }
+  const openBoard = (ws: Client, channelId: string | null) => {
+    if (ws.board && ws.board !== channelId) toBoard(ws.board, { t: 'pointer-gone', channelId: ws.board, key: ws.key }, ws)
+    ws.board = channelId && channelFor(ws.userId, channelId) ? channelId : null
+    if (ws.board) send(ws, { t: 'board-open', channelId: ws.board })
+  }
   /** What each voice room is doing, written by someone inside. */
   const topics = new Map<string, string>()
   /** Since when each voice room has had someone in it. */
@@ -271,7 +280,10 @@ export async function createApp(options: Options) {
     }
   }
   const accessChanged = async () => {
-    for (const ws of clients()) if (ws.voice && !channelFor(ws.userId, ws.voice)) ws.voice = null
+    for (const ws of clients()) {
+      if (ws.voice && !channelFor(ws.userId, ws.voice)) ws.voice = null
+      if (ws.board && !channelFor(ws.userId, ws.board)) openBoard(ws, null)
+    }
     sendLayout()
     sendPresence()
     await enforceRooms()
@@ -647,7 +659,8 @@ export async function createApp(options: Options) {
 
   const emptySince = new Map<string, number>()
   const deleteChannel = async (id: string) => {
-    const files = all<{ id: string }>('SELECT file_id id FROM messages WHERE channel_id = ? AND file_id IS NOT NULL', id)
+    const files = all<{ id: string }>(`SELECT file_id id FROM messages WHERE channel_id = ? AND file_id IS NOT NULL
+      UNION ALL SELECT file_id FROM board_images WHERE channel_id = ?`, id, id)
     run('DELETE FROM channels WHERE id = ?', id)
     emptySince.delete(id)
     sendLayout()
@@ -997,6 +1010,82 @@ export async function createApp(options: Options) {
     res.sendFile(f.id, { root: filesDir, dotfiles: 'deny' })
   })
 
+  // ---- whiteboards. Whoever sees the channel draws on its board. ----
+  /** What was deleted stays a day, so that a window that was offline finds out; then its images go too. */
+  const tidyBoard = async (channelId: string) => {
+    const old = Date.now() - DAY
+    run('DELETE FROM board_elements WHERE channel_id = ? AND deleted = 1 AND updated < ?', channelId, old)
+    const unused = all<{ file: string }>(`DELETE FROM board_images WHERE channel_id = ? AND created < ? AND NOT EXISTS
+      (SELECT 1 FROM board_elements e WHERE e.channel_id = board_images.channel_id AND e.image = board_images.id) RETURNING file_id file`, channelId, old)
+    for (const { file } of unused) await removeFile(file)
+  }
+  api.get('/channels/:id/board', async (req, res) => {
+    const { id } = visible(req.user.id, parse(input.byId, req.params).id)
+    await tidyBoard(id)
+    const board: Board = {
+      elements: all<{ data: string }>('SELECT data FROM board_elements WHERE channel_id = ?', id).map((e) => JSON.parse(e.data)),
+      images: all<{ id: string }>('SELECT id FROM board_images WHERE channel_id = ?', id).map((i) => i.id),
+    }
+    res.json(board)
+  })
+  /** Saves the elements that changed. Answers with the ones that someone else had already changed more. */
+  api.post('/channels/:id/board', express.json({ limit: '4mb' }), (req, res) => {
+    const { id } = visible(req.user.id, parse(input.byId, req.params).id)
+    const { elements } = parse(input.boardChanges, req.body)
+    const saved: BoardElement[] = [], newer: BoardElement[] = []
+    const total = () => one<{ n: number; size: number }>('SELECT count(*) n, coalesce(sum(length(data)), 0) size FROM board_elements WHERE channel_id = ? AND deleted = 0', id)!
+    together(() => {
+      const before = total()
+      for (const e of elements) {
+        const old = one<{ version: number; versionNonce: number; data: string }>(
+          'SELECT version, nonce versionNonce, data FROM board_elements WHERE channel_id = ? AND id = ?', id, e.id)
+        if (old && !input.replaces(e, old)) {
+          if (input.replaces(old, e)) newer.push(JSON.parse(old.data))
+          continue
+        }
+        run('INSERT OR REPLACE INTO board_elements VALUES (?,?,?,?,?,?,?,?)',
+          id, e.id, e.version, e.versionNonce, Number(e.isDeleted), e.fileId ?? null, JSON.stringify(e), Date.now())
+        saved.push(e)
+      }
+      const after = total() // A full board can still be emptied.
+      need(after.n <= input.MAX_BOARD_ELEMENTS || after.n <= before.n, 413, `La pizarra admite hasta ${input.MAX_BOARD_ELEMENTS} elementos. Borra algo para seguir.`)
+      need(after.size <= input.MAX_BOARD_MB * 1048576 || after.size <= before.size, 413, 'La pizarra está llena. Borra algo para seguir.')
+    })
+    if (saved.length) toBoard(id, { t: 'board', channelId: id, elements: saved })
+    res.json({ newer })
+  })
+  api.put('/channels/:id/board/images/:image', express.raw({ type: () => true, limit: input.MAX_BOARD_IMAGE_MB * 1048576 }), async (req, res) => {
+    const { id, image } = parse(input.boardImage, req.params)
+    visible(req.user.id, id)
+    const mime = Buffer.isBuffer(req.body) && (imageType(req.body) ?? (isGif(req.body) ? 'image/gif' : null))
+    need(mime, 400, 'La imagen tiene que ser PNG, JPEG, WebP o GIF.')
+    const there = () => one('SELECT 1 FROM board_images WHERE channel_id = ? AND id = ?', id, image)
+    if (there()) return void res.json({ ok: true }) // An image never changes: its name comes from its contents.
+    const file = randomUUID()
+    await writeFile(join(filesDir, file), req.body)
+    try {
+      visible(req.user.id, id) // While it was being written the channel could go, or fill up.
+      if (there()) return void res.json({ ok: true })
+      need(one<{ n: number }>('SELECT count(*) n FROM board_images WHERE channel_id = ?', id)!.n < input.MAX_BOARD_IMAGES, 413, `La pizarra admite hasta ${input.MAX_BOARD_IMAGES} imágenes.`)
+      together(() => {
+        run('INSERT INTO files VALUES (?,?,?,?,?)', file, req.user.id, 'pizarra', mime, req.body.length)
+        run('INSERT INTO board_images VALUES (?,?,?,?)', id, image, file, Date.now())
+      })
+      res.status(201).json({ ok: true })
+    } finally {
+      if (!one('SELECT 1 FROM files WHERE id = ?', file)) await rm(join(filesDir, file), { force: true })
+    }
+  })
+  api.get('/channels/:id/board/images/:image', (req, res) => {
+    const { id, image } = parse(input.boardImage, req.params)
+    visible(req.user.id, id)
+    const f = one<{ id: string; mime: string }>('SELECT f.id, f.mime FROM board_images b JOIN files f ON f.id = b.file_id WHERE b.channel_id = ? AND b.id = ?', id, image)
+    need(f, 404, 'Esa imagen ya no existe.')
+    res.type(f.mime)
+    res.set('Cache-Control', 'private, max-age=86400')
+    res.sendFile(f.id, { root: filesDir, dotfiles: 'deny' })
+  })
+
   api.put('/voice/:id/status', json, (req, res) => {
     const channel = room(req.user.id, parse(input.byId, req.params).id)
     need(!channel.direct, 404, 'Ese canal ya no existe.')
@@ -1138,15 +1227,20 @@ export async function createApp(options: Options) {
     const user = req.url === '/ws' && sameOrigin ? userFrom(req) : null
     if (!user) return socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
     wss.handleUpgrade(req, socket, head, (socket) => {
-      const ws = Object.assign(socket, { userId: user.id, session: user.session, voice: null as string | null, muted: false, deaf: false, camera: false, alive: true })
+      const ws = Object.assign(socket, { userId: user.id, session: user.session, voice: null as string | null, muted: false, deaf: false, camera: false, alive: true, key: randomUUID(), board: null as string | null })
       ws.on('pong', () => { ws.alive = true })
       ws.on('error', () => ws.terminate())
-      ws.on('close', sendPresence)
+      ws.on('close', () => { openBoard(ws, null); sendPresence() })
       ws.on('message', (raw) => {
         let data: unknown
         try { data = JSON.parse(String(raw)) } catch { return }
         const event = input.clientEvent.safeParse(data)
         if (!event.success) return
+        if (event.data.t === 'board') return openBoard(ws, event.data.channelId)
+        if (event.data.t === 'pointer') {
+          if (ws.board && channelFor(ws.userId, ws.board)) toBoard(ws.board, { ...event.data, channelId: ws.board, key: ws.key, userId: ws.userId }, ws)
+          return
+        }
         const { channelId } = event.data
         const ok = channelId && callable(ws.userId, channelId)
         ws.voice = ok ? channelId : null
