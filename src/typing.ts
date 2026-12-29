@@ -15,36 +15,50 @@ export function typingText(names: string[]) {
   return `${names.slice(0, -1).join(', ')} y ${names.at(-1)} están escribiendo…`
 }
 
-export function useTyping(channelId: string, tell: (e: ClientEvent) => void, subscribe: Subscribe) {
-  const [others, setOthers] = useState<string[]>([])
-  const said = useRef(0)
-  /** Call it on every change of the box, and with `false` when what was there is sent. */
-  const typing = (writing: boolean) => {
-    if (writing ? Date.now() - said.current < EVERY_MS : !said.current) return
-    said.current = writing ? Date.now() : 0
-    tell({ t: 'typing', channelId, typing: writing })
-  }
+/** Who is writing in each conversation you can see, whether it is open or not. */
+export function useTypists(subscribe: Subscribe) {
+  const [typists, setTypists] = useState<Record<string, string[]>>({})
   useEffect(() => {
     const timers = new Map<string, ReturnType<typeof setTimeout>>()
-    const forget = (id: string) => {
-      clearTimeout(timers.get(id))
-      if (timers.delete(id)) setOthers((all) => all.filter((x) => x !== id))
+    const forget = (channelId: string, userId: string) => {
+      const key = `${channelId} ${userId}`
+      clearTimeout(timers.get(key))
+      if (timers.delete(key)) setTypists(({ [channelId]: here = [], ...rest }) => {
+        const left = here.filter((x) => x !== userId)
+        return left.length ? { ...rest, [channelId]: left } : rest
+      })
     }
     const off = subscribe((e) => {
-      if (e.t === 'reconnected') return [...timers.keys()].forEach(forget)
-      if (e.t === 'message' && e.message.channelId === channelId) return void (e.message.userId && forget(e.message.userId))
-      if (e.t !== 'typing' || e.channelId !== channelId) return
-      if (!e.typing) return forget(e.userId)
-      clearTimeout(timers.get(e.userId))
-      timers.set(e.userId, setTimeout(forget, FORGET_MS, e.userId))
-      setOthers((all) => (all.includes(e.userId) ? all : [...all, e.userId]))
+      if (e.t === 'reconnected') {
+        for (const timer of timers.values()) clearTimeout(timer)
+        timers.clear()
+        return setTypists({})
+      }
+      if (e.t === 'message') return void (e.message.userId && forget(e.message.channelId, e.message.userId))
+      if (e.t !== 'typing') return
+      const { channelId, userId } = e, key = `${channelId} ${userId}`
+      if (!e.typing) return forget(channelId, userId)
+      clearTimeout(timers.get(key))
+      timers.set(key, setTimeout(forget, FORGET_MS, channelId, userId))
+      setTypists((all) => (all[channelId]?.includes(userId) ? all : { ...all, [channelId]: [...(all[channelId] ?? []), userId] }))
     })
     return () => {
       off()
       for (const timer of timers.values()) clearTimeout(timer)
-      // Leaving the chat: the others needn't wait to find out.
-      if (said.current) tell({ t: 'typing', channelId, typing: false })
     }
-  }, [channelId])
-  return { others, typing }
+  }, [subscribe])
+  return typists
+}
+
+/** Tells the others that you are writing in the open conversation. */
+export function useSayTyping(channelId: string, tell: (e: ClientEvent) => void) {
+  const said = useRef(0)
+  // Leaving the chat: the others needn't wait to find out.
+  useEffect(() => () => { if (said.current) tell({ t: 'typing', channelId, typing: false }) }, [channelId])
+  /** Call it on every change of the box, and with `false` when what was there is sent. */
+  return (writing: boolean) => {
+    if (writing ? Date.now() - said.current < EVERY_MS : !said.current) return
+    said.current = writing ? Date.now() : 0
+    tell({ t: 'typing', channelId, typing: writing })
+  }
 }

@@ -162,6 +162,8 @@ Un mensaje admite hasta 20 000 caracteres (`MAX_MESSAGE` en `shared/schema.ts`).
 
 Mientras alguien escribe en un canal, chat de sala o mensaje privado, los demás ven «Ana está escribiendo…» sobre la caja. Desaparece al enviar, al vaciar la caja, al salir del chat o tras unos segundos sin teclear. Se avisa como mucho una vez cada 3 segundos, solo a quien ve el chat, y no se guarda (`src/typing.ts`).
 
+Si el chat no está abierto, el panel izquierdo lo marca con tres puntos: junto al nombre del canal, sobre el avatar en los mensajes privados y, si estás en los canales, en el botón «Mensajes privados». Al pasar el ratón dice quién es.
+
 ## Borradores
 
 Lo que escribes sin enviar se guarda por conversación en ese navegador: sigue ahí al cambiar de canal, abrir la pizarra o recargar (`src/drafts.ts`). Se borra al enviarlo y al cerrar sesión, para que no lo vea otra persona en el mismo equipo. Los archivos adjuntos no se guardan.

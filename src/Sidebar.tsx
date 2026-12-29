@@ -3,6 +3,7 @@ import { useContext, useEffect, useState, type DragEvent } from 'react'
 import type { Category, Channel, Member, Unread } from '../shared/schema.ts'
 import { Icon } from './Icon.tsx'
 import { Avatar, ShowProfile } from './Person.tsx'
+import { TypingDots } from './TypingDots.tsx'
 
 /** What the call you are in knows about each person. */
 export interface Live { muted: boolean; camera: boolean; speaking: boolean; sharing: boolean }
@@ -37,7 +38,9 @@ export function moveCategory(categories: Category[], channels: Channel[], id: st
 
 interface Props {
   categories: Category[]; channels: Channel[]; admin: boolean; current: string | undefined; callId: string | null
-  unread: Record<string, Unread>; inside: (channelId: string) => Member[]
+  unread: Record<string, Unread>
+  /** Who is writing, by channel, said in words. */
+  writing: Record<string, string>; inside: (channelId: string) => Member[]
   /** By person, only for the room you are in. */
   live: Record<string, Live>
   /** Microphone or sound off, or camera on, in any room you can see. */
@@ -50,7 +53,7 @@ interface Props {
   onEditCategory: (g: Category) => void; onLayout: (layout: Layout) => void
 }
 
-export function Sidebar({ categories, channels, admin, current, callId, unread, inside, live, muted, deaf, cameras, topics, since, onTopic, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
+export function Sidebar({ categories, channels, admin, current, callId, unread, writing, inside, live, muted, deaf, cameras, topics, since, onTopic, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
   const show = useContext(ShowProfile)
   const [closed, setClosed] = useState(closedBefore)
   const toggle = (id: string) => setClosed((list) => {
@@ -87,6 +90,7 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
             }}>
             <Icon name={c.private ? 'lock' : c.type === 'text' ? 'hash' : 'voice'} size={18} />
             <span className="name">{c.name}{!!c.private && <span className="sr"> (privado)</span>}</span>
+            <TypingDots who={writing[c.id]} />
             {!!unread[c.id]?.count && <b className={'badge' + (unread[c.id]!.mentions ? '' : ' quiet')}>{!!unread[c.id]!.mentions && '@ '}{unread[c.id]!.count}</b>}
           </button>
           <div className="channel-end">

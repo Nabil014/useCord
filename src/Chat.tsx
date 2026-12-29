@@ -9,7 +9,7 @@ import { Icon } from './Icon.tsx'
 import { MessageView } from './Message.tsx'
 import { change, changePins, lengthNote } from './messages.ts'
 import { Pins } from './Pins.tsx'
-import { typingText, useTyping } from './typing.ts'
+import { typingText, useSayTyping } from './typing.ts'
 
 const day = new Intl.DateTimeFormat('es', { dateStyle: 'long' })
 
@@ -18,9 +18,11 @@ interface Props {
   /** A message to show, from a search result. */
   focus?: number | undefined
   tell: (e: ClientEvent) => void
+  /** Who else is writing here. */
+  typists: string[]
 }
 
-export function Chat({ channel, channels, user, members, maxUpload, subscribe, focus, tell }: Props) {
+export function Chat({ channel, channels, user, members, maxUpload, subscribe, focus, tell, typists }: Props) {
   const [replying, setReplying] = useState<Message | null>(null)
   const [forwarding, setForwarding] = useState<Message | null>(null)
   // A new object each time, so that jumping again to the same message scrolls again.
@@ -45,7 +47,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
   useEffect(() => saveDraft(user.id, channel.id, text), [text])
   useEffect(() => onReturn(user.id, channel.id, (failed) => setText((next) => joined(failed, next))), [channel.id])
 
-  const { others, typing } = useTyping(channel.id, tell, subscribe)
+  const typing = useSayTyping(channel.id, tell)
 
   const path = `/channels/${channel.id}/messages`
   /** The latest ones, or a given message with what came before and after it. */
@@ -192,7 +194,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
           </Fragment>
         })}
       </div>
-      <div className="typing"><p role="status">{typingText(others.map(nameOf).filter(Boolean))}</p></div>
+      <div className="typing"><p role="status">{typingText(typists.map(nameOf).filter(Boolean))}</p></div>
       {forwarding && <Forward message={forwarding} channels={channels.filter((c) => c.id !== channel.id)} members={members.filter((m) => m.id !== user.id && m.id !== channel.peer)} onClose={() => setForwarding(null)} />}
       {replying && <p className="attached"><Icon name="reply" /><span>Respondiendo a <b>{replying.author}</b>: {(replying.text || replying.fileName || '').slice(0, 80)}</span>
         <button className="icon" aria-label="Cancelar respuesta" onClick={() => setReplying(null)}><Icon name="close" size={16} /></button>

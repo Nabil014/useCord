@@ -188,6 +188,19 @@ try {
   assert.equal(await beto.locator('.badge').count(), 0)
   step('crear canales y aviso de no leídos')
 
+  // From another chat, the side panel says who is writing where.
+  await beto.getByRole('button', { name: /general/ }).first().click()
+  await box.pressSequentially('mira')
+  const dots = ana.getByRole('navigation', { name: 'Canales' }).getByRole('img', { name: 'Beto está escribiendo…' })
+  await dots.waitFor()
+  assert.deepEqual(await problems(ana), [])
+  if (shots) await ana.screenshot({ path: join(shots, 'escribiendo-canal.png') })
+  await ana.getByRole('button', { name: /general/ }).first().click()
+  await dots.waitFor({ state: 'detached' }) // The open chat says it over its box.
+  await box.fill('')
+  for (const p of [ana, beto]) await p.getByRole('button', { name: /proyectos/ }).first().click()
+  step('quién escribe en otro canal, en el panel')
+
   const me = await (await ana.request.get(t.base + '/api/me')).json()
   const projects = me.channels.find((c: { name: string }) => c.name === 'proyectos').id
   for (let i = 1; i <= 55; i++) await ana.request.post(`${t.base}/api/channels/${projects}/messages`, { data: { text: `mensaje ${i}` } })
@@ -802,6 +815,24 @@ try {
   if (shots) await beto.screenshot({ path: join(shots, 'dm.png') })
   // The sidebar follows the conversation: back to the team's channels.
   const team = (p: typeof ana) => p.getByRole('button', { name: 'useCord', exact: true }).click()
+  for (const p of [ana, beto]) await team(p)
+  await beto.getByRole('button', { name: /general/ }).first().click()
+  // The same for a private message: on its button while you are among the channels, and on the avatar in the list.
+  const privately = (p: typeof ana) => p.getByRole('button', { name: 'Mensajes privados' }).click()
+  const talk = (p: typeof ana, name: RegExp) => p.getByRole('region', { name: 'Mensajes privados' }).getByRole('button', { name }).click()
+  await ana.getByRole('button', { name: /general/ }).first().click()
+  await privately(beto)
+  await talk(beto, /Ana/)
+  await beto.getByLabel('Mensaje', { exact: true }).pressSequentially('oye')
+  const privateDots = ana.getByRole('navigation', { name: 'Canales' }).getByRole('img', { name: 'Beto está escribiendo…' })
+  await privateDots.waitFor()
+  if (shots) await ana.screenshot({ path: join(shots, 'escribiendo-boton.png') })
+  await privately(ana)
+  await privateDots.waitFor() // Now on Beto's avatar.
+  assert.deepEqual(await problems(ana), [])
+  if (shots) await ana.screenshot({ path: join(shots, 'escribiendo-privado.png') })
+  await beto.getByLabel('Mensaje', { exact: true }).fill('')
+  await privateDots.waitFor({ state: 'detached', timeout: 2000 })
   for (const p of [ana, beto]) await team(p)
   await beto.getByRole('button', { name: /general/ }).first().click()
   await beto.locator('article').last().hover()
