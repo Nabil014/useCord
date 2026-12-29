@@ -97,6 +97,9 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   /** Your microphone, sound and camera in that call, for everyone's channel list. */
   const [media, setMedia] = useState({ muted: false, deaf: false, camera: false })
   const [unread, setUnread] = useState<Record<string, Unread>>(initial.unread)
+  const [muted, setMuted] = useState(initial.muted)
+  const silenced = useRef(muted)
+  silenced.current = muted
   const [searching, setSearching] = useState(false)
   const [focus, setFocus] = useState<{ channel: string; message: number } | null>(null)
   const push = usePush(user.id)
@@ -161,7 +164,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         // Also the first time: a message may have arrived between loading the chat and connecting.
         for (const f of listeners.current) f({ t: 'reconnected' })
         if (opened) {
-          api<Me>('/me').then((m) => { setServer(m.server); updateChannels(m.channels); setCategories(m.categories); setRoles(m.roles); setPositions(m.positions); setMembers(m.members); setUnread(m.unread) }).catch(() => {})
+          api<Me>('/me').then((m) => { setServer(m.server); updateChannels(m.channels); setCategories(m.categories); setRoles(m.roles); setPositions(m.positions); setMembers(m.members); setUnread(m.unread); setMuted(m.muted) }).catch(() => {})
         }
         opened = true
       }
@@ -188,12 +191,14 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           setUnread((u) => ({ ...u, [channelId]: { count: (u[channelId]?.count ?? 0) + 1, mentions: (u[channelId]?.mentions ?? 0) + Number(mentioned) } }))
           // Only what is meant for you interrupts: mentions and private messages.
           const from = known.current.find((c) => c.id === channelId)
-          if (!quiet.current && (mentioned || from?.direct)) play('message')
+          const interrupts = !quiet.current && !silenced.current.includes(channelId) && (mentioned || from?.direct)
+          if (interrupts) play('message')
           // Out of sight, the server sends it to this browser.
-          if (!quiet.current && (mentioned || from?.direct) && !(document.hidden && isSubscribed())) {
+          if (interrupts && !(document.hidden && isSubscribed())) {
             notify(user.id, from?.direct ? author : `${author} en #${from?.name ?? ''}`, (text || fileName || '').slice(0, 140), channelId, channelId, () => goTo(channelId))
           }
         }
+        if (e.t === 'channel-muted') setMuted((all) => [...all.filter((id) => id !== e.channelId), ...(e.muted ? [e.channelId] : [])])
         for (const f of listeners.current) f(e)
       }
       ws.onclose = async () => {
@@ -329,7 +334,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           </header>
           <div className="scroll">
             {view === 'team' ? <Sidebar categories={categories} channels={shared} admin={!!user.admin} current={channel?.id} callId={callId}
-              unread={unread} writing={writing} inside={inside} live={talking} muted={presence.muted} deaf={presence.deaf} cameras={presence.cameras} topics={presence.topics} since={since} onTopic={(channel) => setEditing({ kind: 'topic', channel })} onOpen={open} onChat={showChat} onLayout={reorder}
+              unread={unread} writing={writing} silenced={muted} onMute={(c) => attempt(() => api(`/channels/${c.id}/mute`, { method: 'PUT', body: { muted: !muted.includes(c.id) } }))} inside={inside} live={talking} muted={presence.muted} deaf={presence.deaf} cameras={presence.cameras} topics={presence.topics} since={since} onTopic={(channel) => setEditing({ kind: 'topic', channel })} onOpen={open} onChat={showChat} onLayout={reorder}
               onEdit={(c) => setEditing({ kind: 'channel', channel: c, categoryId: c.categoryId })}
               onAdd={(categoryId) => setEditing({ kind: 'channel', categoryId })}
               onEditCategory={(category) => setEditing({ kind: 'category', category })} />

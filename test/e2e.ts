@@ -188,6 +188,27 @@ try {
   assert.equal(await beto.locator('.badge').count(), 0)
   step('crear canales y aviso de no leídos')
 
+  // Silencing a channel: it is remembered, still counts what is unread, and can be undone.
+  const mute = ana.getByRole('button', { name: 'Silenciar avisos de general' })
+  await ana.getByRole('button', { name: /general/ }).first().hover()
+  await mute.click()
+  await ana.locator('.channel.silenced', { hasText: 'general' }).waitFor()
+  await ana.reload()
+  assert.equal(await mute.getAttribute('aria-pressed'), 'true')
+  await ana.getByRole('button', { name: /proyectos/ }).first().click()
+  await write(beto, 'nada') // Beto is on proyectos.
+  await beto.getByRole('button', { name: /general/ }).first().click()
+  await write(beto, '@Ana sin ruido')
+  await ana.locator('.channel.silenced .badge').waitFor()
+  assert.deepEqual(await problems(ana), [])
+  if (shots) await ana.screenshot({ path: join(shots, 'silenciado.png') })
+  await mute.click()
+  await ana.locator('.channel.silenced').waitFor({ state: 'detached' })
+  await ana.getByRole('button', { name: /general/ }).first().click()
+  await ana.getByRole('button', { name: /proyectos/ }).first().click()
+  await beto.getByRole('button', { name: /proyectos/ }).first().click()
+  step('silenciar un canal')
+
   // From another chat, the side panel says who is writing where.
   await beto.getByRole('button', { name: /general/ }).first().click()
   await box.pressSequentially('mira')
@@ -554,7 +575,7 @@ try {
   await ana.getByLabel('Canal privado').check()
   await ana.getByRole('dialog').getByLabel('Desarrollo', { exact: true }).check()
   await ana.getByRole('button', { name: 'Guardar' }).click()
-  await ana.getByRole('button', { name: /env \(privado\)/ }).waitFor()
+  await ana.getByRole('button', { name: /env \(privado\)/ }).first().waitFor()
   assert.equal(await beto.getByRole('button', { name: /\benv\b/ }).count(), 0)
   assert.equal(await beto.getByRole('button', { name: 'Laburo' }).count(), 0)
   const access = async (on: boolean) => {
@@ -563,10 +584,10 @@ try {
     await ana.getByRole('button', { name: 'Guardar' }).click()
   }
   await access(true)
-  await beto.getByRole('button', { name: /\benv\b/ }).click()
+  await beto.getByRole('button', { name: /env \(privado\)/ }).first().click()
   await write(beto, 'dentro')
   await access(false)
-  await beto.getByRole('button', { name: /\benv\b/ }).waitFor({ state: 'detached' })
+  await beto.getByRole('button', { name: /env \(privado\)/ }).first().waitFor({ state: 'detached' })
   step('categorías, equipos y canales privados')
 
   // Roles inside a team: a leader runs their own team and its private channels.
@@ -587,7 +608,7 @@ try {
   if (shots) await beto.screenshot({ path: join(shots, 'lider-canal.png') })
   await beto.getByRole('button', { name: 'Guardar' }).click()
   await beto.getByRole('dialog').waitFor({ state: 'detached' })
-  await beto.getByRole('button', { name: /solo-dev \(privado\)/ }).waitFor()
+  await beto.getByRole('button', { name: /solo-dev \(privado\)/ }).first().waitFor()
   await beto.getByRole('button', { name: 'Editar solo-dev' }).waitFor({ state: 'attached' })
   assert.equal(await beto.getByRole('button', { name: 'Editar general' }).count(), 0)
   await beto.getByRole('button', { name: 'Gestionar a Ana' }).click({ force: true })
@@ -780,7 +801,7 @@ try {
 
   // Forwarded to another channel: it says who wrote it, and everyone there gets it at once.
   await ana.request.post(t.base + '/api/channels', { data: { name: 'reenvios', type: 'text' } })
-  await beto.getByRole('button', { name: /reenvios/ }).waitFor()
+  await beto.getByRole('button', { name: /reenvios/ }).first().waitFor()
   const source = ana.locator('article', { hasText: 'relleno 59' })
   await source.hover()
   await source.getByRole('button', { name: 'Reenviar' }).click()
@@ -793,7 +814,7 @@ try {
   assert.deepEqual(await problems(ana), [])
   if (shots) await ana.screenshot({ path: join(shots, 'reenviar-todos.png') })
   await forward.getByRole('button', { name: 'Cerrar' }).click()
-  await beto.getByRole('button', { name: /reenvios/ }).click()
+  await beto.getByRole('button', { name: /reenvios/ }).first().click()
   const copy = beto.locator('article', { hasText: 'relleno 59' })
   await copy.getByText('Reenviado de Ana').waitFor()
   if (shots) await beto.screenshot({ path: join(shots, 'reenviado.png') })

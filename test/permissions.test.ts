@@ -115,6 +115,21 @@ test('who is writing is told only to others who can see the chat', async () => {
   for (const ws of [mine, theirs, boss]) ws.close()
 })
 
+test('silencing a channel is personal, and only for channels you can see', async () => {
+  const [theirs, mine] = [await api.socket(outside), await api.socket(inside)]
+  const open = (await me(outside)).channels.find((c) => c.name === 'general')!.id
+  const mute = (cookie: string, id: string, muted: boolean) => api.call(cookie, 'PUT', `/api/channels/${id}/mute`, { muted })
+  assert.equal((await mute(outside, secret, true)).status, 404)
+  assert.equal((await mute(outside, open, true)).status, 200)
+  await until(() => theirs.events.some((e) => e.t === 'channel-muted'))
+  assert.deepEqual((await me(outside)).muted, [open])
+  assert.deepEqual((await me(inside)).muted, [])
+  assert.ok(!mine.events.some((e) => e.t === 'channel-muted')) // Nobody else learns of it.
+  assert.equal((await mute(outside, open, false)).status, 200)
+  assert.deepEqual((await me(outside)).muted, [])
+  for (const ws of [theirs, mine]) ws.close()
+})
+
 test('losing the team closes everything at once; joining it opens it', async () => {
   const ws = await api.socket(inside)
   await api.call(admin, 'PUT', `/api/members/${insideId}/roles`, { roles: [] })

@@ -106,6 +106,7 @@ export const isEmoji = (s: string) => (emojiPattern ??= new RegExp('^\\p{RGI_Emo
 /** `super`: the kind that bursts on everyone's screen. */
 export const reaction = z.object({ emoji: z.string('Reacción no válida.').max(32, 'Reacción no válida.').refine(isEmoji, 'Reacción no válida.'), super: z.boolean().default(false) })
 export const read = z.object({ id: messageId })
+export const mute = z.object({ muted: z.boolean() })
 export const search = z.object({ q: z.string().trim().min(2, 'Escribe al menos 2 letras.').max(100) })
 export const history = z.object({
   before: z.coerce.number().int().positive().optional(),
@@ -234,7 +235,9 @@ export type Theme = keyof typeof THEMES
 export const serverUpdate = named.extend({ photo: z.base64('Imagen no válida.').nullable().optional(),
   theme: z.enum(Object.keys(THEMES) as Theme[], 'Tema no válido.').optional() })
 export interface ServerProfile { name: string; avatar: number; theme: Theme }
-export interface Me { server: ServerProfile; user: User & { twoStep: number; email: string | null; google: boolean }; channels: Channel[]; categories: Category[]; roles: Role[]; positions: Position[]; members: Member[]; maxUpload: number; unread: Record<string, Unread> }
+export interface Me { server: ServerProfile; user: User & { twoStep: number; email: string | null; google: boolean }; channels: Channel[]; categories: Category[]; roles: Role[]; positions: Position[]; members: Member[]; maxUpload: number; unread: Record<string, Unread>
+  /** Channels this person silenced: no sound or notification from them. */
+  muted: string[] }
 /** `muted`, `deaf`, `cameras`, `topics` (each room's status) and `ages` (how long, in ms, each room has had people) only cover rooms you can see. */
 export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; cameras: string[]; topics: Record<string, string>; ages: Record<string, number> }
 export type ServerEvent =
@@ -247,6 +250,7 @@ export type ServerEvent =
   | { t: 'message'; message: Message }
   /** Someone else is writing, or has stopped. */
   | { t: 'typing'; channelId: string; userId: string; typing: boolean }
+  | { t: 'channel-muted'; channelId: string; muted: boolean }
   | { t: 'message-updated'; message: Message }
   | { t: 'message-deleted'; id: number; channelId: string }
   | { t: 'sounds'; sounds: BoardSound[] }
