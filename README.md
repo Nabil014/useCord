@@ -46,7 +46,7 @@ Cada persona tiene su propia base de datos en `data/` y su propio `.env`. Ningun
 
 Variables opcionales: `SHOTS=<carpeta>` guarda capturas, `HEADED=1` muestra el navegador, `GPU=1` intenta usar la tarjeta gráfica en `test:load`.
 
-Las pruebas usan bases de datos temporales y no tocan `data/`. `test:e2e` prueba lo compilado en `dist/`, así que compila antes.
+Las pruebas usan bases de datos temporales y no tocan `data/`. `test:e2e` prueba lo compilado en `dist/`, así que compila antes. No ejecutes `test/push-browser.ts` a la vez que otras pruebas de navegador: en Mac, otro Chrome que se abre borra sus avisos.
 
 ## Arquitectura
 
@@ -198,9 +198,10 @@ Quien está dentro de una sala de voz puede ponerle un estado (`PUT /api/voice/:
 
 ## Avisos
 
-Las menciones y los mensajes privados avisan también con useCord cerrado, mediante Web Push. Cada persona lo activa en cada dispositivo, con «Activar avisos» en la barra lateral o en «Mi cuenta» → «Avisos», donde además puede ocultar el texto del mensaje, enviarse una prueba o desactivarlos. Por defecto el texto se ve, también en la pantalla bloqueada. Las llamadas solo avisan con la página abierta.
+Las menciones, los mensajes privados y las llamadas privadas avisan también con useCord cerrado, mediante Web Push. Cada persona lo activa en cada dispositivo, con «Activar avisos» en la barra lateral o en «Mi cuenta» → «Avisos», donde además puede ocultar el texto del mensaje, enviarse una prueba o desactivarlos. Por defecto el texto se ve, también en la pantalla bloqueada.
 
 - **Quién avisa:** si la página está a la vista, ella misma; si está oculta o cerrada, el servidor. Se decide por dispositivo: tener el portátil abierto no calla el teléfono.
+- **Llamadas:** llega un aviso normal, no una pantalla que suena sin parar. Solo avisa al iniciar la llamada, no al reconectar, y caduca a los 30 segundos. Después lo reemplaza, sin sonar, «Llamada contestada» o, 5 segundos después de colgar, «Llamada perdida».
 - **Dónde llegan:** Android; iPhone y iPad desde iOS 16.4, solo si se añade a la pantalla de inicio (hay que volver a iniciar sesión ahí); y en un ordenador, mientras el navegador siga en segundo plano. Hace falta HTTPS, salvo en `localhost`.
 - **Sesión:** la suscripción se borra con ella: al salir, al cambiar la contraseña desde otro dispositivo, al ser expulsado o al caducar a los 30 días. Después hay que volver a entrar para recibir avisos.
 - **Servicios externos:** los entregan Google, Apple, Mozilla o Microsoft, según el navegador. El contenido va cifrado, pero saben cuándo se avisa a cada dispositivo. El servidor solo llama a esos servicios (`PUSH_HOSTS` en `shared/schema.ts`).

@@ -23,7 +23,7 @@ const subscribe = (cookie: string, endpoint: string, preview = true) =>
 const to = () => sent.map((s) => s.to.split('/').at(-1)).sort()
 
 before(async () => {
-  api = await startApi({ sendPush: async (device, payload, options) => {
+  api = await startApi({ ringGraceMs: 800, sendPush: async (device, payload, options) => {
     generateRequestDetails(device, payload, options) // The library accepts the keys and really encrypts it.
     if (fail) throw Object.assign(new Error('no'), { statusCode: fail })
     sent.push({ ...JSON.parse(payload), to: device.endpoint, ttl: options.TTL })
@@ -123,6 +123,61 @@ test('one browser is one subscription, for whoever is signed in there', async ()
   await api.call(ana, 'DELETE', '/api/members/' + (await me(fede)).user.id)
   await say(ana, general, '@Fede @todos')
   assert.ok(!to().includes('shared'))
+})
+
+test('a private call: rings once, and then says how it ended', async () => {
+  const direct: Channel = (await api.call(ana, 'POST', '/api/direct/' + (await me(beto)).user.id)).data
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  const connect = async (cookie: string, at: string | null = null) => {
+    const ws = await api.socket(cookie)
+    const go = async (channelId: string | null) => {
+      ws.send(JSON.stringify({ t: 'voice', channelId }))
+      const seen = ws.events.length
+      await until(() => ws.events.length > seen)
+    }
+    await go(at)
+    return { go, close: () => ws.close() }
+  }
+  const titles = () => sent.map((s) => s.title)
+  let caller = await connect(ana)
+  await caller.go(direct.id)
+  await caller.go(direct.id) // Muting the microphone reports the room again.
+  assert.deepEqual(sent, [{ title: 'Ana te está llamando', body: 'Pulsa para abrir la conversación.', tag: 'call' + direct.id, channel: direct.id, to: fcm('beto'), ttl: 30 }])
+  // A short cut in the connection is the same call.
+  caller.close()
+  await pause(50)
+  caller = await connect(ana, direct.id)
+  await pause(1000)
+  assert.equal(sent.length, 1)
+  await caller.go(null)
+  await until(() => sent.length === 2)
+  assert.deepEqual(sent[1], { title: 'Llamada perdida de Ana', body: '', tag: 'call' + direct.id, channel: direct.id, quiet: true, to: fcm('beto'), ttl: 86400 })
+  await pause(300)
+  assert.equal(sent.length, 2)
+
+  sent = []
+  await caller.go(direct.id)
+  const callee = await connect(beto)
+  await callee.go(direct.id)
+  assert.deepEqual(titles(), ['Ana te está llamando', 'Llamada contestada'])
+  await caller.go(null)
+  await caller.go(direct.id) // Back into a call that goes on.
+  await callee.go(null)
+  await caller.go(null)
+  await pause(1000)
+  assert.equal(sent.length, 2)
+
+  // Group rooms don't ring, and «No molestar» is respected.
+  sent = []
+  await caller.go((await me(ana)).channels.find((c) => c.type === 'voice')!.id)
+  await api.call(beto, 'PATCH', '/api/me', { name: 'Beto', status: '', availability: 'dnd' })
+  await caller.go(direct.id)
+  await caller.go(null)
+  await pause(1000)
+  assert.deepEqual(sent, [])
+  await api.call(beto, 'PATCH', '/api/me', { name: 'Beto', status: '', availability: 'available' })
+  caller.close()
+  callee.close()
 })
 
 test('the trial notice, and a subscription that no longer exists', async () => {

@@ -5,7 +5,9 @@ import type { openDb } from './db.ts'
 
 export type SendPush = (to: PushSubscription, payload: string, options: RequestOptions) => Promise<unknown>
 /** What `public/sw.js` shows. */
-export interface Notice { title: string; body: string; tag: string; channel?: string }
+export interface Notice { title: string; body: string; tag: string; channel?: string
+  /** Replaces an earlier one without a sound. */
+  quiet?: boolean }
 export interface Device { endpoint: string; p256dh: string; auth: string }
 
 export function createPush(db: ReturnType<typeof openDb>, contact: string, deliver: SendPush = sendNotification) {

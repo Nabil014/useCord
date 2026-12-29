@@ -226,6 +226,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
       if (document.hidden || !reading) return
       setUnread((u) => (u[reading] ? { ...u, [reading]: { count: 0, mentions: 0 } } : u))
       clearNotices(reading)
+      clearNotices('call' + reading)
     }
     seen()
     document.addEventListener('visibilitychange', seen)
@@ -264,6 +265,8 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   useEffect(() => { setIgnored((list) => list.filter((id) => channels.some((c) => c.id === id && presence.voice[c.peer!] === id))) }, [presence])
   useEffect(() => {
     if (!ringing || quiet.current || !document.hidden) return
+    // The server sends it; here it only has to go when the call does.
+    if (isSubscribed()) return () => { clearNotices('call' + ringing.id) }
     return notify(user.id, `${ringing.name} te está llamando`, '', 'call' + ringing.id, ringing.id, () => {})
   }, [ringing?.id])
   useEffect(() => {
