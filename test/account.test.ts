@@ -1,5 +1,6 @@
 // Profiles, passwords, two-step verification and the administrators' log.
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import type { LogEntry, Me } from '../shared/schema.ts'
 import { codeAt, stepOf, verify } from '../server/totp.ts'
@@ -74,6 +75,19 @@ test('profile: name, status and a photo that really is one', async () => {
   assert.equal((await api.call(beto, 'GET', '/api/me')).data.members.find((m: { name: string }) => m.name === 'Beto').availability, 'dnd')
 })
 
+test('profile: animated photos are separate from banners and keep their own size limit', async () => {
+  const put = (data: Buffer) => api.call(beto, 'PUT', '/api/me/avatar', data, { 'content-type': 'image/gif' })
+  const gif = await readFile('public/banners/abisal.gif')
+  assert.equal((await put(gif)).status, 200)
+  assert.equal((await put(Buffer.from('GIF89a'))).status, 400)
+  assert.equal((await put(Buffer.concat([gif, Buffer.alloc(5 * 1048576)]))).status, 413)
+  assert.equal((await put(await readFile('public/banners/neon.webp'))).status, 200)
+  const shown = (await me(admin)).members.find(m => m.id === betoId)!
+  assert.deepEqual([shown.avatar, shown.banner], [2, 0])
+  await api.call(beto, 'DELETE', '/api/me/avatar')
+  assert.equal((await api.call(admin, 'GET', `/api/avatars/${betoId}`)).status, 404)
+})
+
 test('profile: a banner and two colors', async () => {
   const shown = async () => (await me(admin)).members.find((m) => m.id === betoId)!
   const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3])
@@ -82,7 +96,6 @@ test('profile: a banner and two colors', async () => {
   assert.equal((await put(Buffer.alloc(10_500_000))).status, 413)
   assert.equal((await shown()).banner, 0)
   assert.equal((await put(Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(2_000_000)]))).status, 200) // Animated ones weigh more.
-  assert.equal((await api.call(beto, 'PUT', '/api/me/avatar', Buffer.from('GIF89a'), { 'content-type': 'image/gif' })).status, 400)
   assert.equal((await put(png)).status, 200)
   assert.ok((await shown()).banner > 0)
   const got = await api.call(admin, 'GET', `/api/banners/${betoId}`)

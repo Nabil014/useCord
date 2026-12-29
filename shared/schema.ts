@@ -26,6 +26,16 @@ export const profile = z.object({ name, status: z.string().trim().max(80, 'El es
 const color = z.string().regex(/^#[0-9a-f]{6}$/i, 'Color no válido.')
 /** An animated banner is kept whole, so it weighs more than a crop. */
 export const MAX_BANNER_MB = 10
+export const MAX_ANIMATED_AVATAR_MB = 5
+/** Keep GIFs and WebPs with the animation flag intact. */
+export function animatedImage(head: Uint8Array) {
+  const text = String.fromCharCode(...head.subarray(0, 21))
+  return /^(GIF87a|GIF89a)/.test(text) || (text.startsWith('RIFF') && text.slice(8, 16) === 'WEBPVP8X' && !!(head[20]! & 2))
+}
+export const avatarImage = z.instanceof(Uint8Array).refine(data => {
+  const gif = String.fromCharCode(...data.subarray(0, 3)) === 'GIF'
+  return !gif || (animatedImage(data) && data.length >= 29 && data.includes(0x2c, 13) && data.at(-1) === 0x3b)
+}, 'El GIF está incompleto.')
 /** The two colors of your profile card. */
 export const profileColors = z.object({ color, accent: color })
 /** How your name is drawn on your profile card, and what surrounds your photo there. */

@@ -84,6 +84,7 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 
 ## Etapa 5. Cuentas y acabado
 - [x] 24. Perfil: foto con recorte y zoom, nombre y estado
+- [x] Foto de perfil animada en GIF o WebP, con vista previa y movimiento reducido
 - [x] Banner y dos colores en la tarjeta de perfil
 - [x] Editor de perfil con vista previa, once banners, estilo del nombre, marco de la foto y perfil completo
 - [x] Temas del servidor: seis propios con su banner y seis de VS Code

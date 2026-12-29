@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AVAILABILITY, FRAMES, LETTERINGS, MAX_BANNER_MB } from '../shared/schema.ts'
 import type { Frame, Lettering, Member } from '../shared/schema.ts'
-import { CropPhoto, fromCanvas, sendImage, usePhotoCrop } from './Account.tsx'
+import { CropPhoto, fromCanvas, moves, sendImage, usePhotoCrop } from './Account.tsx'
 import { Dialog } from './Admin.tsx'
 import { api, messageOf } from './api.ts'
 import { SAMPLE_BANNERS } from './banners.ts'
@@ -17,13 +17,6 @@ type Draft = Partial<Look> & { banner?: string } // An empty banner removes it.
 const keys = <T extends string>(o: Record<T, unknown>) => Object.keys(o) as T[]
 const any = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!
 const pathOf = (file: string) => '/banners/' + file
-
-/** A GIF, or a WebP whose header says it moves. */
-async function moves(file: Blob) {
-  const head = new Uint8Array(await file.slice(0, 21).arrayBuffer())
-  const text = String.fromCharCode(...head)
-  return text.startsWith('GIF8') || (text.startsWith('RIFF') && text.slice(8, 16) === 'WEBPVP8X' && !!(head[20]! & 2))
-}
 
 /** The two colors that stand out in an image: its strongest hue, and the strongest one that is clearly another. */
 async function colorsOf(src: string): Promise<{ color: string; accent: string }> {

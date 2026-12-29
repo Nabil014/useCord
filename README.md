@@ -206,7 +206,9 @@ En «Mi cuenta» → «Verificación en dos pasos» pulsa «Configurar» y confi
 
 ### Perfil
 
-Pulsa tu foto en «Mi perfil» para cambiarla. En «Mi cuenta» también puedes ajustar la actual o quitarla. Arrastra la imagen o usa las flechas y ajusta el zoom en la vista circular. «Guardar» sube solo el recorte y «Cancelar» conserva la foto anterior.
+Pulsa tu foto en «Mi perfil» para cambiarla. En «Mi cuenta» también puedes ajustar la actual o quitarla. Para una foto fija, arrastra la imagen o usa las flechas y ajusta el zoom en la vista circular. «Guardar» sube solo el recorte y «Cancelar» conserva la foto anterior.
+
+Para una **foto animada**, elige un GIF o WebP animado de hasta 5 MB. Revisa la vista previa circular y pulsa «Guardar». Se sube el archivo completo y se muestra centrado, sin zoom ni ajuste manual. Quien haya activado la opción de reducir movimiento en su sistema verá solo el primer fotograma.
 
 «Personalizar perfil», en «Mi cuenta» y en «Mi perfil», abre el editor de tu tarjeta. A la izquierda se ve como la verá el equipo; nada cambia hasta pulsar «Guardar perfil». Puedes elegir:
 

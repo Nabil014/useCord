@@ -514,8 +514,11 @@ export async function createApp(options: Options) {
     sendLayout() // Private conversations are named after the other person.
     res.json({ ok: true })
   })
-  api.put('/me/avatar', express.raw({ type: () => true, limit: '1mb' }), async (req, res) => {
-    need(Buffer.isBuffer(req.body) && imageType(req.body), 400, 'La foto tiene que ser PNG, JPEG o WebP.')
+  api.put('/me/avatar', express.raw({ type: () => true, limit: input.MAX_ANIMATED_AVATAR_MB * 1048576 }), async (req, res) => {
+    const data = parse(input.avatarImage, req.body)
+    const animated = input.animatedImage(data)
+    need(animated || data.length <= 1048576, 413, 'La foto fija admite hasta 1 MB.')
+    need(animated || imageType(req.body), 400, 'La foto tiene que ser GIF, PNG, JPEG o WebP.')
     await writeFile(join(avatarDir, req.user.id), req.body)
     run('UPDATE users SET avatar = avatar + 1 WHERE id = ?', req.user.id)
     membersChanged()
@@ -529,7 +532,7 @@ export async function createApp(options: Options) {
   })
   api.get('/avatars/:id', (req, res, next) => {
     const { id } = parse(input.byId, req.params)
-    res.set({ 'Cache-Control': 'private, max-age=60', 'Content-Type': 'application/octet-stream' })
+    res.set({ 'Cache-Control': 'private, no-cache', 'Content-Type': 'application/octet-stream' })
     res.sendFile(id, { root: avatarDir }, (err) => err && next(new HttpError(404, 'No hay foto.')))
   })
   // Beside the photos, so the backups already include them.
