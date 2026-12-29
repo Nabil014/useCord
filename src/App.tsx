@@ -4,6 +4,7 @@ import type { Category, Channel, ClientEvent, Me, Member, Presence, ServerEvent,
 import { AccountDialog, LogDialog, ServerDialog } from './Account.tsx'
 import { Dialog, leads, TeamMemberDialog, CategoryDialog, ChannelDialog, MemberDialog, TeamsDialog } from './Admin.tsx'
 import { api, ApiError, messageOf } from './api.ts'
+import { clearDrafts } from './drafts.ts'
 import { Call } from './Call.tsx'
 import { Chat } from './Chat.tsx'
 import { IncomingCall } from './IncomingCall.tsx'
@@ -48,13 +49,13 @@ export function App() {
   const [failed, setFailed] = useState('')
   const load = useCallback(() => {
     setFailed('')
-    api<Me>('/me').then(setMe, (e) => (e instanceof ApiError && e.status === 401 ? setMe(null) : setFailed(messageOf(e))))
+    api<Me>('/me').then(setMe, (e) => (e instanceof ApiError && e.status === 401 ? (clearDrafts(), setMe(null)) : setFailed(messageOf(e))))
   }, [])
   useEffect(load, [load])
   if (failed) return <main className="failed"><div><Logo size={56} /><p>{failed}</p><button className="primary" onClick={load}>Reintentar</button></div></main>
   if (me === undefined) return null
   if (!me) return <Login onDone={load} />
-  return <Home key={me.user.id} initial={me} onSignedOut={() => setMe(null)} />
+  return <Home key={me.user.id} initial={me} onSignedOut={() => { clearDrafts(); setMe(null) }} />
 }
 
 /** The chat that a notice opened, once: `/?canal=…`, from `public/sw.js`. */

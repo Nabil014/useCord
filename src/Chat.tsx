@@ -3,6 +3,7 @@ import { openBlock } from '../shared/code.ts'
 import type { Channel, Member, Message, User } from '../shared/schema.ts'
 import { api, messageOf, size, upload } from './api.ts'
 import type { AppEvent, Subscribe } from './App.tsx'
+import { joined, onReturn, readDraft, saveDraft, sending as holdDraft } from './drafts.ts'
 import { Forward } from './Forward.tsx'
 import { Icon } from './Icon.tsx'
 import { MessageView } from './Message.tsx'
@@ -30,7 +31,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
   const [messages, setMessages] = useState<Message[] | null>(null)
   const [pins, setPins] = useState<Message[]>([])
   const [more, setMore] = useState(false)
-  const [text, setText] = useState('')
+  const [text, setText] = useState(() => readDraft(user.id, channel.id))
   const [file, setFile] = useState<File | null>(null)
   const [sending, setSending] = useState<File | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
@@ -38,6 +39,9 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
   const chosen = useRef(file)
   chosen.current = file
   const box = useRef<HTMLDivElement>(null), atEnd = useRef(true), keep = useRef<number | null>(null), picker = useRef<HTMLInputElement>(null)
+
+  useEffect(() => saveDraft(user.id, channel.id, text), [text])
+  useEffect(() => onReturn(user.id, channel.id, (failed) => setText((next) => joined(failed, next))), [channel.id])
 
   const path = `/channels/${channel.id}/messages`
   /** The latest ones, or a given message with what came before and after it. */
@@ -130,6 +134,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
     if (progress !== null || note?.over || (!text.trim() && !file)) return
     setError('')
     setProgress(0)
+    const giveBack = holdDraft(user.id, channel.id, text)
     // Empty the box right away, so what is written or attached meanwhile belongs to the next message.
     setText('')
     setFile(null)
@@ -141,7 +146,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
       atEnd.current = true
     } catch (err) {
       // Give it back. There is room for one file only, so a newer one stays and the old one is named.
-      setText((next) => [text, next].filter(Boolean).join('\n'))
+      giveBack()
       setError(messageOf(err) + (file && chosen.current ? ` Vuelve a adjuntar ${file.name}.` : ''))
       setFile((next) => next ?? file)
     }
