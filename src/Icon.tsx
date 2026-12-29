@@ -1,5 +1,7 @@
 // Decorative line icons: the button around them carries the name.
 const paths = {
+  bell: <><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2.5h-15zM10 21h4"/></>,
+  bellOff: <><path d="M4 4l16 16M8 6.7A6 6 0 0 1 18 11v3M6 11v5l-1.5 2.5h12M10 21h4"/></>,
   chat: <><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5z"/></>,
   hash: <><path d="M5 9h15M4 15h15M10 4 8 20M16 4l-2 16"/></>,
   voice: <><path d="M11 5 6.5 9H3v6h3.5L11 19zM15 9a4.5 4.5 0 0 1 0 6M18 6a9 9 0 0 1 0 12"/></>,

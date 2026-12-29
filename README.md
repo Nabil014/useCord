@@ -158,6 +158,10 @@ Cada canal, sala de voz y mensaje privado tiene una pizarra compartida, hecha co
 
 Un mensaje admite hasta 20 000 caracteres (`MAX_MESSAGE` en `shared/schema.ts`). Cerca del límite se ve cuántos quedan; si te pasas, el texto pegado no se corta, pero no se puede enviar hasta acortarlo. Los de más de 4000 se muestran plegados, con «Ver mensaje completo». Al llegar desde el buscador se abren solos.
 
+## Silenciar un canal
+
+La campana junto a cada canal (aparece al pasar el puntero; en el teléfono, en el canal abierto) apaga sus sonidos y notificaciones, también con la app cerrada, aunque te mencionen. La elección es personal y vale en todos tus dispositivos. El canal se ve apagado y con la campana tachada, y sigue contando lo no leído; pulsa otra vez para volver a avisar.
+
 ## «Está escribiendo»
 
 Mientras alguien escribe en un canal, chat de sala o mensaje privado, los demás ven «Ana está escribiendo…» sobre la caja. Desaparece al enviar, al vaciar la caja, al salir del chat o tras unos segundos sin teclear. Se avisa como mucho una vez cada 3 segundos, solo a quien ve el chat, y no se guarda (`src/typing.ts`).

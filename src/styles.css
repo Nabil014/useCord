@@ -177,6 +177,12 @@ main > .notice { margin: 10px 16px 0; }
 .channel:hover { background: var(--raised); }
 .channel.active { background: var(--high); }
 .channel.active > button:first-child, .channel > button:has(.badge) { color: var(--text); font-weight: 600; }
+/* Silenced: it still counts what you haven't read, without calling for attention. */
+.channel.silenced:not(.active) > button:first-child { color: var(--dim); font-weight: 500; }
+.channel.silenced .badge, .channel.silenced .badge.quiet { background: var(--high); color: var(--dim); }
+.channel.silenced::before { display: none; }
+/* Without a pointer the row actions are always in sight: one bell per channel would crowd them. */
+@media (hover: none) { .channel:not(.active) .bell.remove { display: none; } }
 .channel:has(.badge)::before { content: ""; position: absolute; left: -8px; width: 4px; height: 8px; border-radius: 0 4px 4px 0; background: #fff; }
 .channel .name, .inside .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .channel-end { display: flex; align-items: center; }

@@ -40,7 +40,10 @@ interface Props {
   categories: Category[]; channels: Channel[]; admin: boolean; current: string | undefined; callId: string | null
   unread: Record<string, Unread>
   /** Who is writing, by channel, said in words. */
-  writing: Record<string, string>; inside: (channelId: string) => Member[]
+  writing: Record<string, string>
+  /** Channels you silenced. */
+  silenced: string[]; onMute: (c: Channel) => void
+  inside: (channelId: string) => Member[]
   /** By person, only for the room you are in. */
   live: Record<string, Live>
   /** Microphone or sound off, or camera on, in any room you can see. */
@@ -53,7 +56,7 @@ interface Props {
   onEditCategory: (g: Category) => void; onLayout: (layout: Layout) => void
 }
 
-export function Sidebar({ categories, channels, admin, current, callId, unread, writing, inside, live, muted, deaf, cameras, topics, since, onTopic, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
+export function Sidebar({ categories, channels, admin, current, callId, unread, writing, silenced, onMute, inside, live, muted, deaf, cameras, topics, since, onTopic, onOpen, onChat, onEdit, onAdd, onEditCategory, onLayout }: Props) {
   const show = useContext(ShowProfile)
   const [closed, setClosed] = useState(closedBefore)
   const toggle = (id: string) => setClosed((list) => {
@@ -76,9 +79,10 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
 
   const row = (c: Channel, siblings: Channel[], i: number) => {
     const here = c.type === 'voice' ? inside(c.id) : []
+    const quiet = silenced.includes(c.id)
     return (
       <li key={c.id} {...drag('channel', c.id)} {...drop((id) => { if (id && id !== c.id) onLayout(moveChannel(categories, channels, id, c.categoryId, c.id)) })}>
-        <div className={'channel' + (current === c.id ? ' active' : '')}>
+        <div className={'channel' + (current === c.id ? ' active' : '') + (quiet ? ' silenced' : '')}>
           <button onClick={() => onOpen(c)} aria-current={current === c.id ? 'page' : undefined}
             aria-keyshortcuts={admin ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
             onKeyDown={(e) => { // Reordering without a mouse.
@@ -96,6 +100,8 @@ export function Sidebar({ categories, channels, admin, current, callId, unread, 
           <div className="channel-end">
             {c.type === 'voice' && since[c.id] !== undefined && <RoomClock since={since[c.id]!} />}
             <div className="channel-actions">
+              <button className={'icon bell' + (quiet ? '' : ' remove')} aria-label={`Silenciar avisos de ${c.name}`} aria-pressed={quiet}
+                title={quiet ? 'Silenciado: pulsa para volver a avisar' : 'Silenciar avisos'} onClick={() => onMute(c)}><Icon name={quiet ? 'bellOff' : 'bell'} size={16} /></button>
               {c.type === 'voice' && <button className="icon remove peek" aria-label={`Abrir chat de ${c.name}`} title="Abrir chat" onClick={() => onChat(c)}><Icon name="chat" size={16} /></button>}
               {(admin || c.manage) && <button className="icon remove" aria-label={`Editar ${c.name}`} onClick={() => onEdit(c)}><Icon name="edit" size={16} /></button>}
             </div>

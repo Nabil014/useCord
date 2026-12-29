@@ -118,6 +118,10 @@ export const migrations: string[] = [
      endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, preview INTEGER NOT NULL);`,
   // 17. Forwarded messages: who wrote the original.
   `ALTER TABLE messages ADD COLUMN forwarded_from TEXT REFERENCES users(id);`,
+  // 18. Channels each person has silenced.
+  `CREATE TABLE muted_channels (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE, PRIMARY KEY (user_id, channel_id));`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

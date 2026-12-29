@@ -72,6 +72,21 @@ test('«No molestar» silences them', async () => {
   assert.deepEqual(to(), ['beto'])
 })
 
+test('a silenced channel sends nothing, the others still do', async () => {
+  const mute = (muted: boolean) => api.call(beto, 'PUT', `/api/channels/${general}/mute`, { muted })
+  assert.equal((await mute(true)).status, 200)
+  await say(ana, general, '@todos')
+  assert.deepEqual(to(), ['caro'])
+  sent = []
+  const direct: Channel = (await api.call(ana, 'POST', '/api/direct/' + (await me(beto)).user.id)).data
+  await say(ana, direct.id, 'en privado')
+  assert.deepEqual(to(), ['beto'])
+  sent = []
+  await mute(false)
+  await say(ana, general, '@Beto')
+  assert.deepEqual(to(), ['beto'])
+})
+
 test('a device with the page on screen shows its own; the others still get it', async () => {
   const { data } = await api.call(ana, 'POST', '/api/invites', { uses: 1 })
   const email = 'dora@example.com', password = 'password3'

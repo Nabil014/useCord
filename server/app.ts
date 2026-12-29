@@ -224,6 +224,8 @@ export async function createApp(options: Options) {
     return Object.fromEntries(rows.map(({ channel, count, mentions }) => [channel, { count, mentions }]))
   }
 
+  const mutedBy = (userId: string) => all<{ id: string }>('SELECT channel_id id FROM muted_channels WHERE user_id = ?', userId).map((r) => r.id)
+
   // ---- realtime ----
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 })
   const clients = () => wss.clients as Set<Client>
@@ -273,9 +275,10 @@ export async function createApp(options: Options) {
     const devices = all<Device & { user: string; session: string; preview: number }>(
       `SELECT p.endpoint, p.p256dh, p.auth, p.preview, p.session, u.id user FROM push_subscriptions p
       JOIN sessions s ON s.hash = p.session AND s.expires > ? JOIN users u ON u.id = s.user_id
-      WHERE u.id != ? AND u.availability != 'dnd' AND (EXISTS (SELECT 1 FROM mentions x WHERE x.message_id = ? AND x.user_id = u.id)
+      WHERE u.id != ? AND u.availability != 'dnd'
+        AND NOT EXISTS (SELECT 1 FROM muted_channels mc WHERE mc.user_id = u.id AND mc.channel_id = ?) AND (EXISTS (SELECT 1 FROM mentions x WHERE x.message_id = ? AND x.user_id = u.id)
         OR EXISTS (SELECT 1 FROM channel_members cm JOIN channels c ON c.id = cm.channel_id AND c.direct = 1 WHERE c.id = ? AND cm.user_id = u.id))`,
-      Date.now(), userId, id, channelId)
+      Date.now(), userId, channelId, id, channelId)
     for (const device of devices) {
       const channel = channelFor(device.user, channelId)
       if (!channel || [...clients()].some((ws) => ws.readyState === 1 && ws.visible && ws.session === device.session)) continue
@@ -511,7 +514,7 @@ export async function createApp(options: Options) {
     const { id, name, admin } = req.user
     const { twoStep, email, google } = one<{ twoStep: number; email: string | null; google: number }>(
       'SELECT totp IS NOT NULL twoStep, email, google_sub IS NOT NULL google FROM users WHERE id = ?', id)!
-    res.json({ server: serverProfile(), user: { id, name, admin, twoStep, email, google: !!google }, ...layoutFor(id), roles: roles(), positions: positions(), members: members(), unread: unreadFor(id), maxUpload })
+    res.json({ server: serverProfile(), user: { id, name, admin, twoStep, email, google: !!google }, ...layoutFor(id), roles: roles(), positions: positions(), members: members(), unread: unreadFor(id), muted: mutedBy(id), maxUpload })
   })
 
   // Notices with the app closed. The subscription belongs to the session, so signing out or being removed ends them.
@@ -1066,6 +1069,14 @@ export async function createApp(options: Options) {
     const channel = visible(req.user.id, parse(input.byId, req.params).id)
     run(`INSERT INTO reads VALUES (?,?,?) ON CONFLICT (user_id, channel_id) DO UPDATE SET last_id = max(last_id, excluded.last_id)`,
       req.user.id, channel.id, parse(input.read, req.body).id)
+    res.json({ ok: true })
+  })
+  api.put('/channels/:id/mute', json, (req, res) => {
+    const channel = visible(req.user.id, parse(input.byId, req.params).id)
+    const { muted } = parse(input.mute, req.body)
+    run(muted ? 'INSERT OR IGNORE INTO muted_channels VALUES (?,?)' : 'DELETE FROM muted_channels WHERE user_id = ? AND channel_id = ?', req.user.id, channel.id)
+    // To their other devices too.
+    for (const ws of clients()) if (ws.userId === req.user.id) send(ws, { t: 'channel-muted', channelId: channel.id, muted })
     res.json({ ok: true })
   })
   /** Who can be mentioned here. */
