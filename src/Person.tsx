@@ -50,17 +50,25 @@ export function Banner({ member, src = bannerOf(member) }: { member: Member; src
 /** Small images are pixel art: enlarged without blurring. */
 const pixels = (width: number) => (width < 480 ? 'pixels' : '')
 /** A decorative image that may be animated. */
-export function Moving({ src, still }: { src: string; still?: boolean }) {
-  return still || matchMedia('(prefers-reduced-motion: reduce)').matches ? <Still src={src} /> : <img src={src} alt="" onLoad={(e) => { e.currentTarget.className = pixels(e.currentTarget.naturalWidth) }} />
+export function Moving({ src, still, avatar = false }: { src: string; still?: boolean; avatar?: boolean }) {
+  if (still || matchMedia('(prefers-reduced-motion: reduce)').matches) return <Still src={src} avatar={avatar} />
+  if (avatar) return <img src={src} alt="" />
+  return <img src={src} alt="" onLoad={(e) => { e.currentTarget.className = pixels(e.currentTarget.naturalWidth) }} />
 }
 /** The first frame only, for those who ask their system for less motion. */
-function Still({ src }: { src: string }) {
+function Still({ src, avatar }: { src: string; avatar: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const image = new Image()
     image.onload = () => {
       const canvas = ref.current
       if (!canvas) return
+      if (avatar) {
+        const w = image.naturalWidth, h = image.naturalHeight, side = Math.min(w, h)
+        canvas.width = canvas.height = Math.min(256, side)
+        canvas.getContext('2d')!.drawImage(image, (w - side) / 2, (h - side) / 2, side, side, 0, 0, canvas.width, canvas.height)
+        return
+      }
       canvas.width = image.naturalWidth
       canvas.height = image.naturalHeight
       canvas.className = pixels(image.naturalWidth)
@@ -68,14 +76,14 @@ function Still({ src }: { src: string }) {
     }
     image.src = src
     return () => { image.onload = null }
-  }, [src])
+  }, [src, avatar])
   return <canvas ref={ref} />
 }
 const initial = (name: string) => (name[0] ?? '?').toUpperCase()
 
 export function Avatar({ id, name, online }: { id: string; name: string; online?: boolean }) {
   return <span className={'avatar' + (online ? ' online ' + (states.get(id) ?? '') : '')} style={personStyle(id)} aria-hidden="true">
-    {photos.get(id) ? <img src={`/api/avatars/${id}?v=${photos.get(id)}`} alt="" /> : initial(name)}
+    {photos.get(id) ? <Moving src={`/api/avatars/${id}?v=${photos.get(id)}`} avatar /> : initial(name)}
   </span>
 }
 

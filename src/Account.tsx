@@ -1,14 +1,14 @@
 // Your profile and the security of your account, and the administrators' log.
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AVAILABILITY, type Me, type ServerProfile, type Theme, type LogEntry, type Member } from '../shared/schema.ts'
+import { animatedImage, AVAILABILITY, MAX_ANIMATED_AVATAR_MB, type Me, type ServerProfile, type Theme, type LogEntry, type Member } from '../shared/schema.ts'
 import { GoogleButton } from './GoogleButton.tsx'
 import { Dialog } from './Admin.tsx'
 import { api, messageOf } from './api.ts'
 import { time } from './Message.tsx'
 import { Icon } from './Icon.tsx'
 import { Password } from './Password.tsx'
-import { Identity, themeOf } from './Person.tsx'
+import { Identity, Moving, themeOf } from './Person.tsx'
 import { ThemePicker } from './Theme.tsx'
 import { play, setSounds, soundsOn } from './sounds.ts'
 
@@ -99,7 +99,13 @@ export function CropPhoto({ image, canvas, round = false, width = 256, height = 
   )
 }
 
-export function usePhotoCrop(current: string) {
+export async function moves(file: Blob) {
+  return animatedImage(new Uint8Array(await file.slice(0, 21).arrayBuffer()))
+}
+
+export function usePhotoCrop(current: string, preserveAnimation = false) {
+  const [animation, setAnimation] = useState<{ file: Blob; url: string } | null>(null)
+  useEffect(() => () => { if (animation) URL.revokeObjectURL(animation.url) }, [animation])
   const [photo, setPhoto] = useState<ImageBitmap | null>()
   const [error, setError] = useState('')
   const [reading, setReading] = useState(false)
@@ -111,12 +117,20 @@ export function usePhotoCrop(current: string) {
     setError('')
     try {
       const source = file ?? await (await fetch(current)).blob()
+      if (preserveAnimation && await moves(source)) {
+        if (!file) return setError('La foto animada se muestra centrada y no se puede ajustar.')
+        if (file.size > MAX_ANIMATED_AVATAR_MB * 1048576) return setError(`La foto animada admite hasta ${MAX_ANIMATED_AVATAR_MB} MB.`)
+        const frame = await createImageBitmap(file)
+        frame.close()
+        setAnimation({ file, url: URL.createObjectURL(file) })
+        return
+      }
       setPhoto(await createImageBitmap(source))
       setVersion(v => v + 1)
     } catch { setError('No se pudo leer la imagen. Elige otra foto.') }
     finally { setReading(false) }
   }
-  return { photo, setPhoto, canvas, version, error, setError, reading, choose }
+  return { animation, setAnimation, photo, setPhoto, canvas, version, error, setError, reading, choose }
 }
 
 /** Picking a theme shows it on the whole page; it only stays if it is saved. */
@@ -159,11 +173,16 @@ export const fromCanvas = (canvas: HTMLCanvasElement) => new Promise<Blob>((done
 /** Changing your photo. `parts` goes anywhere in the page: the file field and the crop dialog. */
 export function usePhoto(me: Member) {
   const picker = useRef<HTMLInputElement>(null)
-  const { photo, setPhoto, canvas, error, setError, reading, choose } = usePhotoCrop(`/api/avatars/${me.id}?v=${me.avatar}`)
+  const { animation, setAnimation, photo, setPhoto, canvas, error, setError, reading, choose } = usePhotoCrop(`/api/avatars/${me.id}?v=${me.avatar}`, true)
   const parts = <>
-    <input type="file" hidden ref={picker} accept="image/png,image/jpeg,image/webp" aria-label="Foto de perfil"
+    <input type="file" hidden ref={picker} accept="image/gif,image/png,image/jpeg,image/webp" aria-label="Foto de perfil"
       onChange={(e) => { const f = e.target.files?.[0]; if (f) choose(f); e.target.value = '' }} />
     {error && <p className="error" role="alert">{error}</p>}
+    {animation && createPortal(
+      <Dialog title="Foto de perfil animada" onClose={() => setAnimation(null)} onSave={() => sendImage(animation.file, '/me/avatar')}>
+        <div className="animated-photo"><Moving src={animation.url} avatar /></div>
+        <small>Se guardará el archivo completo. La foto se verá centrada, sin recorte manual ni zoom.</small>
+      </Dialog>, document.body)}
     {photo && createPortal(
       <Dialog title="Ajustar foto de perfil" onClose={() => setPhoto(null)} onSave={async () => sendImage(await fromCanvas(canvas.current!), '/me/avatar')}>
         <CropPhoto image={photo} canvas={canvas} round />
