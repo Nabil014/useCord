@@ -130,7 +130,9 @@ Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, *
 
 - **Vista previa:** se abre al encender la cámara, o desde la flecha junto a su botón («Vista previa de la cámara»). Deja elegir cámara y fondo (sin desenfoque, suave o fuerte), y nada se envía hasta confirmar.
 - **Desenfocar el fondo:** en la vista previa o en el menú de la flecha; se recuerda en ese navegador. Se procesa en el equipo de cada persona (`src/blur.ts`), y el motor y el modelo (`public/mediapipe/`) salen de nuestro servidor, no de un CDN. Si el navegador no lo soporta, la opción no aparece. Si falla al encender la cámara, la cámara no se publica.
-- **Foco:** pulsa una cámara para verla en grande, también por encima de una pantalla compartida. Solo cambia tu vista; pulsa otra vez para volver.
+- **Cuadrícula y foco:** la cuadrícula muestra a las personas y las pantallas compartidas. Pulsa un recuadro para verlo en grande, tenga o no la cámara encendida; los demás quedan en una tira. Cuando alguien comparte pantalla, aparece como un recuadro más; no pasa al foco sola. Para volver, pulsa otra vez lo que tienes en foco (salvo en pantalla completa) o «Ver cuadrícula». Solo cambia tu vista.
+- **Qué se descarga:** en la cuadrícula, las cámaras y pantallas de esa página. Con algo en foco, las demás pantallas solo muestran su nombre. Se oye una sola pantalla: la última que enfocaste.
+- **Pausa en la cuadrícula:** a los 30 segundos, la pantalla de otra persona se congela en su última imagen, oscurecida, con «En pausa · Pulsa para ver», y deja de descargarse; el audio sigue. Pulsarla la abre en grande y en vivo, y al volver a la cuadrícula empiezan otros 30 segundos. Tu propia pantalla y la que tengas en foco no se pausan.
 - La lista de canales muestra quién tiene la cámara encendida.
 
 ## Chat de las salas
@@ -182,7 +184,7 @@ Cada persona puede poner un sonido por segundo. El volumen del panel es solo par
 
 Antes de entrar a una sala o llamada privada, usa el micrófono o los auriculares junto a tu perfil. El rojo indica qué está apagado. La elección se conserva hasta que la cambies o recargues la página. Los controles dentro de la llamada solo afectan a esa llamada.
 
-Mientras estás en una llamada, la barra lateral muestra siempre un panel con la sala, cámara, pantalla, «Sonidos», dispositivos y salir. El micrófono y los auriculares siguen junto a tu perfil. En la vista principal de la llamada, el texto «N en la sala» abre la lista de personas, con su volumen y la moderación. En una sala de voz, en el ordenador, la barra superior y los controles solo se ven con el puntero encima, al usar el teclado o con un menú abierto. Bajo tu nombre se lee en qué sala estás; al pasar el puntero, tu nombre de usuario. `Call.tsx` dibuja ahí esos controles con portales, así que muchos botones están dos veces: en las pruebas, búscalos dentro de `main` o de la barra.
+Mientras estás en una llamada, la barra lateral muestra siempre un panel con la sala, cámara, pantalla, «Sonidos», dispositivos y salir. El micrófono y los auriculares siguen junto a tu perfil. En la vista principal de la llamada, el botón «Personas» abre la lista de personas, con su volumen y la moderación. En una sala de voz, en el ordenador, la barra superior y los controles solo se ven con el puntero encima, al usar el teclado o con un menú abierto. Bajo tu nombre se lee en qué sala estás; al pasar el puntero, tu nombre de usuario. `Call.tsx` dibuja ahí esos controles con portales, así que muchos botones están dos veces: en las pruebas, búscalos dentro de `main` o de la barra.
 
 La lista de canales muestra quién tiene el micrófono o el sonido apagado, también a quien no está en la sala (y puede verla). «Ensordecer» apaga además el micrófono. Cada app informa de su estado por el WebSocket. Con pulsar para hablar no se cuenta como silenciado.
 

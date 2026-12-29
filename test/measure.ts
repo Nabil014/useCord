@@ -9,7 +9,7 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
 import { chromium, type Page } from 'playwright-core'
 import { FILM, fullScreenFilm } from './film.ts'
-import { playing, start } from './harness.ts'
+import { inRoom, playing, start } from './harness.ts'
 import { machine, memory, processes } from './processes.ts'
 
 process.env.HEADED ??= '1' // Without a window Chrome draws and encodes differently.
@@ -116,7 +116,7 @@ try {
       await ana.getByRole('main').getByRole('button', { name: 'Encender cámara' }).click()
       await ana.getByRole('button', { name: 'Activar cámara' }).click()
       cameras(room, n)
-      await ana.getByText(`${n + 1} en la sala`).waitFor({ timeout: 45_000 })
+      await inRoom(ana, n + 1, 45_000)
       await ana.waitForFunction((count) => {
         const v = [...document.querySelectorAll<HTMLVideoElement>('.tile video')]
         return v.length === count && v.every((e) => e.videoWidth > 0 && !e.paused)
@@ -154,6 +154,7 @@ try {
       }
       await content?.bringToFront()
       const closeFilm = REAL ? await fullScreenFilm() : undefined
+      await beto.getByRole('button', { name: 'Enfocar la pantalla de Ana' }).click()
       await playing(beto, '.stage video')
       await sample(`compartiendo ${label}`, async () => {
         const show = (l: Awaited<ReturnType<typeof streams>>) => l.map((s) => `${s.w}×${s.h} ${Math.round(s.fps)} fps [${s.codec}]${s.limit && s.limit !== 'none' ? ` limitado por ${s.limit}` : ''}`).join(' + ')

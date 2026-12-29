@@ -17,7 +17,7 @@
     "dev:web": "vite",
     "tailscale": "vite build && node --env-file=.env scripts/tailscale.ts",
     "test": "node --test test/*.test.ts",
-    "test:e2e": "node --env-file=.env test/e2e.ts && node --env-file=.env test/google-browser.ts && node --env-file=.env test/board-browser.ts && node --env-file=.env test/push-browser.ts",
+    "test:e2e": "node --env-file=.env test/e2e.ts && node --env-file=.env test/screen-browser.ts && node --env-file=.env test/google-browser.ts && node --env-file=.env test/board-browser.ts && node --env-file=.env test/push-browser.ts",
     "typecheck": "tsc --noEmit",
     "test:deploy": "node test/deploy.ts",
     "test:load": "node --env-file=.env test/load.ts"

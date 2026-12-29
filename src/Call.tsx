@@ -71,7 +71,40 @@ function Tile({ participant: p, local, deaf, played, focused, onFocus }: { parti
       {on && camera.track ? <Media track={camera.track as RemoteTrack} muted className={local ? 'mirror' : ''} /> : <Avatar id={p.identity} name={name} />}
       <figcaption>{(!mic || mic.isMuted) && <span className="muted" role="img" aria-label="Sin micro"><Icon name="micOff" size={15} /></span>}{deaf && <span className="muted" role="img" aria-label="Ensordecido"><Icon name="deaf" size={15} /></span>}{name}{local && ' (tú)'}</figcaption>
       {played && <span className="played" role="img" aria-label={`Sonido de ${name}`}>{played}</span>}
-      {(on || focused) && <button className="focus" {...named(focused ? `Quitar foco de ${name}` : `Enfocar a ${name}`)} aria-pressed={focused} onClick={onFocus}><span><Icon name={focused ? 'close' : 'full'} size={16} /></span></button>}
+      <button className="focus" {...named(focused ? `Quitar foco de ${name}` : `Enfocar a ${name}`)} aria-pressed={focused} onClick={onFocus}><span><Icon name={focused ? 'close' : 'full'} size={16} /></span></button>
+    </figure>
+  )
+}
+
+/** How long someone else's screen plays in the grid before it pauses, to save bandwidth. */
+const SCREEN_PAUSE = 30_000
+
+/** A shared screen among the others. Without its track it isn't being downloaded: only its name, or its last frame once paused. */
+function ScreenTile({ participant: p, live, paused, onPause, onFocus }: { participant: Participant; live: boolean; paused: string | undefined; onPause: (frame: string) => void; onFocus: () => void }) {
+  const track = live && paused === undefined ? p.getTrackPublication(ScreenShare)?.track : undefined
+  const name = p.name || p.identity
+  const box = useRef<HTMLElement>(null)
+  // Your own screen is never paused: showing it downloads nothing.
+  const pauses = live && paused === undefined && !p.isLocal
+  useEffect(() => {
+    if (!pauses) return
+    const timer = setTimeout(() => {
+      const video = box.current!.querySelector('video'), canvas = document.createElement('canvas')
+      if (video?.videoWidth) {
+        canvas.width = 640
+        canvas.height = 640 * video.videoHeight / video.videoWidth
+        canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height)
+      }
+      onPause(video?.videoWidth ? canvas.toDataURL('image/jpeg', .7) : '')
+    }, SCREEN_PAUSE)
+    return () => clearTimeout(timer)
+  }, [pauses])
+  return (
+    <figure className="tile shared" ref={box} style={personStyle(p.identity)}>
+      {track ? <Media track={track as RemoteTrack} muted /> : paused ? <img src={paused} alt="" /> : <Icon name="screen" size={28} />}
+      {live && paused !== undefined && <span className="paused">En pausa · Pulsa para ver</span>}
+      <figcaption>Pantalla de {name}</figcaption>
+      <button className="focus" {...named(`Enfocar la pantalla de ${name}`)} onClick={onFocus}><span><Icon name="full" size={16} /></span></button>
     </figure>
   )
 }
@@ -159,9 +192,10 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
   const [page, setPage] = useState(0)
   const [perPage, setPerPage] = useState(() => Number(localStorage.perPage) || (innerWidth < 700 ? 4 : 16))
   const [preset, setPreset] = useState<Preset>(() => (isPreset(localStorage.screen ?? '') ? localStorage.screen as Preset : 'game'))
-  const [screenId, setScreenId] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const [focusId, setFocusId] = useState<string | null>(null)
+  /** The key of the tile in the big space; without one, everything is in the grid. */
+  const [focusKey, setFocusKey] = useState<string | null>(null)
+  const lastScreen = useRef('')
   const [blur, setBlur] = useState(() => Number(localStorage.backgroundBlur) || BLUR.none)
   const [menu, setMenu] = useState<{ place: 'call' | 'side'; kind: 'cam' | 'share' } | null>(null)
   const menuBox = useRef<HTMLSpanElement>(null)
@@ -261,15 +295,26 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
 
   const everyone: Participant[] = [room.localParticipant, ...order.flatMap((id) => room.remoteParticipants.get(id) ?? [])]
   const screens = everyone.filter((p) => p.getTrackPublication(ScreenShare))
-  const shown = screens.find((p) => p.identity === screenId) ?? screens[0]
+  const items = [
+    ...screens.map((p) => ({ p, screen: true, key: `screen:${p.identity}` })),
+    ...everyone.map((p) => ({ p, screen: false, key: `person:${p.identity}` })),
+  ]
+  // The person or screen in focus takes the big space; the rest stay in a strip.
+  const focused = items.find((i) => i.key === focusKey)
+  const shown = focused?.screen ? focused.p : undefined
   const screenPub = shown?.getTrackPublication(ScreenShare)
-  // Someone you focus takes the big space, over any shared screen; the rest stay in a strip.
-  const focused = everyone.find((p) => p.identity === focusId)
-  useEffect(() => { if (focusId && !focused) setFocusId(null) })
-  const others = focused ? everyone.filter((p) => p !== focused) : everyone
-  const staged = !!(focused || shown)
+  // Only one screen is heard: the last one you focused, also from the grid.
+  if (shown) lastScreen.current = shown.identity
+  const heard = screens.find((p) => p.identity === lastScreen.current) ?? screens[0]
+  // Whoever or whatever was in focus is gone: back to the grid, also if they return.
+  useEffect(() => { if (focusKey && !focused) setFocusKey(null) })
+  const others = items.filter((i) => i !== focused)
+  const staged = !!focused
+  /** Screens paused in the grid, by track, with their last frame. Leaving the grid starts the time over. */
+  const [paused, setPaused] = useState<Record<string, string>>({})
+  useEffect(() => { if (staged || !visible) setPaused({}) }, [staged, visible])
   const tiles = staged ? Math.min(perPage, 6) : perPage
-  firstPage.current = tiles - 1 // You always have the first tile.
+  firstPage.current = Math.max(0, tiles - 1 - others.filter((i) => i.screen).length) // Screens go first, then you.
   const pages = Math.max(1, Math.ceil(others.length / tiles))
   const at = Math.min(page, pages - 1)
   const onPage = others.slice(at * tiles, (at + 1) * tiles)
@@ -286,15 +331,14 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
   const camera = room.localParticipant.isCameraEnabled
   useEffect(() => onMedia({ muted, deaf, camera }), [muted, deaf, camera])
 
-  // Everyone's microphone, the cameras on this page or in focus, and the one screen being watched.
+  // Everyone's microphone, the cameras on this page or in focus, and the screen in focus or those in the grid.
   useEffect(() => {
-    const cameras = new Set(visible ? [...onPage, ...(focused ? [focused] : [])].map((p) => p.identity) : [])
+    const wanted = new Set(visible ? [...onPage.filter((i) => !i.screen || !staged), ...(focused ? [focused] : [])].map((i) => i.key) : [])
     for (const p of room.remoteParticipants.values()) {
       for (const pub of p.trackPublications.values()) {
-        const watching = p.identity === shown?.identity
-        const want = pub.source === Camera ? cameras.has(p.identity)
-          : pub.source === ScreenShare ? visible && watching && !focused
-            : pub.source === ScreenShareAudio ? watching : true
+        const want = pub.source === Camera ? wanted.has(`person:${p.identity}`)
+          : pub.source === ScreenShare ? wanted.has(`screen:${p.identity}`) && (staged || !(pub.trackSid in paused))
+            : pub.source === ScreenShareAudio ? p === heard : true
         if (pub.isDesired !== want) pub.setSubscribed(want)
       }
     }
@@ -302,7 +346,8 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
 
   useEffect(() => {
     if (!grid.current) return
-    const watch = new ResizeObserver(([e]) => e && setArea({ width: e.contentRect.width, height: e.contentRect.height }))
+    // Hidden it measures nothing: keep the last size, so the tiles don't come back tiny.
+    const watch = new ResizeObserver(([e]) => e?.contentRect.width && setArea({ width: e.contentRect.width, height: e.contentRect.height }))
     watch.observe(grid.current)
     return () => watch.disconnect()
   }, [])
@@ -428,9 +473,12 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
   }, 'el micrófono')
 
   const state = room.state
-  const tile = (p: Participant) => <Tile key={p.identity} participant={p} local={p === me} deaf={p === me ? deaf : deafened.includes(p.identity)}
+  const tile = ({ p, screen, key }: typeof items[number]) => screen
+    ? <ScreenTile key={key} participant={p} live={!staged} paused={paused[p.getTrackPublication(ScreenShare)!.trackSid]}
+      onPause={(frame) => setPaused((all) => ({ ...all, [p.getTrackPublication(ScreenShare)!.trackSid]: frame }))} onFocus={() => setFocusKey(key)} />
+    : <Tile key={key} participant={p} local={p === me} deaf={p === me ? deaf : deafened.includes(p.identity)}
     played={played[p.identity]?.emoji}
-    focused={p === focused} onFocus={() => setFocusId(p === focused ? null : p.identity)} />
+    focused={key === focusKey} onFocus={() => setFocusKey(key === focusKey ? null : key)} />
   const audio = [...room.remoteParticipants.values()].flatMap((p) => [...p.trackPublications.values()]).filter((t) => t.kind === 'audio' && t.track)
   /** The microphone and the sound: in the call's own controls and beside your name. */
   const voiceButtons = (kind = '', size = 23) => <>
@@ -510,16 +558,13 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
       {!visible && <button className="back" onClick={onShow}><Icon name="bars" /><span>En llamada: {name}</span></button>}
       {visible && state !== ConnectionState.Connected && <p className="status" role="status">{state === ConnectionState.Reconnecting ? 'Reconectando la llamada…' : 'Conectando…'}</p>}
       <div className={'view' + (staged ? ' sharing' : '')} hidden={!visible}>
-      {visible && focused && <div className="stage focused">{tile(focused)}</div>}
-      {visible && !focused && shown && (
+      {visible && focused && !shown && <div className="stage focused">{tile(focused)}</div>}
+      {visible && shown && (
         <div className="stage" ref={stage}>
           <Screen key={screenPub?.trackSid} track={screenPub?.track as RemoteTrack | undefined}>
+          <button className="focus" {...named(`Quitar foco de la pantalla de ${shown.name}`)} aria-pressed onClick={() => setFocusKey(null)}><span><Icon name="close" size={16} /></span></button>
           <div className="stage-bar">
-            {screens.length > 1
-              ? <select aria-label="Pantalla que ves" value={shown.identity} onChange={(e) => setScreenId(e.target.value)}>
-                {screens.map((p) => <option key={p.identity} value={p.identity}>Pantalla de {p.name}</option>)}
-              </select>
-              : <span>Pantalla de {shown.name}</span>}
+            <span>Pantalla de {shown.name}</span>
             <button onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen())} {...named('Pantalla completa')}><Icon name="full" /></button>
           </div>
           </Screen>
@@ -531,7 +576,8 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
       </div>
       </div>
       {visible && <div className="pager">
-        <button title="Volumen y opciones de cada persona" onClick={() => setDialog('people')}>{everyone.length} en la sala</button>
+        <button title="Volumen y opciones de cada persona" data-people={everyone.length} onClick={() => setDialog('people')}>Personas</button>
+        {staged && <button onClick={() => setFocusKey(null)}>Ver cuadrícula</button>}
         {pages > 1 && <><button disabled={at === 0} onClick={() => setPage(at - 1)}>Anterior</button><span>{at + 1} de {pages}</span><button disabled={at === pages - 1} onClick={() => setPage(at + 1)}>Siguiente</button></>}
         <label>Cámaras por página <select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(0); localStorage.perPage = e.target.value }}>
           {[4, 9, 16, 25].map((n) => <option key={n}>{n}</option>)}
