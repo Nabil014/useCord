@@ -750,6 +750,34 @@ try {
   if (shots) await beto.screenshot({ path: join(shots, 'formato.png') })
   step('negrita, cursiva, tachado, listas y citas')
 
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+  const toolbar = ana.getByRole('toolbar', { name: 'Formato' })
+  await composer.pressSequentially('muy importante')
+  assert.equal(await toolbar.count(), 0)
+  await composer.press(`${mod}+a`)
+  await toolbar.getByRole('button', { name: 'Negrita' }).click()
+  assert.equal(await composer.inputValue(), '**muy importante**')
+  await composer.press(`${mod}+i`) // The words are still selected.
+  assert.equal(await composer.inputValue(), '**_muy importante_**')
+  await composer.press(`${mod}+z`)
+  assert.equal(await composer.inputValue(), '**muy importante**') // Undone like anything typed.
+  await composer.fill('')
+  await ana.getByRole('button', { name: 'Formato', exact: true }).click()
+  await toolbar.getByRole('button', { name: 'Lista numerada' }).click()
+  await composer.pressSequentially('uno')
+  await composer.press('Shift+Enter')
+  await composer.pressSequentially('dos')
+  await composer.press('Shift+Enter')
+  await composer.press('Shift+Enter') // On an empty item: out of the list.
+  await composer.pressSequentially('fin')
+  assert.equal(await composer.inputValue(), '1. uno\n2. dos\nfin')
+  assert.deepEqual(await problems(ana), [])
+  if (shots) await ana.screenshot({ path: join(shots, 'barra.png') })
+  await ana.getByRole('button', { name: 'Formato', exact: true }).click()
+  await toolbar.waitFor({ state: 'detached' })
+  await composer.fill('')
+  step('barra de formato, atajos y listas que siguen solas')
+
   // A long text: over the limit it is kept but not sent; once sent it is folded for everyone.
   const long = Array.from({ length: 400 }, (_, i) => `línea ${i} del informe`).join('\n') + '\nconclusión Ñandú'
   await composer.fill('x'.repeat(20_001))

@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { openBlock } from '../shared/code.ts'
+import { formatKey } from './compose.ts'
+import { FormatBar } from './FormatBar.tsx'
 import type { Channel, ClientEvent, Member, Message, User } from '../shared/schema.ts'
 import { api, messageOf, size, upload } from './api.ts'
 import type { AppEvent, Subscribe } from './App.tsx'
@@ -31,6 +33,8 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
   const [caret, setCaret] = useState(0)
   const [pick, setPick] = useState(0)
   const [dismissed, setDismissed] = useState(-1)
+  const [selected, setSelected] = useState(false)
+  const [formats, setFormats] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
   const [messages, setMessages] = useState<Message[] | null>(null)
   const [pins, setPins] = useState<Message[]>([])
@@ -211,11 +215,12 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
       </p>}
       {note && <p id="length-note" className={'length' + (note.over ? ' error' : '')}>{note.text}</p>}
       <form className="composer" onSubmit={send}>
+        {(formats || (selected && !!text)) && <FormatBar box={() => area.current} pinned={formats} />}
         <button type="button" className="square" aria-label="Adjuntar archivo" title="Adjuntar archivo" onClick={() => picker.current?.click()}><Icon name="plus" /></button>
         <input type="file" hidden ref={picker} onChange={(e) => { choose(e.target.files?.[0]); e.target.value = '' }} />
         <textarea ref={area} value={text} rows={1} aria-label="Mensaje" aria-invalid={!!note?.over} aria-describedby={note ? 'length-note' : undefined} placeholder={`Mensaje ${channel.direct ? 'a' : 'en'} ${channel.name}`}
           onChange={(e) => { setText(e.target.value); typing(!!e.target.value.trim()); setCaret(e.target.selectionStart); setDismissed(-1) }}
-          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+          onSelect={(e) => { setCaret(e.currentTarget.selectionStart); setSelected(e.currentTarget.selectionStart !== e.currentTarget.selectionEnd) }}
           onPaste={(e) => { if (e.clipboardData.files[0]) { e.preventDefault(); choose(e.clipboardData.files[0]) } }}
           onKeyDown={(e) => {
             if (options.length) {
@@ -226,9 +231,11 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
               if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); return mention(options[chosenOption]!) }
               if (e.key === 'Escape') return setDismissed(typed!.index)
             }
+            if (formatKey(e)) return
             if (e.key === 'Escape') setReplying(null)
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !openBlock(text.slice(0, e.currentTarget.selectionStart))) send(e)
           }} />
+        <button type="button" className="square" aria-label="Formato" title="Formato del texto" aria-pressed={formats} onClick={() => { setFormats(!formats); area.current?.focus() }}><b aria-hidden="true">Aa</b></button>
         <button className="square send" aria-label="Enviar" title="Enviar" disabled={progress !== null || !!note?.over || (!text.trim() && !file)}><Icon name="send" size={22} /></button>
       </form>
     </div>

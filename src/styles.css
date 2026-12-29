@@ -345,6 +345,14 @@ article:hover .on-message, article:focus-within .on-message, .on-message.open { 
 progress { accent-color: var(--accent); }
 .composer { display: flex; gap: 4px; margin: 0 16px 20px; padding: 5px 8px; align-items: end; background: var(--raised); border-radius: 10px; }
 .composer:focus-within { box-shadow: 0 0 0 1px var(--field); }
+.composer { position: relative; flex-wrap: wrap; }
+/* Shown for a selection it floats over the messages, so nothing moves; kept open with «Aa» it has its own row. */
+.formats { position: absolute; bottom: calc(100% + 6px); left: 0; max-width: 100%; background: var(--raised); border: 1px solid var(--high); border-radius: 10px; padding: 2px; z-index: 2; }
+/* On a narrow screen they take a second line: none is left out of sight. */
+.formats > div { display: flex; flex-wrap: wrap; gap: 2px; }
+.formats .square { width: 34px; height: 34px; color: var(--dim); }
+.formats .square:hover, .composer [aria-pressed=true] { color: var(--text); background: var(--high); }
+.formats.pinned { position: static; flex-basis: 100%; border: 0; border-bottom: 1px solid var(--high); border-radius: 0; padding: 0 0 4px; }
 .composer .square { color: var(--dim); }
 .composer .send:not(:disabled) { color: var(--on-accent); background: var(--accent); }
 .composer textarea { flex: 1; min-width: 0; min-height: 38px; resize: none; field-sizing: content; max-height: 180px; background: none; padding: 8px 6px; outline: 0; }

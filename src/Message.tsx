@@ -5,6 +5,7 @@ import { LONG_MESSAGE, REACTIONS } from '../shared/schema.ts'
 import type { Message, Reaction, User } from '../shared/schema.ts'
 import { api, size } from './api.ts'
 import { burst } from './burst.ts'
+import { formatKey } from './compose.ts'
 import { format, type Block, type Inline } from './format.ts'
 import { Icon } from './Icon.tsx'
 import { lengthNote, newSupers } from './messages.ts'
@@ -138,6 +139,7 @@ export function MessageView({ m, same, user, canDelete, canPin, focused, nameOf,
         <div className="edit">
           <textarea value={draft} autoFocus aria-label="Editar mensaje" aria-invalid={!!note?.over} aria-describedby={note ? `length-${m.id}` : undefined} onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
+              if (formatKey(e)) return
               if (e.key === 'Escape') setDraft(null)
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !openBlock(e.currentTarget.value.slice(0, e.currentTarget.selectionStart))) { e.preventDefault(); save() }
             }} />

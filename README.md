@@ -168,7 +168,13 @@ Un mensaje admite hasta 20 000 caracteres (`MAX_MESSAGE` en `shared/schema.ts`).
 | `- algo` o `1. algo` al empezar la línea | lista |
 | `> algo` al empezar la línea | cita |
 
-Shift+Enter escribe una línea nueva sin enviar. Dentro del código y de los enlaces no se aplica nada, y el HTML se muestra como texto. No hay listas dentro de listas. El código está en `src/format.ts`.
+No hace falta escribir los signos:
+
+- Al seleccionar texto en la caja aparece una barra con negrita, cursiva, tachado, código, lista, lista numerada y cita. El botón «Aa» la deja abierta.
+- Atajos: ⌘B negrita, ⌘I cursiva, ⌘⇧X tachado y ⌘E código (Ctrl en Windows y Linux). También al editar un mensaje.
+- Dentro de una lista o una cita, Shift+Enter pone la siguiente marca; en una vacía, sale.
+
+Shift+Enter escribe una línea nueva sin enviar. Dentro del código y de los enlaces no se aplica nada, y el HTML se muestra como texto. No hay listas dentro de listas. El código está en `src/format.ts` (mostrar) y `src/compose.ts` (escribir).
 
 ## Silenciar un canal
 
