@@ -55,6 +55,20 @@ test('messages, files and calls are closed to outsiders', async () => {
   for (const [method, path, body] of tries) {
     assert.equal((await api.call(outside, method, path, body)).status, 404, `${method} ${path}`)
   }
+  // Forwarding needs to see both where it comes from and where it goes.
+  const open = (await me(outside)).channels.find((c) => c.name === 'general')!.id
+  const theirs = (await api.call(outside, 'POST', `/api/channels/${open}/messages`, { text: 'para dentro' })).data.id
+  assert.equal((await api.call(outside, 'POST', `/api/messages/${sent.data.id}/forward`, { to: open })).status, 404)
+  assert.equal((await api.call(outside, 'POST', `/api/messages/${theirs}/forward`, { to: secret })).status, 404)
+  // A private conversation is closed to administrators too.
+  const talk = (await api.call(inside, 'POST', `/api/direct/${outsideId}`)).data.id
+  assert.equal((await api.call(admin, 'POST', `/api/messages/${theirs}/forward`, { to: talk })).status, 404)
+  // Out of a private channel it says who wrote it, never where.
+  const out = await api.call(inside, 'POST', `/api/messages/${sent.data.id}/forward`, { to: open })
+  assert.equal(out.status, 201)
+  assert.ok(!JSON.stringify(out.data).includes(secret))
+  assert.equal((await api.call(outside, 'GET', `/api/files/${out.data.fileId}`)).status, 200)
+  assert.equal((await api.call(outside, 'GET', `/api/files/${file}`)).status, 404)
   assert.equal((await api.call(inside, 'GET', `/api/files/${file}`)).status, 200)
   assert.ok((await api.call(inside, 'POST', `/api/voice/${secretVoice}/token`)).data.token)
 })

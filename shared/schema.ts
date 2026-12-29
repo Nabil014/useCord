@@ -94,6 +94,8 @@ export const newMessage = z.object({
 export const participant = z.object({ id, user: id })
 export const move = z.object({ to: id })
 export const editMessage = z.object({ text })
+/** The conversation a message is forwarded to. */
+export const forward = z.object({ to: id })
 /** How many different emojis fit under one message. */
 export const MAX_REACTIONS = 20
 /** How many messages can be pinned in one conversation. */
@@ -214,6 +216,8 @@ export interface Message {
   mentions: string[]
   /** When it was pinned, and the name of who did it. */
   pinned: number | null; pinnedBy: string | null
+  /** Who wrote it first, if it was forwarded. Never where it came from: that channel may be private. */
+  forwardedFrom: string | null
 }
 /** A sound someone added to the soundboard. */
 export interface BoardSound { id: string; name: string; emoji: string; userId: string }

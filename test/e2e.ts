@@ -71,7 +71,7 @@ try {
   await write(ana, 'Hola Beto')
   await beto.getByText('Hola Beto').waitFor()
   await beto.locator('input[type=file]').setInputFiles({ name: 'notas.txt', mimeType: 'text/plain', buffer: Buffer.from('x') })
-  await beto.getByRole('button', { name: 'Enviar' }).click()
+  await beto.getByRole('button', { name: 'Enviar', exact: true }).click()
   await ana.getByText('notas.txt').waitFor()
   step('chat y archivos en vivo')
 
@@ -97,7 +97,7 @@ try {
   await ana.getByText('primero.txt').waitFor()
   await beto.getByRole('progressbar').waitFor({ state: 'detached' })
   assert.equal(await box.inputValue(), 'Segundo mensaje')
-  await beto.getByRole('button', { name: 'Enviar' }).click()
+  await beto.getByRole('button', { name: 'Enviar', exact: true }).click()
   await ana.getByText('segundo.txt').waitFor()
   await ana.getByText('Segundo mensaje').waitFor()
 
@@ -109,7 +109,7 @@ try {
   release(false)
   await beto.getByText('Fallo de prueba.').waitFor()
   assert.equal(await box.inputValue(), 'Tercer mensaje\ny algo más')
-  await beto.getByRole('button', { name: 'Enviar' }).click()
+  await beto.getByRole('button', { name: 'Enviar', exact: true }).click()
   await ana.getByText('tercero.txt').waitFor()
   step('escribir y adjuntar mientras se envía otro mensaje')
 
@@ -485,7 +485,7 @@ try {
   await ana.getByRole('dialog').getByLabel('Desarrollo', { exact: true }).check()
   await ana.getByRole('button', { name: 'Guardar' }).click()
   await ana.getByRole('button', { name: /env \(privado\)/ }).waitFor()
-  assert.equal(await beto.getByRole('button', { name: /env/ }).count(), 0)
+  assert.equal(await beto.getByRole('button', { name: /\benv\b/ }).count(), 0)
   assert.equal(await beto.getByRole('button', { name: 'Laburo' }).count(), 0)
   const access = async (on: boolean) => {
     await ana.getByRole('button', { name: 'Gestionar a Beto' }).click({ force: true })
@@ -493,10 +493,10 @@ try {
     await ana.getByRole('button', { name: 'Guardar' }).click()
   }
   await access(true)
-  await beto.getByRole('button', { name: /env/ }).click()
+  await beto.getByRole('button', { name: /\benv\b/ }).click()
   await write(beto, 'dentro')
   await access(false)
-  await beto.getByRole('button', { name: /env/ }).waitFor({ state: 'detached' })
+  await beto.getByRole('button', { name: /\benv\b/ }).waitFor({ state: 'detached' })
   step('categorías, equipos y canales privados')
 
   // Roles inside a team: a leader runs their own team and its private channels.
@@ -707,6 +707,29 @@ try {
   await mineList.getByRole('button', { name: 'Cerrar' }).click()
   await bar.waitFor({ state: 'detached' })
   step('fijar mensajes')
+
+  // Forwarded to another channel: it says who wrote it, and everyone there gets it at once.
+  await ana.request.post(t.base + '/api/channels', { data: { name: 'reenvios', type: 'text' } })
+  await beto.getByRole('button', { name: /reenvios/ }).waitFor()
+  const source = ana.locator('article', { hasText: 'relleno 59' })
+  await source.hover()
+  await source.getByRole('button', { name: 'Reenviar' }).click()
+  const forward = ana.getByRole('dialog', { name: 'Reenviar mensaje' })
+  await forward.getByRole('searchbox', { name: 'Buscar canal o persona' }).fill('reenvios')
+  if (shots) await ana.screenshot({ path: join(shots, 'reenviar.png') })
+  await forward.getByRole('button', { name: 'Enviar a #reenvios' }).click()
+  await forward.getByRole('button', { name: 'Enviado a #reenvios' }).waitFor()
+  await forward.getByRole('searchbox').fill('')
+  assert.deepEqual(await problems(ana), [])
+  if (shots) await ana.screenshot({ path: join(shots, 'reenviar-todos.png') })
+  await forward.getByRole('button', { name: 'Cerrar' }).click()
+  await beto.getByRole('button', { name: /reenvios/ }).click()
+  const copy = beto.locator('article', { hasText: 'relleno 59' })
+  await copy.getByText('Reenviado de Ana').waitFor()
+  if (shots) await beto.screenshot({ path: join(shots, 'reenviado.png') })
+  await beto.getByRole('button', { name: /general/ }).first().click()
+  await beto.getByText('relleno 60', { exact: true }).waitFor()
+  step('reenviar mensajes')
 
   if (!(await ana.getByRole('complementary', { name: 'Miembros' }).isVisible())) await ana.getByRole('button', { name: 'Miembros', exact: true }).click()
   await ana.getByRole('button', { name: 'Mensaje a Beto' }).click({ force: true })
@@ -1167,7 +1190,7 @@ try {
 
   await mobile.getByLabel('Mensaje', { exact: true }).waitFor()
   await mobile.getByLabel('Mensaje', { exact: true }).fill('desde el teléfono')
-  await mobile.getByRole('button', { name: 'Enviar' }).tap()
+  await mobile.getByRole('button', { name: 'Enviar', exact: true }).tap()
   await mobile.getByText('desde el teléfono').waitFor()
   await check('chat')
   // Tapping a message shows what you can do with it.

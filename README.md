@@ -6,7 +6,7 @@ Esta guía es para personas y para agentes de IA que continúen el desarrollo.
 
 ## Estado (26 dic 2026)
 
-- **Funciona:** cuentas por invitación, chat en vivo, archivos (200 MB), expulsar miembros, no leídos, voz, cámara, pantalla compartida categorías, equipos, canales privados, límites por sala, salas temporales y, desde la etapa 3, edición, respuestas, reacciones, menciones, búsqueda y mensajes privados. Desde la etapa 4, elegir dispositivos, volumen por persona, pulsar para hablar, moderación y llamadas privadas. Desde la etapa 5, perfil con foto y estado, cambio y recuperación de contraseña, verificación en dos pasos, registro de administración y diseño para teléfono.
+- **Funciona:** cuentas por invitación, chat en vivo, archivos (200 MB), expulsar miembros, no leídos, voz, cámara, pantalla compartida categorías, equipos, canales privados, límites por sala, salas temporales y, desde la etapa 3, edición, respuestas, reenvío, reacciones, menciones, búsqueda y mensajes privados. Desde la etapa 4, elegir dispositivos, volumen por persona, pulsar para hablar, moderación y llamadas privadas. Desde la etapa 5, perfil con foto y estado, cambio y recuperación de contraseña, verificación en dos pasos, registro de administración y diseño para teléfono.
 - **Etapa 6, publicar:** preparada y probada en local ([deploy/README.md](deploy/README.md)). **Todavía no está instalada en ningún servidor**; faltan servidor, dominios y la [beta](deploy/BETA.md).
 - **Sin probar:** pantalla real a 60 fps, Edge, Firefox, Safari, teléfonos reales, lectores de pantalla, avisos en iPhone, Android, Safari, Edge y Firefox, micrófonos y altavoces reales, una aplicación de autenticación real, uso por internet y el modo `dev`.
 
@@ -72,6 +72,7 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/Board.tsx` | Pizarra (Excalidraw) y su sincronización |
 | `src/Search.tsx` | Buscador |
 | `src/Pins.tsx` | Barra y lista de mensajes fijados |
+| `src/Forward.tsx` | Elegir adónde reenviar un mensaje |
 | `src/Call.tsx` | Llamada, cámaras y pantalla compartida |
 | `src/CallDialogs.tsx` | Dispositivos, volumen y moderación |
 | `src/usePushToTalk.ts` | Pulsar para hablar |
@@ -160,6 +161,15 @@ Un mensaje admite hasta 20 000 caracteres (`MAX_MESSAGE` en `shared/schema.ts`).
 ## Mensajes fijados
 
 Al pasar por un mensaje, la chincheta lo fija o lo quita. Mientras haya alguno, una barra sobre el chat muestra cuántos son y el último; al pulsarla sale la lista, y desde ella se salta al mensaje. En los canales y salas los fija quien los gestiona (`canManage`): los administradores y, en los de su equipo, su líder; queda en el «Registro». En un mensaje privado, cualquiera de los dos, sin registro. Todos los ven. Caben 50 por chat (`MAX_PINS`).
+
+## Reenviar mensajes
+
+El botón «Reenviar» de un mensaje lo envía a cualquier chat que veas: canales, salas y mensajes privados, o a alguien del equipo con quien aún no hayas hablado. Se puede enviar a varios sin cerrar la lista.
+
+- **Desde cualquier origen,** también canales privados y mensajes privados. La copia dice «Reenviado de» y quién lo escribió, nunca de dónde salió. Reenviar una copia conserva ese autor.
+- **Es una copia:** editar o borrar el original no la cambia. El archivo se enlaza en `data/files/`, así que no ocupa el doble en disco (una copia de seguridad sí lo guarda dos veces).
+- **No se puede editar,** para que no cambie un texto que lleva el nombre de otra persona. La puede borrar quien la reenvió o un administrador, como cualquier mensaje.
+- Las menciones del original no avisan otra vez.
 
 ## Reacciones
 

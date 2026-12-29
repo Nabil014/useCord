@@ -61,6 +61,27 @@ test('a reply cannot quote another channel', async () => {
   assert.equal((await post(beto, general, { text: 'mira', replyTo: hidden.id })).status, 400)
 })
 
+test('a forwarded message keeps its author and its file, and mentions nobody again', async () => {
+  const other = (await api.call(admin, 'POST', '/api/channels', { name: 'avisos', type: 'text' })).data.id
+  const file = (await api.call(beto, 'POST', '/api/files?name=plan.txt', Buffer.from('el plan'))).data.id
+  const original = (await post(beto, general, { text: '@Caro Luz mira', fileId: file })).data as Message
+  const forward = (who: string, id: number, to: string) => api.call(who, 'POST', `/api/messages/${id}/forward`, { to })
+  const ws = await api.socket(caro)
+  const sent = await forward(ana, original.id, other)
+  const copy = sent.data as Message
+  assert.deepEqual([sent.status, copy.channelId, copy.userId, copy.text, copy.fileName, copy.forwardedFrom, copy.mentions], [201, other, ids.ana, '@Caro Luz mira', 'plan.txt', 'Beto', []])
+  await until(() => ws.events.some((e) => e.t === 'message' && e.message.id === copy.id))
+  // Forwarding a copy still names whoever wrote it, and its text can't be changed under that name.
+  assert.equal((await forward(caro, copy.id, general)).data.forwardedFrom, 'Beto')
+  assert.equal((await api.call(ana, 'PATCH', `/api/messages/${copy.id}`, { text: 'otra cosa' })).status, 403)
+  // Each one has its own file: deleting the original leaves the copy whole.
+  assert.notEqual(copy.fileId, original.fileId)
+  assert.equal((await api.call(beto, 'DELETE', `/api/messages/${original.id}`)).status, 200)
+  assert.equal((await api.call(caro, 'GET', `/api/files/${copy.fileId}`)).data, 'el plan')
+  assert.equal((await forward(ana, original.id, general)).status, 404)
+  ws.close()
+})
+
 test('reactions toggle, and only with one emoji', async () => {
   const m = await say(ana, general, 'listo')
   const react = (who: string, emoji: string) => api.call(who, 'POST', `/api/messages/${m.id}/reactions`, { emoji })

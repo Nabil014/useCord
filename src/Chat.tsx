@@ -3,6 +3,7 @@ import { openBlock } from '../shared/code.ts'
 import type { Channel, Member, Message, User } from '../shared/schema.ts'
 import { api, messageOf, size, upload } from './api.ts'
 import type { AppEvent, Subscribe } from './App.tsx'
+import { Forward } from './Forward.tsx'
 import { Icon } from './Icon.tsx'
 import { MessageView } from './Message.tsx'
 import { change, changePins, lengthNote } from './messages.ts'
@@ -11,13 +12,14 @@ import { Pins } from './Pins.tsx'
 const day = new Intl.DateTimeFormat('es', { dateStyle: 'long' })
 
 interface Props {
-  channel: Channel; user: User; members: Member[]; maxUpload: number; subscribe: Subscribe
+  channel: Channel; channels: Channel[]; user: User; members: Member[]; maxUpload: number; subscribe: Subscribe
   /** A message to show, from a search result. */
   focus?: number | undefined
 }
 
-export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Props) {
+export function Chat({ channel, channels, user, members, maxUpload, subscribe, focus }: Props) {
   const [replying, setReplying] = useState<Message | null>(null)
+  const [forwarding, setForwarding] = useState<Message | null>(null)
   // A new object each time, so that jumping again to the same message scrolls again.
   const [focused, setFocused] = useState(focus ? { id: focus } : undefined)
   const [people, setPeople] = useState<string[]>([])
@@ -176,10 +178,11 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
             {newDay && <p className="day"><span>{day.format(m.created)}</span></p>}
             <MessageView m={m} same={!newDay && prev.userId === m.userId && m.created - prev.created < 300_000} user={user}
               canDelete={m.userId === user.id || (!!user.admin && !channel.direct)} canPin={canPin} focused={focused?.id === m.id} nameOf={nameOf}
-              onReply={() => { setReplying(m); area.current?.focus() }} onJump={jump} onResize={track} onError={(e) => setError(messageOf(e))} />
+              onReply={() => { setReplying(m); area.current?.focus() }} onForward={() => setForwarding(m)} onJump={jump} onResize={track} onError={(e) => setError(messageOf(e))} />
           </Fragment>
         })}
       </div>
+      {forwarding && <Forward message={forwarding} channels={channels.filter((c) => c.id !== channel.id)} members={members.filter((m) => m.id !== user.id && m.id !== channel.peer)} onClose={() => setForwarding(null)} />}
       {replying && <p className="attached"><Icon name="reply" /><span>Respondiendo a <b>{replying.author}</b>: {(replying.text || replying.fileName || '').slice(0, 80)}</span>
         <button className="icon" aria-label="Cancelar respuesta" onClick={() => setReplying(null)}><Icon name="close" size={16} /></button>
       </p>}

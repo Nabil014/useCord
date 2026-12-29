@@ -79,12 +79,12 @@ function Reactions({ list, user, nameOf, onReact }: { list: Reaction[]; user: Us
 
 interface Props {
   m: Message; same: boolean; user: User; canDelete: boolean; canPin: boolean; focused: boolean; nameOf: (id: string) => string
-  onReply: () => void; onJump: (id: number) => void; onError: (e: unknown) => void
+  onReply: () => void; onForward: () => void; onJump: (id: number) => void; onError: (e: unknown) => void
   /** It was unfolded or folded back. */
   onResize: () => void
 }
 
-export function MessageView({ m, same, user, canDelete, canPin, focused, nameOf, onReply, onJump, onError, onResize }: Props) {
+export function MessageView({ m, same, user, canDelete, canPin, focused, nameOf, onReply, onForward, onJump, onError, onResize }: Props) {
   const [draft, setDraft] = useState<string | null>(null)
   const [unfolded, setUnfolded] = useState<boolean | null>(null)
   const article = useRef<HTMLElement>(null)
@@ -117,6 +117,7 @@ export function MessageView({ m, same, user, canDelete, canPin, focused, nameOf,
       {full && <h3>{nameOf(m.userId) // Someone who was removed has no profile left.
         ? <button type="button" className="who" title="Ver perfil" onClick={() => show(m.userId)}>{nameOf(m.userId)}</button>
         : m.author} <time title={time.format(m.created)}>{hour.format(m.created)}</time></h3>}
+      {m.forwardedFrom && <p className="forwarded"><Icon name="forward" size={13} />Reenviado de {m.forwardedFrom}</p>}
       {draft === null ? (m.text && <><div className={'text' + (long && !open ? ' folded' : '')} onFocus={long && !open ? toggle : undefined}><Text text={m.text} mentioned={m.mentions.map(nameOf).filter(Boolean)} />
         {m.edited && <small title={time.format(m.edited)}> (editado)</small>}</div>
         {long && <button type="button" className="link unfold" aria-expanded={open} onClick={toggle}>{open ? 'Ver menos' : 'Ver mensaje completo'}</button>}</>) : (
@@ -143,7 +144,8 @@ export function MessageView({ m, same, user, canDelete, canPin, focused, nameOf,
           : <>
             <button className="icon" aria-label="Reaccionar" title="Reaccionar" onClick={() => { setBig(false); setPicking(true) }}><Icon name="smile" size={16} /></button>
             <button className="icon" aria-label="Responder" title="Responder" onClick={onReply}><Icon name="reply" size={16} /></button>
-            {m.userId === user.id && <button className="icon" aria-label="Editar mensaje" title="Editar" onClick={() => setDraft(m.text)}><Icon name="edit" size={16} /></button>}
+            <button className="icon" aria-label="Reenviar" title="Reenviar" onClick={onForward}><Icon name="forward" size={16} /></button>
+            {m.userId === user.id && !m.forwardedFrom && <button className="icon" aria-label="Editar mensaje" title="Editar" onClick={() => setDraft(m.text)}><Icon name="edit" size={16} /></button>}
             {canPin && <button className="icon" aria-label={m.pinned ? 'Desfijar mensaje' : 'Fijar mensaje'} title={m.pinned ? 'Desfijar' : 'Fijar'} aria-pressed={!!m.pinned}
               onClick={() => api(`/messages/${m.id}/pin`, { method: m.pinned ? 'DELETE' : 'PUT' }).catch(onError)}><Icon name="pin" size={16} /></button>}
             {canDelete && <button className="icon" aria-label="Borrar mensaje" title="Borrar" onClick={() => {

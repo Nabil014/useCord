@@ -74,6 +74,7 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 - [ ] Avisos de llamadas privadas con la app cerrada
 - [x] 17. Búsqueda, respetando los permisos
 - [x] 18. Mensajes privados
+- [x] Reenviar mensajes a otro canal o a una persona
 - [x] Fijar mensajes, con barra y lista en cada chat
 - [x] Mensajes largos, de hasta 20 000 caracteres, plegados a partir de 4000
 - [x] Pizarra compartida por canal con Excalidraw, con imágenes
