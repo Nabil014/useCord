@@ -77,6 +77,8 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 - [x] Pizarra compartida por canal con Excalidraw, con imágenes
 
 ## Etapa 4. Llamadas
+- [x] Abrir la lista de personas desde cada participante de la sala en la barra lateral
+- [x] Elegir resolución y fps antes de compartir pantalla desde la sala o la barra lateral (720p, 1080p y 1440p)
 - [x] Elegir si entrar silenciado o ensordecido desde el perfil
 - [x] 19. Elegir micrófono, cámara y altavoz
 - [x] 20. Volumen por persona
