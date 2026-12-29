@@ -1,10 +1,11 @@
 // One message: its text, quote, attachment, reactions and what you can do with it.
-import { lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { openBlock, pieces } from '../shared/code.ts'
+import { Fragment, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { openBlock } from '../shared/code.ts'
 import { LONG_MESSAGE, REACTIONS } from '../shared/schema.ts'
 import type { Message, Reaction, User } from '../shared/schema.ts'
 import { api, size } from './api.ts'
 import { burst } from './burst.ts'
+import { format, type Block, type Inline } from './format.ts'
 import { Icon } from './Icon.tsx'
 import { lengthNote, newSupers } from './messages.ts'
 import { Avatar, personStyle, ShowProfile } from './Person.tsx'
@@ -14,7 +15,6 @@ const EmojiPicker = lazy(() => import('./EmojiPicker.tsx'))
 
 export const time = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
 const hour = new Intl.DateTimeFormat('es', { timeStyle: 'short' })
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 function CodeBlock({ code, lang }: { code: string; lang?: string | undefined }) {
   const [copied, setCopied] = useState('')
@@ -30,15 +30,29 @@ function CodeBlock({ code, lang }: { code: string; lang?: string | undefined }) 
   )
 }
 
-/** Code is shown as written; in the rest, links become links and the people a message mentions stand out. */
-function Text({ text, mentioned }: { text: string; mentioned: string[] }): ReactNode {
-  const names = mentioned.length ? [...mentioned, 'todos'].sort((a, b) => b.length - a.length).map(escape).join('|') : null
-  const marks = new RegExp(`(https?://[^\\s<]+${names ? `|@(?:${names})(?![\\p{L}\\p{N}_])` : ''})`, 'iu')
-  return pieces(text).map((piece, at) => piece.kind === 'block' ? <CodeBlock key={at} code={piece.text} lang={piece.lang} />
-    : piece.kind === 'inline' ? <code key={at}>{piece.text}</code>
-      : piece.text.split(marks).map((part, i) => !(i % 2) ? part
-        : part.startsWith('@') ? <b key={`${at}-${i}`} className="mention">{part}</b>
-          : <a key={`${at}-${i}`} href={part} target="_blank" rel="noreferrer noopener">{part}</a>))
+const TAGS = { bold: 'strong', italic: 'em', strike: 's' } as const
+
+function inline(parts: Inline[]): ReactNode {
+  return parts.map((part, i) => {
+    if (typeof part === 'string') return part
+    if ('children' in part) {
+      const Tag = TAGS[part.kind]
+      return <Tag key={i}>{inline(part.children)}</Tag>
+    }
+    if (part.kind === 'code') return <code key={i}>{part.text}</code>
+    if (part.kind === 'mention') return <b key={i} className="mention">{part.text}</b>
+    return <a key={i} href={part.text} target="_blank" rel="noreferrer noopener">{part.text}</a>
+  })
+}
+
+function draw(blocks: Block[]): ReactNode {
+  return blocks.map((block, i) => {
+    if (block.kind === 'text') return <Fragment key={i}>{inline(block.children)}</Fragment>
+    if (block.kind === 'code') return <CodeBlock key={i} code={block.text} lang={block.lang} />
+    if (block.kind === 'quote') return <blockquote key={i}>{draw(block.children)}</blockquote>
+    const items = block.items.map((item, n) => <li key={n}>{inline(item)}</li>)
+    return block.start === null ? <ul key={i}>{items}</ul> : <ol key={i} start={block.start}>{items}</ol>
+  })
 }
 
 function Attachment({ m }: { m: Message }) {
@@ -118,7 +132,7 @@ export function MessageView({ m, same, user, canDelete, canPin, focused, nameOf,
         ? <button type="button" className="who" title="Ver perfil" onClick={() => show(m.userId)}>{nameOf(m.userId)}</button>
         : m.author} <time title={time.format(m.created)}>{hour.format(m.created)}</time></h3>}
       {m.forwardedFrom && <p className="forwarded"><Icon name="forward" size={13} />Reenviado de {m.forwardedFrom}</p>}
-      {draft === null ? (m.text && <><div className={'text' + (long && !open ? ' folded' : '')} onFocus={long && !open ? toggle : undefined}><Text text={m.text} mentioned={m.mentions.map(nameOf).filter(Boolean)} />
+      {draft === null ? (m.text && <><div className={'text' + (long && !open ? ' folded' : '')} onFocus={long && !open ? toggle : undefined}>{draw(format(m.text, m.mentions.map(nameOf).filter(Boolean)))}
         {m.edited && <small title={time.format(m.edited)}> (editado)</small>}</div>
         {long && <button type="button" className="link unfold" aria-expanded={open} onClick={toggle}>{open ? 'Ver menos' : 'Ver mensaje completo'}</button>}</>) : (
         <div className="edit">

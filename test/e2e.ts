@@ -738,6 +738,18 @@ try {
   if (shots) await beto.screenshot({ path: join(shots, 'code.png') })
   step('enviar código')
 
+  await composer.fill('**Hoy** *toca* ~~no~~:\n- revisar\n- unir\n> con calma\n<img src=x> https://example.com/a_b_c')
+  // The button waits for the message before; Enter would be ignored while it is still being sent.
+  await ana.getByRole('button', { name: 'Enviar', exact: true }).click()
+  const formatted = beto.locator('article .text', { hasText: 'revisar' })
+  await formatted.locator('blockquote', { hasText: 'con calma' }).waitFor()
+  assert.deepEqual(await formatted.locator('strong, em, s, li').allTextContents(), ['Hoy', 'toca', 'no', 'revisar', 'unir'])
+  assert.equal(await formatted.locator('img').count(), 0) // What people type is never HTML.
+  assert.equal(await formatted.locator('a').getAttribute('href'), 'https://example.com/a_b_c')
+  assert.deepEqual(await problems(beto), [])
+  if (shots) await beto.screenshot({ path: join(shots, 'formato.png') })
+  step('negrita, cursiva, tachado, listas y citas')
+
   // A long text: over the limit it is kept but not sent; once sent it is folded for everyone.
   const long = Array.from({ length: 400 }, (_, i) => `línea ${i} del informe`).join('\n') + '\nconclusión Ñandú'
   await composer.fill('x'.repeat(20_001))
