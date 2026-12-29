@@ -68,6 +68,7 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/Admin.tsx` | Diálogos de canales, categorías y equipos |
 | `src/Chat.tsx` | Conversación y escritura |
 | `src/Message.tsx` | Un mensaje y sus acciones |
+| `src/EmojiPicker.tsx`, `src/emojis.ts` | Selector de emojis y su buscador |
 | `src/Board.tsx` | Pizarra (Excalidraw) y su sincronización |
 | `src/Search.tsx` | Buscador |
 | `src/Call.tsx` | Llamada, cámaras y pantalla compartida |
@@ -150,6 +151,16 @@ Cada canal, sala de voz y mensaje privado tiene una pizarra compartida, hecha co
 ## Mensajes largos
 
 Un mensaje admite hasta 20 000 caracteres (`MAX_MESSAGE` en `shared/schema.ts`). Cerca del límite se ve cuántos quedan; si te pasas, el texto pegado no se corta, pero no se puede enviar hasta acortarlo. Los de más de 4000 se muestran plegados, con «Ver mensaje completo». Al llegar desde el buscador se abren solos.
+
+## Reacciones
+
+Al reaccionar salen ocho emojis a mano, y «Más emojis» abre la lista completa: por grupos, con buscador en español y tono de piel, que se recuerda en ese navegador. Intro elige el primer resultado. Un mensaje admite hasta 20 emojis distintos (`MAX_REACTIONS`).
+
+El servidor acepta cualquier emoji estándar, y solo uno (`isEmoji` en `shared/schema.ts`). La lista está en `src/emojiData.ts`, generada con `npm run emojis` desde emojibase-data (MIT); no la edites a mano. Llega hasta Emoji 16, porque Node 24 no conoce los posteriores. Cada sistema los dibuja a su manera, y Windows muestra las banderas como letras.
+
+## Superreacciones
+
+Al reaccionar a un mensaje, el botón de la estrella convierte la reacción en superreacción: el emoji estalla en la pantalla de quien esté viendo ese mensaje, y queda con un borde de dos colores. Cualquiera puede usarlas, sin límite. Cada persona tiene una reacción por emoji, normal o súper: elegir la otra la cambia, y repetirla o pulsarla bajo el mensaje la quita. Solo estalla al ponerla, no al volver a abrir el chat. Quien tenga activado «reducir movimiento» en su sistema ve el borde, sin animación (`src/burst.ts`).
 
 ## Código en el chat
 

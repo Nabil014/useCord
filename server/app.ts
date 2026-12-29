@@ -175,12 +175,15 @@ export async function createApp(options: Options) {
   const complete = (rows: Message[]) => {
     const ids = JSON.stringify(rows.map((m) => m.id))
     const among = 'message_id IN (SELECT value FROM json_each(?))'
-    const reactions = all<{ message: number; user: string; emoji: string }>(
-      `SELECT message_id message, user_id user, emoji FROM reactions WHERE ${among} ORDER BY rowid`, ids)
+    const reactions = all<{ message: number; user: string; emoji: string; super: number }>(
+      `SELECT message_id message, user_id user, emoji, super FROM reactions WHERE ${among} ORDER BY rowid`, ids)
     const mentions = all<{ message: number; user: string }>(`SELECT message_id message, user_id user FROM mentions WHERE ${among}`, ids)
     for (const m of rows) {
       const mine = reactions.filter((r) => r.message === m.id)
-      m.reactions = [...new Set(mine.map((r) => r.emoji))].map((emoji) => ({ emoji, users: mine.filter((r) => r.emoji === emoji).map((r) => r.user) }))
+      m.reactions = [...new Set(mine.map((r) => r.emoji))].map((emoji) => {
+        const same = mine.filter((r) => r.emoji === emoji)
+        return { emoji, users: same.map((r) => r.user), supers: same.filter((r) => r.super).map((r) => r.user) }
+      })
       m.mentions = mentions.filter((x) => x.message === m.id).map((x) => x.user)
     }
     return rows
@@ -948,9 +951,14 @@ export async function createApp(options: Options) {
   })
   api.post('/messages/:id/reactions', json, (req, res) => {
     const m = seenMessage(req)
-    const { emoji } = parse(input.reaction, req.body)
-    if (!run('DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?', m.id, req.user.id, emoji).changes) {
-      run('INSERT INTO reactions VALUES (?,?,?)', m.id, req.user.id, emoji)
+    const { emoji, super: big } = parse(input.reaction, req.body)
+    // The same again takes it back; the other kind replaces it.
+    if (!run('DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ? AND super = ?', m.id, req.user.id, emoji, +big).changes) {
+      const others = one<{ n: number }>('SELECT count(DISTINCT emoji) n FROM reactions WHERE message_id = ? AND emoji <> ?', m.id, emoji)!.n
+      const there = one('SELECT 1 FROM reactions WHERE message_id = ? AND emoji = ?', m.id, emoji)
+      need(there || others < input.MAX_REACTIONS, 409, `Un mensaje admite hasta ${input.MAX_REACTIONS} emojis distintos.`)
+      run(`INSERT INTO reactions (message_id, user_id, emoji, super) VALUES (?,?,?,?)
+        ON CONFLICT (message_id, user_id, emoji) DO UPDATE SET super = excluded.super`, m.id, req.user.id, emoji, +big)
     }
     res.json(updated(m))
   })

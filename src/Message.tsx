@@ -1,12 +1,16 @@
 // One message: its text, quote, attachment, reactions and what you can do with it.
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { openBlock, pieces } from '../shared/code.ts'
 import { LONG_MESSAGE, REACTIONS } from '../shared/schema.ts'
-import type { Message, User } from '../shared/schema.ts'
+import type { Message, Reaction, User } from '../shared/schema.ts'
 import { api, size } from './api.ts'
+import { burst } from './burst.ts'
 import { Icon } from './Icon.tsx'
-import { lengthNote } from './messages.ts'
+import { lengthNote, newSupers } from './messages.ts'
 import { Avatar, personStyle, ShowProfile } from './Person.tsx'
+
+/** Its names and search words are only downloaded when someone opens it. */
+const EmojiPicker = lazy(() => import('./EmojiPicker.tsx'))
 
 export const time = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' })
 const hour = new Intl.DateTimeFormat('es', { timeStyle: 'short' })
@@ -46,6 +50,33 @@ function Attachment({ m }: { m: Message }) {
   return <a className="file" href={url} download={m.fileName ?? true}><Icon name="file" /><span>{m.fileName}</span> <small>{size(m.fileSize ?? 0)}</small></a>
 }
 
+function Reactions({ list, user, nameOf, onReact }: { list: Reaction[]; user: User; nameOf: (id: string) => string; onReact: (emoji: string, big: boolean) => void }) {
+  const row = useRef<HTMLDivElement>(null)
+  const before = useRef(list)
+  useEffect(() => {
+    const fresh = newSupers(before.current, list)
+    before.current = list
+    if (!fresh.length) return
+    // Once the chat has finished moving to make room for it.
+    const frame = requestAnimationFrame(() => {
+      for (const button of row.current?.children ?? []) {
+        const { emoji } = (button as HTMLElement).dataset
+        if (emoji && fresh.includes(emoji)) burst(button, emoji)
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [list])
+  const names = (ids: string[]) => ids.map(nameOf).filter(Boolean).join(', ')
+  return (
+    <div className="reactions" ref={row}>{list.map((r) => (
+      <button key={r.emoji} data-emoji={r.emoji} className={r.supers.length ? 'super' : undefined} aria-pressed={r.users.includes(user.id)}
+        title={names(r.users) + (r.supers.length ? `\nSuperreacción de ${names(r.supers)}` : '')}
+        aria-label={`${r.emoji} ${r.users.length}${r.supers.length ? ', con superreacción' : ''}`}
+        onClick={() => onReact(r.emoji, r.supers.includes(user.id))}>{r.emoji} {r.users.length}</button>
+    ))}</div>
+  )
+}
+
 interface Props {
   m: Message; same: boolean; user: User; canDelete: boolean; focused: boolean; nameOf: (id: string) => string
   onReply: () => void; onJump: (id: number) => void; onError: (e: unknown) => void
@@ -70,8 +101,10 @@ export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply
     })
   }
   const [picking, setPicking] = useState(false)
+  const [big, setBig] = useState(false)
+  const [choosing, setChoosing] = useState(false)
   const show = useContext(ShowProfile)
-  const react = (emoji: string) => { setPicking(false); api(`/messages/${m.id}/reactions`, { method: 'POST', body: { emoji } }).catch(onError) }
+  const react = (emoji: string, big: boolean) => { setPicking(false); setChoosing(false); api(`/messages/${m.id}/reactions`, { method: 'POST', body: { emoji, super: big } }).catch(onError) }
   const save = () => note?.over ? undefined : api('/messages/' + m.id, { method: 'PATCH', body: { text: draft } }).then(() => setDraft(null), onError)
   const full = !same || !!m.replyTo
   return (
@@ -99,14 +132,15 @@ export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply
         </div>
       )}
       {m.fileId && <Attachment m={m} />}
-      {!!m.reactions.length && <div className="reactions">{m.reactions.map((r) => (
-        <button key={r.emoji} aria-pressed={r.users.includes(user.id)} title={r.users.map(nameOf).filter(Boolean).join(', ')}
-          aria-label={`${r.emoji} ${r.users.length}`} onClick={() => react(r.emoji)}>{r.emoji} {r.users.length}</button>
-      ))}</div>}
-      <div className={'on-message' + (picking ? ' open' : '')}>
-        {picking ? REACTIONS.map((emoji) => <button key={emoji} className="icon" aria-label={`Reaccionar con ${emoji}`} onClick={() => react(emoji)}>{emoji}</button>)
+      <Reactions list={m.reactions} user={user} nameOf={nameOf} onReact={react} />
+      <div className={'on-message' + (picking ? ' open' : '') + (picking && big ? ' super' : '')}>
+        {picking ? <>
+            <button className="icon big" aria-label="Superreacción" title="Superreacción: estalla en la pantalla de todos" aria-pressed={big} onClick={() => setBig(!big)}><Icon name="spark" size={16} /></button>
+            {REACTIONS.map((emoji) => <button key={emoji} className="icon" aria-label={`Reaccionar con ${emoji}`} onClick={() => react(emoji, big)}>{emoji}</button>)}
+            <button className="icon" aria-label="Más emojis" title="Más emojis" onClick={() => setChoosing(true)}><Icon name="plus" size={16} /></button>
+          </>
           : <>
-            <button className="icon" aria-label="Reaccionar" title="Reaccionar" onClick={() => setPicking(true)}><Icon name="smile" size={16} /></button>
+            <button className="icon" aria-label="Reaccionar" title="Reaccionar" onClick={() => { setBig(false); setPicking(true) }}><Icon name="smile" size={16} /></button>
             <button className="icon" aria-label="Responder" title="Responder" onClick={onReply}><Icon name="reply" size={16} /></button>
             {m.userId === user.id && <button className="icon" aria-label="Editar mensaje" title="Editar" onClick={() => setDraft(m.text)}><Icon name="edit" size={16} /></button>}
             {canDelete && <button className="icon" aria-label="Borrar mensaje" title="Borrar" onClick={() => {
@@ -115,6 +149,7 @@ export function MessageView({ m, same, user, canDelete, focused, nameOf, onReply
           </>}
         {picking && <button className="icon" aria-label="Cerrar reacciones" onClick={() => setPicking(false)}><Icon name="close" size={16} /></button>}
       </div>
+      {choosing && <Suspense><EmojiPicker big={big} onBig={setBig} onPick={(emoji) => react(emoji, big)} onClose={() => { setChoosing(false); setPicking(false) }} /></Suspense>}
     </article>
   )
 }

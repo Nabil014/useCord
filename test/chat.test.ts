@@ -1,7 +1,7 @@
 // Editing, replies, reactions, mentions, unread marks, search and private messages.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { MAX_MESSAGE } from '../shared/schema.ts'
+import { MAX_MESSAGE, MAX_REACTIONS } from '../shared/schema.ts'
 import type { Channel, Me, Message } from '../shared/schema.ts'
 import { startApi, until, type Api } from './api-harness.ts'
 
@@ -61,13 +61,43 @@ test('a reply cannot quote another channel', async () => {
   assert.equal((await post(beto, general, { text: 'mira', replyTo: hidden.id })).status, 400)
 })
 
-test('reactions toggle, and only the listed ones', async () => {
+test('reactions toggle, and only with one emoji', async () => {
   const m = await say(ana, general, 'listo')
   const react = (who: string, emoji: string) => api.call(who, 'POST', `/api/messages/${m.id}/reactions`, { emoji })
   await react(beto, '👍')
-  assert.deepEqual((await react(caro, '👍')).data.reactions, [{ emoji: '👍', users: [ids.beto, ids.caro] }])
-  assert.deepEqual((await react(beto, '👍')).data.reactions, [{ emoji: '👍', users: [ids.caro] }])
-  assert.equal((await react(beto, '<script>')).status, 400)
+  assert.deepEqual((await react(caro, '👍')).data.reactions, [{ emoji: '👍', users: [ids.beto, ids.caro], supers: [] }])
+  assert.deepEqual((await react(beto, '👍')).data.reactions, [{ emoji: '👍', users: [ids.caro], supers: [] }])
+  for (const one of ['🦆', '👍🏽', '🇦🇷', '👩‍💻', '#️⃣']) assert.equal((await react(beto, one)).data.reactions.at(-1).emoji, one)
+  // The heart without its variation selector would look the same and be counted apart.
+  for (const bad of ['<script>', '', 'a', '1', '🦆🦆', '🦆 ', '\u2764', '🇦', '👍'.repeat(500)]) assert.equal((await react(beto, bad)).status, 400, bad)
+})
+
+test('a message has a limit of different emojis, not of people', async () => {
+  const m = await say(ana, general, 'muchas')
+  const react = (who: string, emoji: string, big = false) => api.call(who, 'POST', `/api/messages/${m.id}/reactions`, { emoji, super: big })
+  const many = Array.from({ length: MAX_REACTIONS + 1 }, (_, i) => String.fromCodePoint(0x1f400 + i))
+  for (const emoji of many.slice(0, -1)) assert.equal((await react(beto, emoji)).status, 200)
+  assert.equal((await react(caro, many.at(-1)!)).status, 409)
+  assert.equal((await react(caro, many[0]!)).status, 200)
+  assert.equal((await react(beto, many[0]!, true)).status, 200)
+  assert.equal((await react(beto, many[1]!)).status, 200) // Taken back: there is room again.
+  assert.equal((await react(caro, many.at(-1)!)).status, 200)
+})
+
+test('a super reaction replaces the normal one, and the same again takes it back', async () => {
+  const m = await say(ana, general, 'publicado')
+  const react = async (who: string, big?: unknown) => api.call(who, 'POST', `/api/messages/${m.id}/reactions`, { emoji: '🎉', super: big })
+  const ws = await api.socket(caro)
+  await react(caro)
+  await react(beto)
+  assert.deepEqual((await react(beto, true)).data.reactions, [{ emoji: '🎉', users: [ids.caro, ids.beto], supers: [ids.beto] }])
+  await until(() => ws.events.some((e) => e.t === 'message-updated' && e.message.id === m.id && e.message.reactions[0]?.supers.includes(ids.beto!)))
+  assert.deepEqual((await history(caro, general)).find((x) => x.id === m.id)!.reactions[0]!.supers, [ids.beto])
+  assert.deepEqual((await react(beto, false)).data.reactions[0].supers, [])
+  await react(beto, true)
+  assert.deepEqual((await react(beto, true)).data.reactions, [{ emoji: '🎉', users: [ids.caro], supers: [] }])
+  assert.equal((await react(beto, 'sí')).status, 400)
+  ws.close()
 })
 
 test('mentions reach only people who can see the channel', async () => {

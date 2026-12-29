@@ -83,6 +83,7 @@ export const MAX_MESSAGE = 20_000
 /** Messages longer than this are shown folded. */
 export const LONG_MESSAGE = 4000
 const text = z.string().trim().max(MAX_MESSAGE, `El mensaje supera los ${MAX_MESSAGE} caracteres.`)
+/** The ones offered first; any other emoji works too. */
 export const REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'] as const
 const messageId = z.int().positive()
 export const newMessage = z.object({
@@ -93,7 +94,13 @@ export const newMessage = z.object({
 export const participant = z.object({ id, user: id })
 export const move = z.object({ to: id })
 export const editMessage = z.object({ text })
-export const reaction = z.object({ emoji: z.enum(REACTIONS, 'Reacción no válida.') })
+/** How many different emojis fit under one message. */
+export const MAX_REACTIONS = 20
+let emojiPattern: RegExp | undefined
+/** Exactly one emoji, written the standard way, so that the same one is never counted apart. Built on first use: old browsers can't read it. */
+export const isEmoji = (s: string) => (emojiPattern ??= new RegExp('^\\p{RGI_Emoji}$', 'v')).test(s)
+/** `super`: the kind that bursts on everyone's screen. */
+export const reaction = z.object({ emoji: z.string('Reacción no válida.').max(32, 'Reacción no válida.').refine(isEmoji, 'Reacción no válida.'), super: z.boolean().default(false) })
 export const read = z.object({ id: messageId })
 export const search = z.object({ q: z.string().trim().min(2, 'Escribe al menos 2 letras.').max(100) })
 export const history = z.object({
@@ -177,13 +184,15 @@ export interface Channel {
   /** Whether you can edit and moderate it. */
   manage?: boolean
 }
+/** `supers`: which of its `users` made it a super reaction. */
+export interface Reaction { emoji: string; users: string[]; supers: string[] }
 export interface Message {
   id: number; channelId: string; userId: string; author: string; text: string; created: number
   fileId: string | null; fileName: string | null; fileMime: string | null; fileSize: number | null
   edited: number | null
   /** The quoted message; `replyAuthor` is null if it was deleted. */
   replyTo: number | null; replyAuthor: string | null; replyText: string | null
-  reactions: { emoji: string; users: string[] }[]
+  reactions: Reaction[]
   mentions: string[]
 }
 /** A sound someone added to the soundboard. */
