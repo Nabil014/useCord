@@ -144,7 +144,8 @@ try {
       await t.join(beto)
       const content = REAL ? undefined : await film(ana)
       await ana.bringToFront()
-      await ana.getByLabel('Calidad de la pantalla compartida').selectOption(preset)
+      await ana.getByRole('main').getByRole('button', { name: 'Resolución de la pantalla compartida' }).click()
+      await ana.locator(`main .share button[value="${preset}"]`).click()
       // Chrome refuses the capture if the window just lost the focus: try again.
       for (let attempt = 1; ; attempt++) {
         await ana.getByRole('main').getByRole('button', { name: 'Compartir pantalla' }).click()

@@ -86,6 +86,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const [since, setSince] = useState<Record<string, number>>({})
   const [current, setCurrent] = useState(() => linked(initial.channels) ?? initial.channels.find((c) => c.type === 'text' && !c.direct)?.id)
   const [callId, setCallId] = useState<string | null>(null)
+  const showPeople = useRef<((id: string) => void) | null>(null)
   /** Where the call puts its controls in the sidebar: the panel, and the microphone and sound beside your name. */
   const [panel, setPanel] = useState<HTMLElement | null>(null)
   const [voice, setVoice] = useState<HTMLElement | null>(null)
@@ -318,7 +319,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           </header>
           <div className="scroll">
             {view === 'team' ? <Sidebar categories={categories} channels={shared} admin={!!user.admin} current={channel?.id} callId={callId}
-              unread={unread} inside={inside} live={talking} muted={presence.muted} deaf={presence.deaf} cameras={presence.cameras} topics={presence.topics} since={since} onTopic={(channel) => setEditing({ kind: 'topic', channel })} onOpen={open} onChat={showChat} onLayout={reorder}
+              unread={unread} inside={inside} onShowPeople={(id) => showPeople.current?.(id)} live={talking} muted={presence.muted} deaf={presence.deaf} cameras={presence.cameras} topics={presence.topics} since={since} onTopic={(channel) => setEditing({ kind: 'topic', channel })} onOpen={open} onChat={showChat} onLayout={reorder}
               onEdit={(c) => setEditing({ kind: 'channel', channel: c, categoryId: c.categoryId })}
               onAdd={(categoryId) => setEditing({ kind: 'channel', categoryId })}
               onEditCategory={(category) => setEditing({ kind: 'category', category })} />
@@ -386,7 +387,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         {channel?.type === 'voice' && callId !== channel.id && !boardOpen && (
           <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
         )}
-        {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} panel={panel} voice={voice} visible={calling && !(chatOpen && narrow())} // On a phone the chat takes the screen.
+        {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} panel={panel} voice={voice} showPeople={showPeople} visible={calling && !(chatOpen && narrow())} // On a phone the chat takes the screen.
           onShow={() => { setCurrent(callId); setRoomChat(null); setDrawing(null) }} onLeave={leave} user={user} subscribe={subscribe} onPeople={setTalking} entry={entry} onMedia={setMedia} deafened={presence.deaf} moderate={!!call?.manage}
           rooms={shared.filter((c) => c.type === 'voice' && c.id !== callId && (user.admin || c.manage))} />}
       </main>

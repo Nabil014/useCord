@@ -191,7 +191,14 @@ main > .notice { margin: 10px 16px 0; }
 .talk > button:first-child { min-height: 46px; gap: 11px; }
 .topic { display: block; width: 100%; padding: 0 8px 4px 34px; background: none; text-align: left; font-size: 12px; font-weight: 500; color: var(--dim); overflow-wrap: anywhere; }
 .inside { margin: 0 0 6px; }
-.inside li { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 2px 8px 2px 34px; color: var(--dim); font-size: 14px; font-weight: 500; }
+.inside li { position: relative; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 2px 8px 2px 34px; color: var(--dim); font-size: 14px; font-weight: 500; }
+.inside .room-people { position: absolute; left: 0; }
+@media (hover: hover) {
+  .inside li:not(:hover, :has(:focus-visible)) .room-people { opacity: 0; pointer-events: none; }
+}
+@media (pointer: coarse) {
+  .inside li:has(.room-people) { padding-left: 48px; }
+}
 .inside .avatar { width: 24px; height: 24px; font-size: 12px; }
 .inside [role=img] { display: grid; }
 .inside .speaking { color: var(--text); }
@@ -353,13 +360,14 @@ figcaption { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 
 .controls .on { background: var(--text); color: var(--ink); }
 .controls .off { background: #4d2429; color: #ffc4c8; }
 .controls .danger { width: 68px; background: var(--red); color: #fff; }
-.share { display: flex; }
-.cam { display: flex; position: relative; }
-.controls .cam > button:first-child { border-radius: 12px 0 0 12px; }
-.controls .cam > .more { width: 28px; border-left: 1px solid var(--stage); border-radius: 0 12px 12px 0; }
-.cam .menu { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 5; display: grid; gap: 2px; width: max-content; padding: 6px; border-radius: 10px; background: var(--rail); box-shadow: 0 8px 24px #000a; }
-.controls .cam .menu button, .cam .menu label { display: flex; align-items: center; gap: 10px; width: auto; height: auto; min-height: 44px; padding: 0 12px; border-radius: 7px; background: none; font-size: 14px; font-weight: 600; }
-.controls .cam .menu button:hover, .cam .menu label:hover { background: var(--raised); }
+.split { display: flex; position: relative; }
+.controls .split > button:first-child { border-radius: 12px 0 0 12px; }
+.controls .split > .more { width: 28px; border-left: 1px solid var(--stage); border-radius: 0 12px 12px 0; }
+.split .menu { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 5; display: grid; gap: 2px; width: max-content; padding: 6px; border-radius: 10px; background: var(--rail); box-shadow: 0 8px 24px #000a; }
+.controls .split .menu button, .split .menu label { display: flex; align-items: center; gap: 10px; width: auto; height: auto; min-height: 44px; padding: 0 12px; border-radius: 7px; background: none; font-size: 14px; font-weight: 600; }
+.controls .split .menu button:hover, .split .menu label:hover { background: var(--raised); }
+.share .menu button[aria-pressed=true] { color: var(--live); }
+.share .menu button span { margin-left: auto; }
 /* The soundboard, over the whole row of controls so that it fits on a phone. */
 .controls { position: relative; }
 .board { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 5; display: grid; gap: 10px; width: min(440px, 100%); max-height: min(440px, 55dvh); overflow-y: auto; padding: 14px; border-radius: 12px; background: var(--rail); box-shadow: 0 8px 24px #000a; text-align: left; }
@@ -378,8 +386,6 @@ figcaption { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 
 :is(.call, .call-panel) .controls .board .icon { flex: none; width: 40px; background: none; }
 .board button:hover { background: var(--high); }
 .played { position: absolute; top: 8px; left: 10px; font-size: clamp(24px, 22cqh, 64px); line-height: 1; pointer-events: none; }
-.share button { border-radius: 12px 0 0 12px; }
-.share select { height: 48px; max-width: 250px; background: var(--raised); border-left: 1px solid var(--stage); border-radius: 0 12px 12px 0; }
 /* The call you are in, in the sidebar: always there, above your name. */
 .call-panel { display: grid; gap: 8px; margin: 8px 8px 0; padding: 8px; background: var(--raised); border-radius: 10px; }
 .call-panel .room { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -387,10 +393,12 @@ figcaption { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 
 .back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .back small { display: block; }
 .call-panel .hang { color: var(--bad); }
-.call-panel .controls { flex-wrap: nowrap; gap: 4px; }
+.call-panel .controls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
 .call-panel .controls > *, .call-panel .controls > span > button { flex: 1; width: 100%; min-width: 0; }
 .call-panel .controls > button, .call-panel .controls > span > button { height: 36px; border-radius: 8px; background: var(--high); }
 .call-panel .controls > .on, .call-panel .controls > span > .on { background: var(--text); }
+.call-panel .controls > .split { position: static; }
+.call-panel .controls .split > .more { flex: 0 0 32px; }
 .call-panel .board { left: 0; transform: none; width: min(440px, 100vw - 104px); }
 /* On a phone the sidebar is hidden, so a bar above the conversation keeps the essentials. */
 .call.docked { flex: none; order: -1; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 6px 10px; background: var(--side); }
@@ -732,9 +740,9 @@ button.face { display: contents; }
   .grid.strip { flex-basis: 80px; gap: 6px; }
   .strip .tile { height: 80px; }
   .controls { gap: 5px; }
-  .call:not(.docked) .controls button { width: 44px; }
+  .call:not(.docked) .controls .share { position: static; }
+  .call:not(.docked) .controls button:not(.menu button) { width: 44px; }
   .call:not(.docked) .controls .danger { width: 52px; }
-  .share select { width: 62px; padding: 0 6px; }
   .account[open] { grid-template-columns: minmax(0, 1fr) auto; }
   .sections { display: none; }
   .settings { padding: 18px 0 40px 16px; }
@@ -749,6 +757,7 @@ button.face { display: contents; }
 /* Fingers: bigger targets, and 16px fields so phones don't zoom in on them. */
 @media (hover: none) { .remove { opacity: 1; } .member-actions { position: static; } }
 @media (pointer: coarse) {
+  .call-panel .controls .split > .more { flex-basis: 44px; }
   input, select, textarea { font-size: 16px; }
   button, select, .square, .composer textarea { min-height: 44px; }
   .square { min-width: 44px; }

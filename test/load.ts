@@ -71,7 +71,8 @@ async function share(person: Page, preset: string, noise: boolean) {
     : `c.fillStyle='#123';c.fillRect(0,0,2560,1440);for(let i=0;i<8;i++){c.fillStyle='hsl('+i*45+' 70% 50%)';c.fillRect((n*9+i*330)%2560,i*180,300,150)}`}
     c.fillStyle='#fff';c.font='200px sans-serif';c.fillText(n,900,760);requestAnimationFrame(f)})()</script>`)
   await person.bringToFront()
-  await person.getByLabel('Calidad de la pantalla compartida').selectOption(preset)
+  await person.getByRole('main').getByRole('button', { name: 'Resolución de la pantalla compartida' }).click()
+  await person.locator(`main .share button[value="${preset}"]`).click()
   await person.getByRole('main').getByRole('button', { name: 'Compartir pantalla' }).click()
   await person.getByRole('main').getByRole('button', { name: 'Dejar de compartir' }).waitFor()
   await film.bringToFront()
@@ -122,7 +123,7 @@ try {
   }
 
   if (what === 'quality') {
-    for (const [preset, noise] of [['game', false], ['game', true], ['max', false], ['max', true], ['text', false]] as const) {
+    for (const [preset, noise] of [['low', false], ['hd', false], ['game', false], ['game', true], ['max', false], ['max', true], ['text', false]] as const) {
       const stop = await share(beto, preset, noise)
       await playing(ana, '.stage video')
       await sleep(8000) // The encoder ramps up.
