@@ -176,6 +176,8 @@ Cada persona puede poner un sonido por segundo. El volumen del panel es solo par
 
 Antes de entrar a una sala o llamada privada, usa el micrófono o los auriculares junto a tu perfil. El rojo indica qué está apagado. La elección se conserva hasta que la cambies o recargues la página. Los controles dentro de la llamada solo afectan a esa llamada.
 
+Mientras estás en una llamada, la barra lateral muestra siempre un panel con la sala, cámara, pantalla, «Sonidos», personas, dispositivos y salir, y el micrófono y los auriculares siguen junto a tu perfil. Bajo tu nombre se lee en qué sala estás; al pasar el puntero, tu nombre de usuario. `Call.tsx` dibuja ahí esos controles con portales, así que muchos botones están dos veces: en las pruebas, búscalos dentro de `main` o de la barra.
+
 La lista de canales muestra quién tiene el micrófono o el sonido apagado, también a quien no está en la sala (y puede verla). «Ensordecer» apaga además el micrófono. Cada app informa de su estado por el WebSocket. Con pulsar para hablar no se cuenta como silenciado.
 
 ## Reloj de las salas
@@ -207,7 +209,7 @@ Un canal compartido entre varios equipos solo lo gestiona quien lleva todos. Añ
 
 ## Cuentas
 
-El alta requiere invitación. Con contraseña se pide nombre y correo. Se comprueba el formato del correo, sin enviar un mensaje de confirmación. Para entrar sirven tanto el nombre como el correo. Las cuentas anteriores conservan el acceso con su nombre. El correo solo se muestra en «Mi cuenta».
+El alta requiere invitación. Con contraseña se pide nombre y correo. Se comprueba el formato del correo, sin enviar un mensaje de confirmación. Para entrar sirven tanto el nombre como el correo. Las cuentas anteriores conservan el acceso con su nombre. El correo solo se muestra en «Mi cuenta», donde también está «Cerrar sesión», al final.
 
 ### Acceso opcional con Google
 

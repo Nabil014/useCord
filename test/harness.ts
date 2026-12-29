@@ -59,7 +59,7 @@ export async function start(args: string[] = [], google: Pick<Options, 'googleCl
   }
   const join_ = async (page: Page) => {
     await page.getByRole('button', { name: /Sala principal/ }).first().click()
-    await page.getByRole('button', { name: 'Silenciar' }).waitFor()
+    await page.getByRole('main').getByRole('button', { name: 'Silenciar' }).waitFor()
   }
   const dump = async () => {
     for (const p of pages) console.log('--- pantalla:', (await p.locator('main').innerText().catch(() => '')).slice(0, 600))

@@ -72,12 +72,12 @@ async function share(person: Page, preset: string, noise: boolean) {
     c.fillStyle='#fff';c.font='200px sans-serif';c.fillText(n,900,760);requestAnimationFrame(f)})()</script>`)
   await person.bringToFront()
   await person.getByLabel('Calidad de la pantalla compartida').selectOption(preset)
-  await person.getByRole('button', { name: 'Compartir pantalla' }).click()
-  await person.getByRole('button', { name: 'Dejar de compartir' }).waitFor()
+  await person.getByRole('main').getByRole('button', { name: 'Compartir pantalla' }).click()
+  await person.getByRole('main').getByRole('button', { name: 'Dejar de compartir' }).waitFor()
   await film.bringToFront()
   return async () => {
     await person.bringToFront()
-    await person.getByRole('button', { name: 'Dejar de compartir' }).click()
+    await person.getByRole('main').getByRole('button', { name: 'Dejar de compartir' }).click()
     await film.close()
   }
 }
@@ -92,7 +92,7 @@ try {
 
   if (what === 'crowd') {
     for (const p of [ana, beto]) {
-      await p.getByRole('button', { name: 'Encender cámara' }).click()
+      await p.getByRole('main').getByRole('button', { name: 'Encender cámara' }).click()
       await p.getByRole('button', { name: 'Activar cámara' }).click()
     }
     stops.push(crowd(room, ['--video-publishers', '98']))
