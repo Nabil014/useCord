@@ -2,17 +2,17 @@ import {
   ConnectionState, DisconnectReason, Room, RoomEvent, Track, VideoPreset, VideoPresets,
   type LocalTrack, type LocalVideoTrack, type Participant, type RemoteTrack,
 } from 'livekit-client'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Channel, User } from '../shared/schema.ts'
 import { api, messageOf } from './api.ts'
 import { BLUR, blurProcessor, canBlur } from './blur.ts'
 import { CameraDialog } from './CameraDialog.tsx'
 import type { Subscribe } from './App.tsx'
-import { applyVolume, DevicesDialog, keyName, PeopleDialog, volumeOf, type PushToTalk } from './CallDialogs.tsx'
+import { applyVolume, DevicesDialog, isOff, keyName, PeopleDialog, setOff, volumeOf, type PushToTalk } from './CallDialogs.tsx'
 import { createPortal } from 'react-dom'
 import { Icon } from './Icon.tsx'
 import { keepOrder, promote, tileWidth } from './layout.ts'
-import { Avatar, personStyle } from './Person.tsx'
+import { Avatar, personStyle, ShowProfile } from './Person.tsx'
 import type { Live } from './Sidebar.tsx'
 import { AddSoundDialog, Soundboard } from './Soundboard.tsx'
 import { boardSeconds, boardVolume, playBoard, stopBoard } from './soundboard.ts'
@@ -61,17 +61,22 @@ function Media({ track, muted, className }: { track: LocalTrack | RemoteTrack; m
     : <video ref={ref as React.RefObject<HTMLVideoElement>} className={className} autoPlay playsInline muted={muted} />
 }
 
-function Tile({ participant: p, local, deaf, played, focused, onFocus }: { participant: Participant; local: boolean; deaf: boolean; played: string | undefined; focused: boolean; onFocus: () => void }) {
+function Tile({ participant: p, local, deaf, played, focused, onFocus, silenced, noVideo, actions }: {
+  participant: Participant; local: boolean; deaf: boolean; played: string | undefined; focused: boolean; onFocus: () => void
+  /** Turned off only for you. */
+  silenced: boolean; noVideo: boolean; actions: ReactNode
+}) {
   const camera = p.getTrackPublication(Camera)
   const mic = p.getTrackPublication(Microphone)
-  const on = camera && !camera.isMuted
+  const on = camera && !camera.isMuted && !noVideo
   const name = p.name || p.identity
   return (
     <figure className={'tile' + (p.isSpeaking || played ? ' speaking' : '')} style={personStyle(p.identity)}>
       {on && camera.track ? <Media track={camera.track as RemoteTrack} muted className={local ? 'mirror' : ''} /> : <Avatar id={p.identity} name={name} />}
-      <figcaption>{(!mic || mic.isMuted) && <span className="muted" role="img" aria-label="Sin micro"><Icon name="micOff" size={15} /></span>}{deaf && <span className="muted" role="img" aria-label="Ensordecido"><Icon name="deaf" size={15} /></span>}{name}{local && ' (tú)'}</figcaption>
+      <figcaption>{(!mic || mic.isMuted) && <span className="muted" role="img" aria-label="Sin micro"><Icon name="micOff" size={15} /></span>}{deaf && <span className="muted" role="img" aria-label="Ensordecido"><Icon name="deaf" size={15} /></span>}{silenced && <span className="muted" role="img" aria-label="No le oyes"><Icon name="voiceOff" size={15} /></span>}{noVideo && <span className="muted" role="img" aria-label="Video oculto para ti"><Icon name="camOff" size={15} /></span>}{name}{local && ' (tú)'}</figcaption>
       {played && <span className="played" role="img" aria-label={`Sonido de ${name}`}>{played}</span>}
       <button className="focus" {...named(focused ? `Quitar foco de ${name}` : `Enfocar a ${name}`)} aria-pressed={focused} onClick={onFocus}><span><Icon name={focused ? 'close' : 'full'} size={16} /></span></button>
+      {actions}
     </figure>
   )
 }
@@ -172,12 +177,15 @@ interface CallProps {
   moderate: boolean
   /** Where a moderator can move people. */
   rooms: Channel[]
+  /** Opens your private conversation with them. */
+  onMessage: (userId: string) => void
 }
 
 const saved = (kind: MediaDeviceKind): string | undefined => localStorage[kind] || undefined
 const savedPtt = (): PushToTalk => ({ enabled: localStorage.ptt === '1', key: localStorage.pttKey || 'Space' })
 
-export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, user, subscribe, onPeople, entry, onMedia, deafened, moderate, rooms }: CallProps) {
+export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, user, subscribe, onPeople, entry, onMedia, deafened, moderate, rooms, onMessage }: CallProps) {
+  const showProfile = useContext(ShowProfile)
   // Dynacast stops sending the sizes nobody watches; adaptiveStream asks for the size each tile needs.
   const room = useMemo(() => new Room({
     adaptiveStream: { pixelDensity: 'screen' },
@@ -336,7 +344,7 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
     const wanted = new Set(visible ? [...onPage.filter((i) => !i.screen || !staged), ...(focused ? [focused] : [])].map((i) => i.key) : [])
     for (const p of room.remoteParticipants.values()) {
       for (const pub of p.trackPublications.values()) {
-        const want = pub.source === Camera ? wanted.has(`person:${p.identity}`)
+        const want = pub.source === Camera ? wanted.has(`person:${p.identity}`) && !isOff('novideo', p.identity)
           : pub.source === ScreenShare ? wanted.has(`screen:${p.identity}`) && (staged || !(pub.trackSid in paused))
             : pub.source === ScreenShareAudio ? p === heard : true
         if (pub.isDesired !== want) pub.setSubscribed(want)
@@ -413,7 +421,7 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
     const off = subscribe((e) => {
       if (e.t !== 'sound' || e.channelId !== channelId) return
       // Someone you turned down is turned down here too.
-      const volume = (boardVolume() / 100) * (e.userId === user.id ? 1 : volumeOf(e.userId) / 100)
+      const volume = (boardVolume() / 100) * (e.userId === user.id ? 1 : isOff('silenced', e.userId) ? 0 : volumeOf(e.userId) / 100)
       playBoard(e.id, volume, () => !stopped && !deafNow.current).catch(() => {}) // Deleted meanwhile.
       const now = { emoji: e.emoji }
       setPlayed((all) => ({ ...all, [e.userId]: now }))
@@ -472,13 +480,32 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
     await me.setMicrophoneEnabled(!me.isMicrophoneEnabled)
   }, 'el micrófono')
 
+  const toggleOff = (what: 'silenced' | 'novideo', id: string) => {
+    setOff(what, id, !isOff(what, id))
+    refresh((n) => n + 1) // The effects above apply it.
+  }
+  /** What you can do with someone, over their tile. */
+  const personActions = (p: Participant) => {
+    const id = p.identity, name = p.name || id
+    const silenced = isOff('silenced', id), noVideo = isOff('novideo', id)
+    return (
+      <div className="person-actions" role="group" aria-label={`Acciones para ${name}`}>
+        <button {...named(silenced ? `Volver a oír a ${name}` : `Dejar de oír a ${name}`)} aria-pressed={silenced} onClick={() => toggleOff('silenced', id)}><Icon name={silenced ? 'voiceOff' : 'voice'} size={16} /></button>
+        {(noVideo || p.isCameraEnabled) && <button {...named(noVideo ? `Mostrar el video de ${name}` : `Ocultar el video de ${name}`)} aria-pressed={noVideo} onClick={() => toggleOff('novideo', id)}><Icon name={noVideo ? 'camOff' : 'cam'} size={16} /></button>}
+        <button {...named(`Enviar mensaje a ${name}`)} onClick={() => onMessage(id)}><Icon name="chat" size={16} /></button>
+        <button {...named(`Ver perfil de ${name}`)} onClick={() => showProfile(id)}><Icon name="user" size={16} /></button>
+      </div>
+    )
+  }
+
   const state = room.state
   const tile = ({ p, screen, key }: typeof items[number]) => screen
     ? <ScreenTile key={key} participant={p} live={!staged} paused={paused[p.getTrackPublication(ScreenShare)!.trackSid]}
       onPause={(frame) => setPaused((all) => ({ ...all, [p.getTrackPublication(ScreenShare)!.trackSid]: frame }))} onFocus={() => setFocusKey(key)} />
     : <Tile key={key} participant={p} local={p === me} deaf={p === me ? deaf : deafened.includes(p.identity)}
     played={played[p.identity]?.emoji}
-    focused={key === focusKey} onFocus={() => setFocusKey(key === focusKey ? null : key)} />
+    focused={key === focusKey} onFocus={() => setFocusKey(key === focusKey ? null : key)}
+    silenced={p !== me && isOff('silenced', p.identity)} noVideo={p !== me && isOff('novideo', p.identity)} actions={p !== me && personActions(p)} />
   const audio = [...room.remoteParticipants.values()].flatMap((p) => [...p.trackPublications.values()]).filter((t) => t.kind === 'audio' && t.track)
   /** The microphone and the sound: in the call's own controls and beside your name. */
   const voiceButtons = (kind = '', size = 23) => <>
