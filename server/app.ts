@@ -15,7 +15,7 @@ import * as input from '../shared/schema.ts'
 import type { Board, BoardElement, BoardSound, Category, Channel, LogEntry, Member, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
 import { verifyGoogle, type FindKey } from './google.ts'
 import { openDb } from './db.ts'
-import { createPush, type Device, type SendPush } from './push.ts'
+import { createPush, type Device, type Notice, type SendPush } from './push.ts'
 import { newSecret, verify } from './totp.ts'
 
 const derive = promisify(scrypt)
@@ -28,7 +28,7 @@ declare global {
   namespace Express { interface Request { user: SessionUser } }
 }
 type SessionUser = User & { session: string }
-type Client = WebSocket & { userId: string; session: string; voice: string | null; muted: boolean; deaf: boolean; camera: boolean; alive: boolean; key: string; board: string | null; visible: boolean }
+type Client = WebSocket & { userId: string; session: string; voice: string | null; muted: boolean; deaf: boolean; camera: boolean; alive: boolean; key: string; board: string | null; visible: boolean; reported: boolean }
 
 export interface Options {
   googleClientId?: string
@@ -43,6 +43,8 @@ export interface Options {
   temporaryGraceMs?: number
   /** How long each person waits between two sounds of the soundboard. */
   soundGapMs?: number
+  /** How long an unanswered call may stay empty before it counts as missed. */
+  ringGraceMs?: number
   /** Who the push services can write to about this server: an https: or mailto: address. */
   pushContact?: string
   /** Replaces the real delivery in the tests. */
@@ -92,7 +94,7 @@ async function checkPassword(password: string, stored: string) {
 
 export async function createApp(options: Options) {
   const { dataDir, livekit, maxUpload = 200 * 1024 * 1024, secureCookie = false, trustProxy = false,
-    sweepMs = 10_000, temporaryGraceMs = 60_000, soundGapMs = 1000, pushContact = 'mailto:usecord@example.com' } = options
+    sweepMs = 10_000, temporaryGraceMs = 60_000, soundGapMs = 1000, ringGraceMs = 5000, pushContact = 'mailto:usecord@example.com' } = options
   const moveMs = 3000
   const filesDir = resolve(dataDir, 'files')
   mkdirSync(filesDir, { recursive: true })
@@ -265,24 +267,52 @@ export async function createApp(options: Options) {
     for (const id of occupied.keys()) if (!inRoom(id)) occupied.delete(id)
     for (const ws of clients()) if (ws.readyState === 1 && ws.voice && !occupied.has(ws.voice)) occupied.set(ws.voice, Date.now())
     for (const ws of clients()) send(ws, presenceFor(ws.userId))
+    checkRinging()
   }
-  /** A mention or a private message, on every device of that person where useCord isn't on screen. */
-  const pushMessage = (message: Message) => {
-    const { id, channelId, userId, author, text, fileName } = message
+  /** On every device of those people where useCord isn't on screen. */
+  const pushTo = (people: string[], channelId: string, ttl: number, notice: (channel: Channel, preview: boolean) => Pick<Notice, 'title' | 'body'> & Partial<Notice>) => {
+    if (!people.length) return
     const devices = all<Device & { user: string; session: string; preview: number }>(
       `SELECT p.endpoint, p.p256dh, p.auth, p.preview, p.session, u.id user FROM push_subscriptions p
       JOIN sessions s ON s.hash = p.session AND s.expires > ? JOIN users u ON u.id = s.user_id
-      WHERE u.id != ? AND u.availability != 'dnd' AND (EXISTS (SELECT 1 FROM mentions x WHERE x.message_id = ? AND x.user_id = u.id)
-        OR EXISTS (SELECT 1 FROM channel_members cm JOIN channels c ON c.id = cm.channel_id AND c.direct = 1 WHERE c.id = ? AND cm.user_id = u.id))`,
-      Date.now(), userId, id, channelId)
+      WHERE u.availability != 'dnd' AND u.id IN (SELECT value FROM json_each(?))`, Date.now(), JSON.stringify(people))
     for (const device of devices) {
       const channel = channelFor(device.user, channelId)
       if (!channel || [...clients()].some((ws) => ws.readyState === 1 && ws.visible && ws.session === device.session)) continue
-      push.send(device, {
-        title: channel.direct ? author : `${author} en #${channel.name}`,
-        body: device.preview ? [...(text || fileName || '')].slice(0, 140).join('') : 'Mensaje nuevo',
-        tag: channelId, channel: channelId,
-      }, DAY / 1000)
+      push.send(device, { tag: channelId, channel: channelId, ...notice(channel, !!device.preview) }, ttl)
+    }
+  }
+  const pairOf = (channelId: string) => all<{ id: string }>('SELECT user_id id FROM channel_members WHERE channel_id = ?', channelId).map((x) => x.id)
+  /** A mention or a private message. */
+  const pushMessage = ({ channelId, userId, author, text, fileName, mentions }: Message) =>
+    pushTo([...new Set([...mentions, ...pairOf(channelId)])].filter((id) => id !== userId), channelId, DAY / 1000, (channel, preview) => ({
+      title: channel.direct ? author : `${author} en #${channel.name}`,
+      body: preview ? [...(text || fileName || '')].slice(0, 140).join('') : 'Mensaje nuevo',
+    }))
+
+  /** Private calls that nobody has answered yet, by conversation. */
+  const ringing = new Map<string, { caller: string; callee: string; ending?: ReturnType<typeof setTimeout> }>()
+  const ring = (channelId: string, caller: string) => {
+    const callee = pairOf(channelId).find((id) => id !== caller)
+    if (!callee) return
+    clearTimeout(ringing.get(channelId)?.ending)
+    ringing.set(channelId, { caller, callee })
+    // Later than this it would announce a call that has probably ended.
+    pushTo([callee], channelId, 30, () => ({ title: `${nameOf('users', caller)} te está llamando`, body: 'Pulsa para abrir la conversación.', tag: 'call' + channelId }))
+  }
+  /** Replaces «te está llamando», which would otherwise stay on the devices. */
+  const stopRinging = (channelId: string, title: string) => {
+    const call = ringing.get(channelId)!
+    clearTimeout(call.ending)
+    ringing.delete(channelId)
+    pushTo([call.callee], channelId, DAY / 1000, () => ({ title, body: '', tag: 'call' + channelId, quiet: true }))
+  }
+  const checkRinging = () => {
+    for (const [id, call] of ringing) {
+      if (inRoom(id, call.callee)) stopRinging(id, 'Llamada contestada')
+      else if (inRoom(id)) { clearTimeout(call.ending); delete call.ending }
+      // The caller may only have lost the connection for a moment.
+      else call.ending ??= setTimeout(() => stopRinging(id, `Llamada perdida de ${nameOf('users', call.caller)}`), ringGraceMs)
     }
   }
   const sendLayout = () => { for (const ws of clients()) send(ws, { t: 'channels', ...layoutFor(ws.userId) }) }
@@ -1317,7 +1347,7 @@ export async function createApp(options: Options) {
     const user = req.url === '/ws' && sameOrigin ? userFrom(req) : null
     if (!user) return socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
     wss.handleUpgrade(req, socket, head, (socket) => {
-      const ws = Object.assign(socket, { userId: user.id, session: user.session, voice: null as string | null, muted: false, deaf: false, camera: false, alive: true, key: randomUUID(), board: null as string | null, visible: false })
+      const ws = Object.assign(socket, { userId: user.id, session: user.session, voice: null as string | null, muted: false, deaf: false, camera: false, alive: true, key: randomUUID(), board: null as string | null, visible: false, reported: false })
       ws.on('pong', () => { ws.alive = true })
       ws.on('error', () => ws.terminate())
       ws.on('close', () => { openBoard(ws, null); sendPresence() })
@@ -1334,6 +1364,9 @@ export async function createApp(options: Options) {
         }
         const { channelId } = event.data
         const ok = channelId && callable(ws.userId, channelId)
+        // The first report of a connection says where you already were: only a later one starts a call.
+        if (ok && ok.direct && ws.reported && ws.voice !== channelId && !inRoom(channelId)) ring(channelId, ws.userId)
+        ws.reported = true
         ws.voice = ok ? channelId : null
         ws.muted = !!ok && event.data.muted
         ws.deaf = !!ok && event.data.deaf
@@ -1376,6 +1409,8 @@ export async function createApp(options: Options) {
     for (const ws of clients()) ws.terminate()
     server.closeAllConnections()
     await new Promise<unknown>((done) => server.close(done))
+    for (const call of ringing.values()) clearTimeout(call.ending)
+    ringing.clear()
     push.close()
     db.close()
   }

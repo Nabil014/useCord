@@ -71,7 +71,7 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 - [x] Superreacciones, con animación para quien ve el mensaje
 - [x] 16. Menciones y notificaciones
 - [~] Avisos de menciones y mensajes privados con la app cerrada (Web Push). Probado en Chrome para Mac, con entrega real; faltan teléfonos y los demás navegadores.
-- [ ] Avisos de llamadas privadas con la app cerrada
+- [~] Avisos de llamadas privadas con la app cerrada. Probado en Chrome para Mac; faltan teléfonos y los demás navegadores.
 - [x] 17. Búsqueda, respetando los permisos
 - [x] 18. Mensajes privados
 - [x] Fijar mensajes, con barra y lista en cada chat

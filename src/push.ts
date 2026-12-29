@@ -110,5 +110,5 @@ export function notify(userId: string, title: string, body: string, tag: string,
 
 /** Takes away this device's notices about something already seen. */
 export const clearNotices = async (tag: string) => {
-  for (const note of await worker?.getNotifications({ tag }).catch(() => []) ?? []) note.close()
+  for (const note of await navigator.serviceWorker?.getRegistration().then((r) => r?.getNotifications({ tag })).catch(() => []) ?? []) note.close()
 }

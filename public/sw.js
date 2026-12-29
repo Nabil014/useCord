@@ -3,10 +3,10 @@ addEventListener('install', () => skipWaiting())
 addEventListener('activate', (e) => e.waitUntil(clients.claim()))
 
 addEventListener('push', (e) => {
-  const { title, body, tag, channel } = e.data.json()
+  const { title, body, tag, channel, quiet = false } = e.data.json()
   // Always shown: Safari takes the permission away from whoever receives something and doesn't show it.
   e.waitUntil(registration.showNotification(title, {
-    body, tag, renotify: true, icon: '/icons/192.png', badge: '/icons/badge.png', data: { channel },
+    body, tag, renotify: !quiet, silent: quiet, icon: '/icons/192.png', badge: '/icons/badge.png', data: { channel },
   }))
 })
 

@@ -290,7 +290,7 @@ function Notices({ push }: { push: Push }) {
           onChange={() => attempt(state === 'on' ? push.disable : push.enable)} />Avisos en este dispositivo</label>
         {state === 'on' && <label className="check"><input type="checkbox" checked={push.preview} disabled={busy}
           onChange={(e) => attempt(() => push.setPreview(e.target.checked))} />Mostrar el texto del mensaje</label>}
-        <p className="hint">Menciones y mensajes privados, también con useCord cerrado. El texto se ve en la pantalla bloqueada.</p>
+        <p className="hint">Menciones, mensajes y llamadas privadas, también con useCord cerrado. El texto se ve en la pantalla bloqueada.</p>
         {state === 'on' && <button type="button" disabled={busy} onClick={() => attempt(() => api('/push/test', { method: 'POST' }), 'Aviso enviado.')}>Enviar aviso de prueba</button>}
       </>}
       {message && <p className={message.bad ? 'error' : 'ok'} role={message.bad ? 'alert' : 'status'}>{message.text}</p>}

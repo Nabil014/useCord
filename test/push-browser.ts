@@ -1,5 +1,6 @@
 // Notices with the app closed, in Chrome. Chrome's own delivery is replaced: the server's notice goes straight to the
 // service worker, so this needs no internet. Needs `npm run build`.
+// Run it alone: on a Mac, another Chrome that opens meanwhile makes this one forget its notices.
 import assert from 'node:assert/strict'
 import { randomBytes, createECDH } from 'node:crypto'
 import { join } from 'node:path'
@@ -12,6 +13,8 @@ let delivered = 0
 const t = await start([], { sendPush: async (_device, data) => {
   assert.ok(worker)
   await worker.cdp.send('ServiceWorker.deliverPushMessage', { origin: worker.origin, registrationId: worker.registrationId, data })
+  // Chrome also forgets a notice if the list is read while it is still being shown.
+  await new Promise((r) => setTimeout(r, 400))
   delivered++
 } })
 try {
@@ -32,7 +35,7 @@ try {
   const hide = (on: boolean) => beto.evaluate((on) => (window as unknown as { hide: (on: boolean) => void }).hide(on), on)
   const notices = () => beto.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ title: n.title, body: n.body })))
   const until = async (what: string, check: () => Promise<boolean> | boolean) => {
-    for (let i = 0; i < 100; i++) { if (await check()) return; await beto.waitForTimeout(50) }
+    for (let i = 0; i < 200; i++) { if (await check()) return; await beto.waitForTimeout(50) }
     assert.fail(`no llegó: ${what}`)
   }
   const say = async (text: string) => {
@@ -83,6 +86,21 @@ try {
   assert.equal(new URL(beto.url()).search, '')
   step('al pulsar el aviso se abre su chat')
 
+  await hide(true)
+  const betoId = (await (await beto.request.get(t.base + '/api/me')).json()).user.id as string
+  await ana.request.post(`${t.base}/api/direct/${betoId}`)
+  await ana.getByRole('button', { name: 'Mensajes privados' }).click()
+  await ana.getByRole('region', { name: 'Mensajes privados' }).getByRole('button', { name: /Beto/ }).click()
+  await ana.getByRole('button', { name: 'Llamar' }).click()
+  await until('el aviso de llamada', () => delivered === 3)
+  assert.deepEqual((await notices()).map((n) => n.title), ['Ana te está llamando'])
+  await beto.getByRole('alertdialog', { name: 'Llamada de Ana' }).waitFor()
+  await ana.getByRole('main').getByRole('button', { name: 'Salir', exact: true }).click()
+  await until('la llamada perdida', () => delivered === 4)
+  assert.deepEqual((await notices()).map((n) => n.title), ['Llamada perdida de Ana'])
+  await hide(false)
+  step('llamada privada: avisa y, si nadie contesta, queda como perdida')
+
   await beto.getByRole('button', { name: 'Mi perfil' }).click()
   await beto.getByRole('button', { name: 'Todos los ajustes' }).click()
   const group = beto.getByRole('group', { name: 'Avisos' })
@@ -92,17 +110,18 @@ try {
   await until('el cambio', async () => !(await text.isChecked()) && text.isEnabled())
   await group.getByRole('button', { name: 'Enviar aviso de prueba' }).click()
   await group.getByText('Aviso enviado.').waitFor()
-  await until('el aviso de prueba', async () => (await notices()).some((n) => n.body === 'Los avisos funcionan en este dispositivo.'))
+  await until('el aviso de prueba', () => delivered === 5)
+  assert.ok((await notices()).some((n) => n.body === 'Los avisos funcionan en este dispositivo.'))
   assert.deepEqual(await problems(beto), [])
   await hide(true)
   await say('esto, @Beto, es secreto')
-  await until('el aviso sin texto', async () => (await notices()).some((n) => n.body === 'Mensaje nuevo'))
+  await until('el aviso sin texto', () => delivered === 6)
+  assert.ok((await notices()).some((n) => n.body === 'Mensaje nuevo'))
   await group.getByLabel('Avisos en este dispositivo').click()
   await group.getByRole('button', { name: 'Enviar aviso de prueba' }).waitFor({ state: 'hidden' })
-  const before = delivered
   await say('a @Beto ya no avisa')
-  await beto.waitForTimeout(500)
-  assert.equal(delivered, before)
+  await beto.waitForTimeout(800)
+  assert.equal(delivered, 6)
   assert.ok(!(await notices()).some((n) => n.body.includes('ya no avisa')))
   await beto.reload()
   assert.equal(await beto.getByRole('button', { name: 'Activar avisos' }).count(), 0) // They said no: it isn't offered again.
