@@ -107,6 +107,10 @@ export const migrations: string[] = [
      file_id TEXT NOT NULL UNIQUE REFERENCES files(id), created INTEGER NOT NULL, PRIMARY KEY (channel_id, id));`,
   // 14. Super reactions.
   `ALTER TABLE reactions ADD COLUMN super INTEGER NOT NULL DEFAULT 0;`,
+  // 15. Pinned messages: when, and by whom.
+  `ALTER TABLE messages ADD COLUMN pinned INTEGER;
+   ALTER TABLE messages ADD COLUMN pinned_by TEXT REFERENCES users(id);
+   CREATE INDEX messages_pinned ON messages(channel_id, pinned) WHERE pinned IS NOT NULL;`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

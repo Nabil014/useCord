@@ -168,7 +168,8 @@ export async function createApp(options: Options) {
   }
   const MESSAGE = `SELECT m.id, m.channel_id channelId, m.user_id userId, u.name author, m.text, m.created, m.edited,
     f.id fileId, f.name fileName, f.mime fileMime, f.size fileSize,
-    m.reply_to replyTo, ru.name replyAuthor, substr(coalesce(nullif(r.text, ''), rf.name), 1, 140) replyText
+    m.reply_to replyTo, ru.name replyAuthor, substr(coalesce(nullif(r.text, ''), rf.name), 1, 140) replyText,
+    m.pinned, (SELECT name FROM users WHERE id = m.pinned_by) pinnedBy
     FROM messages m JOIN users u ON u.id = m.user_id LEFT JOIN files f ON f.id = m.file_id
     LEFT JOIN messages r ON r.id = m.reply_to LEFT JOIN users ru ON ru.id = r.user_id LEFT JOIN files rf ON rf.id = r.file_id`
   /** Adds reactions and mentions to rows read with MESSAGE. */
@@ -913,7 +914,7 @@ export async function createApp(options: Options) {
     res.status(201).json(message)
   })
 
-  interface Stored { id: number; user_id: string; file_id: string | null; channel_id: string }
+  interface Stored { id: number; user_id: string; file_id: string | null; channel_id: string; pinned: number | null }
   /** The message, if it exists and this person can see its channel. */
   const seenMessage = (req: Request) => {
     const { id } = parse(input.byMessage, req.params)
@@ -960,6 +961,34 @@ export async function createApp(options: Options) {
       run(`INSERT INTO reactions (message_id, user_id, emoji, super) VALUES (?,?,?,?)
         ON CONFLICT (message_id, user_id, emoji) DO UPDATE SET super = excluded.super`, m.id, req.user.id, emoji, +big)
     }
+    res.json(updated(m))
+  })
+  api.get('/channels/:id/pins', (req, res) => {
+    const { id } = visible(req.user.id, parse(input.byId, req.params).id)
+    res.json(complete(all<Message>(`${MESSAGE} WHERE m.channel_id = ? AND m.pinned IS NOT NULL ORDER BY m.pinned DESC, m.id DESC`, id)))
+  })
+  /** The message, if this person can pin and unpin it: either of the two in a private conversation, and whoever manages the channel elsewhere. */
+  const pinnable = (req: Request) => {
+    const m = seenMessage(req)
+    const channel = visible(req.user.id, m.channel_id)
+    need(channel.direct || canManage(req.user.id, channel), 403, 'No puedes fijar mensajes en este canal.')
+    const note = (action: string) => { if (!channel.direct) log(req, action, `${nameOf('users', m.user_id)} en ${channel.name}`) }
+    return { m, note }
+  }
+  api.put('/messages/:id/pin', (req, res) => {
+    const { m, note } = pinnable(req)
+    if (m.pinned) return void res.json(messageById(m.id)) // Someone else got there first.
+    const { n } = one<{ n: number }>('SELECT count(*) n FROM messages WHERE channel_id = ? AND pinned IS NOT NULL', m.channel_id)!
+    need(n < input.MAX_PINS, 409, `Solo se pueden fijar ${input.MAX_PINS} mensajes. Desfija alguno antes.`)
+    run('UPDATE messages SET pinned = ?, pinned_by = ? WHERE id = ?', Date.now(), req.user.id, m.id)
+    note('Fijó un mensaje')
+    res.json(updated(m))
+  })
+  api.delete('/messages/:id/pin', (req, res) => {
+    const { m, note } = pinnable(req)
+    if (!m.pinned) return void res.json(messageById(m.id))
+    run('UPDATE messages SET pinned = NULL, pinned_by = NULL WHERE id = ?', m.id)
+    note('Desfijó un mensaje')
     res.json(updated(m))
   })
   api.post('/channels/:id/read', json, (req, res) => {

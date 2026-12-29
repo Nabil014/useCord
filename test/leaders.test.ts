@@ -51,6 +51,13 @@ test('only administrators define roles and hand them out', async () => {
   }
 })
 
+test('a leader pins messages only where they manage', async () => {
+  const say = async (id: string) => (await api.call(admin, 'POST', `/api/channels/${id}/messages`, { text: 'aviso' })).data.id
+  const [own, everyone] = [await say(await make('avisos', 'text', [mine])), await say(open)]
+  assert.equal(await status(leader, 'PUT', `/api/messages/${own}/pin`), 200)
+  assert.equal(await status(leader, 'PUT', `/api/messages/${everyone}/pin`), 403)
+})
+
 test('a leader adds and removes people in their team only', async () => {
   assert.equal(await status(person, 'PUT', `/api/roles/${mine}/members/${personId}`), 403)
   assert.equal(await status(leader, 'PUT', `/api/roles/${other}/members/${personId}`), 403)

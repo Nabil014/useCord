@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Message } from '../shared/schema.ts'
-import { change, excerpt, lengthNote, newSupers } from '../src/messages.ts'
+import { change, changePins, excerpt, lengthNote, newSupers } from '../src/messages.ts'
 
 const message = (id: number, text = '', channelId = 'a') => ({ id, text, channelId }) as Message
 
@@ -13,6 +13,17 @@ test('live events change the list once, and only for their channel', () => {
   assert.equal(change(list, 'a', { t: 'message', message: message(4, '', 'b') }), list)
   assert.equal(change(list, 'a', { t: 'message-updated', message: message(2, 'nuevo') })[1]!.text, 'nuevo')
   assert.deepEqual(change(list, 'a', { t: 'message-deleted', id: 1, channelId: 'a' }).map((m) => m.id), [2])
+})
+
+test('pinned messages follow live events, the last one pinned first', () => {
+  const pin = (id: number, pinned: number | null, channelId = 'a') => ({ ...message(id, '', channelId), pinned })
+  const list = [pin(1, 200), pin(2, 100)]
+  const ids = (m: Message) => changePins(list, 'a', { t: 'message-updated', message: m }).map((p) => p.id)
+  assert.deepEqual(ids(pin(3, 300)), [3, 1, 2])
+  assert.deepEqual(ids(pin(2, 100)), [1, 2]) // Edited: it keeps its place.
+  assert.deepEqual(ids(pin(1, null)), [2])
+  for (const other of [pin(4, null), pin(4, 400, 'b')]) assert.equal(changePins(list, 'a', { t: 'message-updated', message: other }), list)
+  assert.deepEqual(changePins(list, 'a', { t: 'message-deleted', id: 1, channelId: 'a' }).map((p) => p.id), [2])
 })
 
 test('the length is mentioned only near the limit, without counting outer spaces', () => {

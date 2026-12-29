@@ -5,7 +5,8 @@ import { api, messageOf, size, upload } from './api.ts'
 import type { AppEvent, Subscribe } from './App.tsx'
 import { Icon } from './Icon.tsx'
 import { MessageView } from './Message.tsx'
-import { change, lengthNote } from './messages.ts'
+import { change, changePins, lengthNote } from './messages.ts'
+import { Pins } from './Pins.tsx'
 
 const day = new Intl.DateTimeFormat('es', { dateStyle: 'long' })
 
@@ -17,13 +18,15 @@ interface Props {
 
 export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Props) {
   const [replying, setReplying] = useState<Message | null>(null)
-  const [focused, setFocused] = useState<number | undefined>(focus)
+  // A new object each time, so that jumping again to the same message scrolls again.
+  const [focused, setFocused] = useState(focus ? { id: focus } : undefined)
   const [people, setPeople] = useState<string[]>([])
   const [caret, setCaret] = useState(0)
   const [pick, setPick] = useState(0)
   const [dismissed, setDismissed] = useState(-1)
   const area = useRef<HTMLTextAreaElement>(null)
   const [messages, setMessages] = useState<Message[] | null>(null)
+  const [pins, setPins] = useState<Message[]>([])
   const [more, setMore] = useState(false)
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -47,15 +50,16 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
     const { current: all } = loads, turn = ++all.asked, meanwhile: AppEvent[] = []
     all.waiting.add(meanwhile)
     try {
-      const got = await fetchFrom(id)
+      const [got, pinned] = await Promise.all([fetchFrom(id), api<Message[]>(`/channels/${channel.id}/pins`)])
       if (turn < all.shown) return
       all.shown = turn
       if (id) atEnd.current = false
       setMessages(meanwhile.reduce((list, e) => change(list, channel.id, e), got.list))
+      setPins(meanwhile.reduce((list, e) => changePins(list, channel.id, e), pinned))
       setMore(got.more)
     } finally { all.waiting.delete(meanwhile) }
   }
-  const show = (id: number) => { atEnd.current = false; setFocused(id) }
+  const show = (id: number) => { atEnd.current = false; setFocused({ id }) }
   const jump = async (id: number) => {
     if (messages?.some((m) => m.id === id)) return show(id)
     try {
@@ -65,7 +69,7 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
   }
   useEffect(() => { if (focus) jump(focus) }, [focus])
   useEffect(() => {
-    const el = focused && document.getElementById('m' + focused)
+    const el = focused && document.getElementById('m' + focused.id)
     // The middle of a message taller than the screen would be a confusing place to land.
     if (el) el.scrollIntoView({ block: el.offsetHeight > box.current!.clientHeight ? 'start' : 'center' })
   }, [focused, messages === null])
@@ -89,6 +93,7 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
       if (e.t === 'reconnected') return void reload()
       for (const list of loads.current.waiting) list.push(e)
       setMessages((l) => l && change(l, channel.id, e))
+      setPins((l) => changePins(l, channel.id, e))
     })
     return () => { gone = true; off() }
   }, [channel.id])
@@ -142,6 +147,8 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
     setProgress(null)
   }
 
+  // The same rule as the server's.
+  const canPin = !!channel.direct || !!channel.manage
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? ''
   // "@" and what follows it, right before the cursor.
   const typed = /(?:^|\s)@([\p{L}\p{N}_.-]*)$/u.exec(text.slice(0, caret))
@@ -158,6 +165,7 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
 
   return (
     <div className="chat" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files[0]) }}>
+      <Pins pins={pins} canPin={canPin} onPick={jump} />
       <div className="messages" role="log" aria-label="Mensajes" tabIndex={0} ref={box} onScroll={track} onLoadCapture={() => { if (atEnd.current) box.current!.scrollTop = box.current!.scrollHeight }}>
         {more && <button className="link" onClick={older}>Ver mensajes anteriores</button>}
         {messages?.length === 0 && <p className="empty">Aún no hay mensajes. Escribe el primero.</p>}
@@ -167,7 +175,7 @@ export function Chat({ channel, user, members, maxUpload, subscribe, focus }: Pr
           return <Fragment key={m.id}>
             {newDay && <p className="day"><span>{day.format(m.created)}</span></p>}
             <MessageView m={m} same={!newDay && prev.userId === m.userId && m.created - prev.created < 300_000} user={user}
-              canDelete={m.userId === user.id || (!!user.admin && !channel.direct)} focused={focused === m.id} nameOf={nameOf}
+              canDelete={m.userId === user.id || (!!user.admin && !channel.direct)} canPin={canPin} focused={focused?.id === m.id} nameOf={nameOf}
               onReply={() => { setReplying(m); area.current?.focus() }} onJump={jump} onResize={track} onError={(e) => setError(messageOf(e))} />
           </Fragment>
         })}
