@@ -19,6 +19,7 @@ services:
       PORT: 3000
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       PUBLIC_HTTPS: "1"
+      PUSH_CONTACT: https://${DOMAIN}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-200}
       LIVEKIT_URL: wss://${DOMAIN:?falta DOMAIN en .env}${PUBLIC_PORT_SUFFIX:-}
       LIVEKIT_INTERNAL_URL: http://127.0.0.1:7880

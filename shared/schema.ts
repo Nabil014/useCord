@@ -157,6 +157,20 @@ export interface Board { elements: BoardElement[]; images: string[] }
 export const replaces = (next: { version: number; versionNonce: number }, old: { version: number; versionNonce: number }) =>
   next.version > old.version || (next.version === old.version && next.versionNonce < old.versionNonce)
 
+/** The services that browsers use. The server calls these addresses, so no others are accepted. */
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|([\w-]+\.)+(push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com))$/
+const isPushService = (address: string) => {
+  if (!URL.canParse(address)) return false
+  const { protocol, host, username, password } = new URL(address) // `host` includes the port, if it isn't the usual one.
+  return protocol === 'https:' && !username && !password && PUSH_HOSTS.test(host)
+}
+export const pushSubscription = z.object({
+  endpoint: z.string().max(2000).refine(isPushService, 'Este navegador usa un servicio de avisos que no se admite.'),
+  keys: z.object({ p256dh: z.string().regex(/^[\w-]{87}=?$/), auth: z.string().regex(/^[\w-]{22}(==)?$/) }),
+  /** Whether the notice includes the text of the message. */
+  preview: z.boolean(),
+})
+
 export const clientEvent = z.discriminatedUnion('t', [
   /** Which room you are in, and whether your microphone and your sound are off there. */
   z.object({ t: z.literal('voice'), channelId: id.nullable(), muted: z.boolean().default(false), deaf: z.boolean().default(false), camera: z.boolean().default(false) }),
@@ -164,6 +178,8 @@ export const clientEvent = z.discriminatedUnion('t', [
   z.object({ t: z.literal('board'), channelId: id.nullable() }),
   /** Where your pointer is on it. */
   z.object({ t: z.literal('pointer'), x: coordinate, y: coordinate, laser: z.boolean(), down: z.boolean() }),
+  /** Whether the page is on screen. If it is, it shows its own notices. */
+  z.object({ t: z.literal('visible'), visible: z.boolean() }),
 ])
 
 export type ChannelType = z.infer<typeof channelType>

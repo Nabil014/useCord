@@ -8,7 +8,7 @@ Esta guía es para personas y para agentes de IA que continúen el desarrollo.
 
 - **Funciona:** cuentas por invitación, chat en vivo, archivos (200 MB), expulsar miembros, no leídos, voz, cámara, pantalla compartida categorías, equipos, canales privados, límites por sala, salas temporales y, desde la etapa 3, edición, respuestas, reacciones, menciones, búsqueda y mensajes privados. Desde la etapa 4, elegir dispositivos, volumen por persona, pulsar para hablar, moderación y llamadas privadas. Desde la etapa 5, perfil con foto y estado, cambio y recuperación de contraseña, verificación en dos pasos, registro de administración y diseño para teléfono.
 - **Etapa 6, publicar:** preparada y probada en local ([deploy/README.md](deploy/README.md)). **Todavía no está instalada en ningún servidor**; faltan servidor, dominios y la [beta](deploy/BETA.md).
-- **Sin probar:** pantalla real a 60 fps, Edge, Firefox, Safari, teléfonos reales, lectores de pantalla, micrófonos y altavoces reales, una aplicación de autenticación real, uso por internet y el modo `dev`.
+- **Sin probar:** pantalla real a 60 fps, Edge, Firefox, Safari, teléfonos reales, lectores de pantalla, avisos en iPhone, Android, Safari, Edge y Firefox, micrófonos y altavoces reales, una aplicación de autenticación real, uso por internet y el modo `dev`.
 
 Lista completa de tareas y resultados de las pruebas: [PLAN.md](PLAN.md). El seguimiento diario está en la base «📋 Tareas» de la página useCord en Notion. No se sincronizan solos: al terminar una tarea, actualiza los dos.
 
@@ -75,6 +75,7 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/Call.tsx` | Llamada, cámaras y pantalla compartida |
 | `src/CallDialogs.tsx` | Dispositivos, volumen y moderación |
 | `src/usePushToTalk.ts` | Pulsar para hablar |
+| `src/push.ts`, `public/sw.js`, `server/push.ts` | Avisos, también con la app cerrada |
 | `src/Soundboard.tsx`, `src/soundboard.ts` | Panel de sonidos y su audio |
 | `src/Login.tsx`, `src/Account.tsx` | Entrada, «Mi cuenta» y registro |
 | `src/Profile.tsx`, `src/ProfileEditor.tsx` | Tarjeta, perfil completo y su editor |
@@ -86,7 +87,7 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `compose.prod.yml`, `Dockerfile`, `deploy/` | Producción |
 | `ops/` | Copias, restauración y alertas |
 
-Variables del servidor: `PORT`, `HOST` (por defecto `127.0.0.1`), `DATA_DIR`, `MAX_UPLOAD_MB`, `PUBLIC_HTTPS=1` (cookie segura detrás de un proxy) y las `LIVEKIT_*` que genera `npm run setup`.
+Variables del servidor: `PORT`, `HOST` (por defecto `127.0.0.1`), `DATA_DIR`, `MAX_UPLOAD_MB`, `PUBLIC_HTTPS=1` (cookie segura detrás de un proxy), `PUSH_CONTACT` (dirección `https:` o `mailto:` para los servicios de avisos; en producción y con Tailscale se pone sola) y las `LIVEKIT_*` que genera `npm run setup`.
 
 ## Reglas al programar
 
@@ -194,6 +195,19 @@ Junto a cada sala de voz ocupada, la lista de canales muestra cuánto lleva con 
 Cada persona elige en «Mi perfil» (al pulsar su nombre, abajo) si está disponible, ausente, ocupada o en «No molestar», y escribe un mensaje en el globo que sale de su foto (Intro lo guarda). También se puede en «Mi cuenta», donde además se cambia el nombre. «No molestar» calla los avisos de menciones, mensajes privados y llamadas; los contadores siguen.
 
 Quien está dentro de una sala de voz puede ponerle un estado (`PUT /api/voice/:id/status`), que ve quien puede ver la sala. Vive en memoria: se borra cuando la sala queda vacía o se reinicia el servidor.
+
+## Avisos
+
+Las menciones y los mensajes privados avisan también con useCord cerrado, mediante Web Push. Cada persona lo activa en cada dispositivo, con «Activar avisos» en la barra lateral o en «Mi cuenta» → «Avisos», donde además puede ocultar el texto del mensaje, enviarse una prueba o desactivarlos. Por defecto el texto se ve, también en la pantalla bloqueada. Las llamadas solo avisan con la página abierta.
+
+- **Quién avisa:** si la página está a la vista, ella misma; si está oculta o cerrada, el servidor. Se decide por dispositivo: tener el portátil abierto no calla el teléfono.
+- **Dónde llegan:** Android; iPhone y iPad desde iOS 16.4, solo si se añade a la pantalla de inicio (hay que volver a iniciar sesión ahí); y en un ordenador, mientras el navegador siga en segundo plano. Hace falta HTTPS, salvo en `localhost`.
+- **Sesión:** la suscripción se borra con ella: al salir, al cambiar la contraseña desde otro dispositivo, al ser expulsado o al caducar a los 30 días. Después hay que volver a entrar para recibir avisos.
+- **Servicios externos:** los entregan Google, Apple, Mozilla o Microsoft, según el navegador. El contenido va cifrado, pero saben cuándo se avisa a cada dispositivo. El servidor solo llama a esos servicios (`PUSH_HOSTS` en `shared/schema.ts`).
+- **Claves:** se crean solas y se guardan en la base de datos, así que entran en las copias. Si se pierden, cada dispositivo se suscribe de nuevo al abrir useCord.
+- Borrar un mensaje no retira un aviso ya entregado. Leerlo lo retira solo en ese dispositivo.
+
+Los iconos de la app instalada los dibuja `scripts/icons.ts`.
 
 ## Sonidos
 

@@ -16,6 +16,7 @@ import { ProfileEditor } from './ProfileEditor.tsx'
 import { Rail, type View } from './Rail.tsx'
 import { Search } from './Search.tsx'
 import { moveChannel, Sidebar, type Layout, type Live } from './Sidebar.tsx'
+import { clearNotices, isSubscribed, notify, usePush } from './push.ts'
 import { play } from './sounds.ts'
 import { ServerBanner, useTheme } from './Theme.tsx'
 
@@ -56,6 +57,12 @@ export function App() {
   return <Home key={me.user.id} initial={me} onSignedOut={() => setMe(null)} />
 }
 
+/** The chat that a notice opened, once: `/?canal=…`, from `public/sw.js`. */
+const linked = (channels: Channel[]) => {
+  const url = new URL(location.href), id = url.searchParams.get('canal')
+  return channels.find((c) => c.id === id)?.id
+}
+
 const narrow = () => innerWidth <= 1180
 
 function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }) {
@@ -77,7 +84,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const [presence, setPresence] = useState<Omit<Presence, 't'>>({ online: [], voice: {}, muted: [], deaf: [], cameras: [], topics: {}, ages: {} })
   /** When each room got its first person, on this computer's clock. */
   const [since, setSince] = useState<Record<string, number>>({})
-  const [current, setCurrent] = useState(initial.channels.find((c) => c.type === 'text' && !c.direct)?.id)
+  const [current, setCurrent] = useState(() => linked(initial.channels) ?? initial.channels.find((c) => c.type === 'text' && !c.direct)?.id)
   const [callId, setCallId] = useState<string | null>(null)
   /** Where the call puts its controls in the sidebar: the panel, and the microphone and sound beside your name. */
   const [panel, setPanel] = useState<HTMLElement | null>(null)
@@ -89,7 +96,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const [unread, setUnread] = useState<Record<string, Unread>>(initial.unread)
   const [searching, setSearching] = useState(false)
   const [focus, setFocus] = useState<{ channel: string; message: number } | null>(null)
-  const [alerts, setAlerts] = useState(() => ('Notification' in window ? Notification.permission : 'denied'))
+  const push = usePush(user.id)
   const [connected, setConnected] = useState(false)
   const [notice, setNotice] = useState('')
   const [menu, setMenu] = useState(false)
@@ -99,7 +106,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   // A call needs the room, so the member list starts closed there and on small screens.
   const [people, setPeople] = useState(() => ({ text: !narrow(), voice: false }))
   /** The voice room whose chat is open. */
-  const [roomChat, setRoomChat] = useState<string | null>(null)
+  const [roomChat, setRoomChat] = useState<string | null>(() => linked(initial.channels) ?? null)
   /** The channel whose whiteboard is open. */
   const [drawing, setDrawing] = useState<string | null>(null)
   const socket = useRef<WebSocket | null>(null)
@@ -128,6 +135,16 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
     setChannels(next)
   }
 
+  const goTo = (id: string) => { setFocus(null); setCurrent(id); setRoomChat(id); setDrawing(null); setMenu(false) }
+  useEffect(() => {
+    history.replaceState(null, '', location.pathname + location.hash) // Reloading must not open the notice's chat again.
+    const clicked = ({ data }: MessageEvent) => { if (data?.t === 'open' && known.current.some((c) => c.id === data.channel)) goTo(data.channel) }
+    navigator.serviceWorker?.addEventListener('message', clicked)
+    const visible = () => tell({ t: 'visible', visible: !document.hidden })
+    document.addEventListener('visibilitychange', visible)
+    return () => { navigator.serviceWorker?.removeEventListener('message', clicked); document.removeEventListener('visibilitychange', visible) }
+  }, [])
+
   useEffect(() => {
     let stopped = false, retry = 0, timer: ReturnType<typeof setTimeout>, opened = false
     const connect = () => {
@@ -137,6 +154,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         retry = 0
         setConnected(true)
         ws.send(JSON.stringify({ t: 'voice', channelId: live.current.callId, ...mediaNow.current }))
+        tell({ t: 'visible', visible: !document.hidden })
         // Also the first time: a message may have arrived between loading the chat and connecting.
         for (const f of listeners.current) f({ t: 'reconnected' })
         if (opened) {
@@ -168,9 +186,9 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           // Only what is meant for you interrupts: mentions and private messages.
           const from = known.current.find((c) => c.id === channelId)
           if (!quiet.current && (mentioned || from?.direct)) play('message')
-          if (!quiet.current && (mentioned || from?.direct) && 'Notification' in window && Notification.permission === 'granted') {
-            const note = new Notification(from?.direct ? author : `${author} en #${from?.name ?? ''}`, { body: (text || fileName || '').slice(0, 140), tag: channelId })
-            note.onclick = () => { window.focus(); setCurrent(channelId); setRoomChat(channelId); setDrawing(null); note.close() }
+          // Out of sight, the server sends it to this browser.
+          if (!quiet.current && (mentioned || from?.direct) && !(document.hidden && isSubscribed())) {
+            notify(user.id, from?.direct ? author : `${author} en #${from?.name ?? ''}`, (text || fileName || '').slice(0, 140), channelId, channelId, () => goTo(channelId))
           }
         }
         for (const f of listeners.current) f(e)
@@ -204,7 +222,11 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const reading = (channel?.type === 'text' && !boardOpen) || chatOpen ? channel?.id : undefined
   live.current = { callId, current: reading }
   useEffect(() => {
-    const seen = () => { if (!document.hidden) setUnread((u) => (reading && u[reading] ? { ...u, [reading]: { count: 0, mentions: 0 } } : u)) }
+    const seen = () => {
+      if (document.hidden || !reading) return
+      setUnread((u) => (u[reading] ? { ...u, [reading]: { count: 0, mentions: 0 } } : u))
+      clearNotices(reading)
+    }
     seen()
     document.addEventListener('visibilitychange', seen)
     return () => document.removeEventListener('visibilitychange', seen)
@@ -241,10 +263,8 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const ringing = channels.find((c) => c.direct && c.id !== callId && presence.voice[c.peer!] === c.id && !ignored.includes(c.id))
   useEffect(() => { setIgnored((list) => list.filter((id) => channels.some((c) => c.id === id && presence.voice[c.peer!] === id))) }, [presence])
   useEffect(() => {
-    if (!ringing || quiet.current || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return
-    const note = new Notification(`${ringing.name} te está llamando`, { tag: 'call' + ringing.id })
-    note.onclick = () => { window.focus(); note.close() }
-    return () => note.close()
+    if (!ringing || quiet.current || !document.hidden) return
+    return notify(user.id, `${ringing.name} te está llamando`, '', 'call' + ringing.id, ringing.id, () => {})
   }, [ringing?.id])
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
@@ -314,7 +334,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
                   </div></li>
                 ))}</ul>
               </section>}
-            {alerts === 'default' && <button className="link" onClick={() => Notification.requestPermission().then(setAlerts)}>Activar avisos de menciones</button>}
+            {push.state === 'off' && !push.asked && <button className="link" onClick={() => attempt(push.enable)}>Activar avisos</button>}
           </div>
           <div ref={setPanel} />
           <footer>
@@ -409,7 +429,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         onMessage={() => { setEditing(null); setMenu(false); message(person) }}
         onCall={() => { setEditing(null); setMenu(false); message(person, startCall) }} onClose={() => setEditing(null)} />}
       {editing?.kind === 'profile' && <ProfileDialog me={user} teams={teamsOf(user, roles, positions)} onStyle={() => setEditing({ kind: 'style' })} onSettings={() => setEditing({ kind: 'account' })} onClose={() => setEditing(null)} />}
-      {editing?.kind === 'account' && <AccountDialog me={user} account={initial.user} onStyle={() => setEditing({ kind: 'style' })} onSignOut={() => api('/logout', { method: 'POST' }).finally(onSignedOut)} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'account' && <AccountDialog me={user} push={push} account={initial.user} onStyle={() => setEditing({ kind: 'style' })} onSignOut={() => api('/logout', { method: 'POST' }).finally(onSignedOut)} onClose={() => setEditing(null)} />}
       {editing?.kind === 'style' && <ProfileEditor me={user} teams={teamsOf(user, roles, positions)} onClose={() => setEditing(null)} />}
       {editing?.kind === 'log' && <LogDialog onClose={() => setEditing(null)} />}
       {editing?.kind === 'teams' && <TeamsDialog roles={roles} positions={positions} onClose={() => setEditing(null)} />}

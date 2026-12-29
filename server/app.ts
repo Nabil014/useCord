@@ -15,6 +15,7 @@ import * as input from '../shared/schema.ts'
 import type { Board, BoardElement, BoardSound, Category, Channel, LogEntry, Member, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
 import { verifyGoogle, type FindKey } from './google.ts'
 import { openDb } from './db.ts'
+import { createPush, type Device, type SendPush } from './push.ts'
 import { newSecret, verify } from './totp.ts'
 
 const derive = promisify(scrypt)
@@ -27,7 +28,7 @@ declare global {
   namespace Express { interface Request { user: SessionUser } }
 }
 type SessionUser = User & { session: string }
-type Client = WebSocket & { userId: string; session: string; voice: string | null; muted: boolean; deaf: boolean; camera: boolean; alive: boolean; key: string; board: string | null }
+type Client = WebSocket & { userId: string; session: string; voice: string | null; muted: boolean; deaf: boolean; camera: boolean; alive: boolean; key: string; board: string | null; visible: boolean }
 
 export interface Options {
   googleClientId?: string
@@ -42,6 +43,10 @@ export interface Options {
   temporaryGraceMs?: number
   /** How long each person waits between two sounds of the soundboard. */
   soundGapMs?: number
+  /** Who the push services can write to about this server: an https: or mailto: address. */
+  pushContact?: string
+  /** Replaces the real delivery in the tests. */
+  sendPush?: SendPush
 }
 const MAX_SOUNDS = 48
 const MAX_TEMPORARY = 20
@@ -87,7 +92,7 @@ async function checkPassword(password: string, stored: string) {
 
 export async function createApp(options: Options) {
   const { dataDir, livekit, maxUpload = 200 * 1024 * 1024, secureCookie = false, trustProxy = false,
-    sweepMs = 10_000, temporaryGraceMs = 60_000, soundGapMs = 1000 } = options
+    sweepMs = 10_000, temporaryGraceMs = 60_000, soundGapMs = 1000, pushContact = 'mailto:usecord@example.com' } = options
   const moveMs = 3000
   const filesDir = resolve(dataDir, 'files')
   mkdirSync(filesDir, { recursive: true })
@@ -98,6 +103,7 @@ export async function createApp(options: Options) {
   const dummyHash = await hashPassword(randomUUID())
 
   const { one, all, run, together } = db
+  const push = createPush(db, pushContact, options.sendPush)
 
   if (!one('SELECT 1 FROM channels')) {
     const seed = 'INSERT INTO channels (id, name, type, created, position) VALUES (?,?,?,?,?)'
@@ -259,6 +265,25 @@ export async function createApp(options: Options) {
     for (const id of occupied.keys()) if (!inRoom(id)) occupied.delete(id)
     for (const ws of clients()) if (ws.readyState === 1 && ws.voice && !occupied.has(ws.voice)) occupied.set(ws.voice, Date.now())
     for (const ws of clients()) send(ws, presenceFor(ws.userId))
+  }
+  /** A mention or a private message, on every device of that person where useCord isn't on screen. */
+  const pushMessage = (message: Message) => {
+    const { id, channelId, userId, author, text, fileName } = message
+    const devices = all<Device & { user: string; session: string; preview: number }>(
+      `SELECT p.endpoint, p.p256dh, p.auth, p.preview, p.session, u.id user FROM push_subscriptions p
+      JOIN sessions s ON s.hash = p.session AND s.expires > ? JOIN users u ON u.id = s.user_id
+      WHERE u.id != ? AND u.availability != 'dnd' AND (EXISTS (SELECT 1 FROM mentions x WHERE x.message_id = ? AND x.user_id = u.id)
+        OR EXISTS (SELECT 1 FROM channel_members cm JOIN channels c ON c.id = cm.channel_id AND c.direct = 1 WHERE c.id = ? AND cm.user_id = u.id))`,
+      Date.now(), userId, id, channelId)
+    for (const device of devices) {
+      const channel = channelFor(device.user, channelId)
+      if (!channel || [...clients()].some((ws) => ws.readyState === 1 && ws.visible && ws.session === device.session)) continue
+      push.send(device, {
+        title: channel.direct ? author : `${author} en #${channel.name}`,
+        body: device.preview ? [...(text || fileName || '')].slice(0, 140).join('') : 'Mensaje nuevo',
+        tag: channelId, channel: channelId,
+      }, DAY / 1000)
+    }
   }
   const sendLayout = () => { for (const ws of clients()) send(ws, { t: 'channels', ...layoutFor(ws.userId) }) }
 
@@ -486,6 +511,27 @@ export async function createApp(options: Options) {
     const { twoStep, email, google } = one<{ twoStep: number; email: string | null; google: number }>(
       'SELECT totp IS NOT NULL twoStep, email, google_sub IS NOT NULL google FROM users WHERE id = ?', id)!
     res.json({ server: serverProfile(), user: { id, name, admin, twoStep, email, google: !!google }, ...layoutFor(id), roles: roles(), positions: positions(), members: members(), unread: unreadFor(id), maxUpload })
+  })
+
+  // Notices with the app closed. The subscription belongs to the session, so signing out or being removed ends them.
+  api.get('/push', (_req, res) => { res.json({ key: push.publicKey }) })
+  api.put('/push', json, (req, res) => {
+    const { endpoint, keys, preview } = parse(input.pushSubscription, req.body)
+    // Also replaces this browser's subscription from an earlier session.
+    run('INSERT OR REPLACE INTO push_subscriptions (session, endpoint, p256dh, auth, preview) VALUES (?,?,?,?,?)',
+      req.user.session, endpoint, keys.p256dh, keys.auth, Number(preview))
+    res.json({ ok: true })
+  })
+  api.delete('/push', (req, res) => {
+    run('DELETE FROM push_subscriptions WHERE session = ?', req.user.session)
+    res.json({ ok: true })
+  })
+  api.post('/push/test', async (req, res) => {
+    const device = one<Device>('SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE session = ?', req.user.session)
+    need(device, 409, 'Activa antes los avisos en este dispositivo.')
+    need(await push.send(device, { title: serverProfile().name, body: 'Los avisos funcionan en este dispositivo.', tag: 'test' }, 60),
+      502, 'No se pudo entregar el aviso. Desactívalos y vuelve a activarlos.')
+    res.json({ ok: true })
   })
 
   const log = (req: Request, action: string, target = '') =>
@@ -912,6 +958,7 @@ export async function createApp(options: Options) {
     const message = messageById(lastInsertRowid)
     broadcast({ t: 'message', message }, channel)
     res.status(201).json(message)
+    pushMessage(message)
   })
 
   interface Stored { id: number; user_id: string; file_id: string | null; channel_id: string; pinned: number | null }
@@ -1270,7 +1317,7 @@ export async function createApp(options: Options) {
     const user = req.url === '/ws' && sameOrigin ? userFrom(req) : null
     if (!user) return socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
     wss.handleUpgrade(req, socket, head, (socket) => {
-      const ws = Object.assign(socket, { userId: user.id, session: user.session, voice: null as string | null, muted: false, deaf: false, camera: false, alive: true, key: randomUUID(), board: null as string | null })
+      const ws = Object.assign(socket, { userId: user.id, session: user.session, voice: null as string | null, muted: false, deaf: false, camera: false, alive: true, key: randomUUID(), board: null as string | null, visible: false })
       ws.on('pong', () => { ws.alive = true })
       ws.on('error', () => ws.terminate())
       ws.on('close', () => { openBoard(ws, null); sendPresence() })
@@ -1279,6 +1326,7 @@ export async function createApp(options: Options) {
         try { data = JSON.parse(String(raw)) } catch { return }
         const event = input.clientEvent.safeParse(data)
         if (!event.success) return
+        if (event.data.t === 'visible') { ws.visible = event.data.visible; return }
         if (event.data.t === 'board') return openBoard(ws, event.data.channelId)
         if (event.data.t === 'pointer') {
           if (ws.board && channelFor(ws.userId, ws.board)) toBoard(ws.board, { ...event.data, channelId: ws.board, key: ws.key, userId: ws.userId }, ws)
@@ -1328,6 +1376,7 @@ export async function createApp(options: Options) {
     for (const ws of clients()) ws.terminate()
     server.closeAllConnections()
     await new Promise<unknown>((done) => server.close(done))
+    push.close()
     db.close()
   }
   return { server, firstInvite, close }

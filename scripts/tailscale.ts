@@ -50,6 +50,7 @@ for (const [https, local] of serve) {
 
 process.env.HOST = '127.0.0.1'
 process.env.PUBLIC_HTTPS = '1'
+process.env.PUSH_CONTACT = `https://${host}`
 process.env.LIVEKIT_URL = `wss://${host}:8443`
 process.env.LIVEKIT_INTERNAL_URL = 'http://127.0.0.1:7880'
 process.env.DATA_DIR ??= 'data-tailscale' // Testers do not see your development data.
