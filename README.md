@@ -68,6 +68,7 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/Admin.tsx` | Diálogos de canales, categorías y equipos |
 | `src/Chat.tsx` | Conversación y escritura |
 | `src/Message.tsx` | Un mensaje y sus acciones |
+| `src/Board.tsx` | Pizarra (Excalidraw) y su sincronización |
 | `src/Search.tsx` | Buscador |
 | `src/Call.tsx` | Llamada, cámaras y pantalla compartida |
 | `src/CallDialogs.tsx` | Dispositivos, volumen y moderación |
@@ -132,6 +133,19 @@ Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, *
 ## Chat de las salas
 
 Cada sala de voz tiene su propio chat, con los mismos permisos que la sala. Se abre con el botón de chat de arriba, o desde el menú para leerlo sin entrar. Una sala temporal borra su chat al borrarse.
+
+## Pizarra
+
+Cada canal, sala de voz y mensaje privado tiene una pizarra compartida, hecha con [Excalidraw](https://github.com/excalidraw/excalidraw). Se abre con el botón «Pizarra» de arriba y ocupa el lugar del chat; si estás en una llamada, sigue abajo a la izquierda. Quien ve el canal puede dibujar en su pizarra, y se borra con él.
+
+- **En vivo:** los cambios y los punteros de los demás se ven al momento. Si se corta la conexión puedes seguir dibujando: se guarda al volver, mientras no cierres la página.
+- **Dos personas cambian lo mismo:** queda la versión más nueva de cada elemento (`replaces` en `shared/schema.ts`, la misma regla que Excalidraw).
+- **Imágenes:** PNG, JPEG, WebP o GIF de hasta 4 MB. Otros formatos, como SVG, se guardan como PNG. Van en `data/files/`, así que entran en las copias.
+- **Límites:** 5000 elementos, 10 MB de dibujo y 200 imágenes por pizarra. Lo borrado se elimina del servidor al día siguiente, al abrir la pizarra.
+- **Páginas web incrustadas:** no se admiten, porque se abrirían en la pantalla de todos.
+- **Sin servicios externos:** las fuentes salen de nuestro servidor (`/excalidraw/fonts`). Solo el buscador de bibliotecas y los enlaces de ayuda llevan a la web de Excalidraw, si los pulsas. La biblioteca de cada persona no se guarda.
+
+`overrides` en `package.json` sube dependencias de Excalidraw con fallos de seguridad conocidos. Al actualizar Excalidraw, comprueba con `npm audit` si siguen haciendo falta.
 
 ## Código en el chat
 

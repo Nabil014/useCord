@@ -28,14 +28,15 @@ export function usePushToTalk(room: Room, enabled: boolean, key: string) {
     const down = (e: KeyboardEvent) => {
       if (e.code !== key || typing(e.target)) return
       e.preventDefault() // Space would also press the focused button.
+      e.stopPropagation() // And a letter would change the whiteboard's tool.
       if (!e.repeat) set(true)
     }
     const up = (e: KeyboardEvent) => { if (e.code === key) { if (!typing(e.target)) e.preventDefault(); set(false) } }
     const release = () => set(false)
-    addEventListener('keydown', down)
-    addEventListener('keyup', up)
+    addEventListener('keydown', down, true) // Before anything on the page.
+    addEventListener('keyup', up, true)
     addEventListener('blur', release)
-    return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', release) }
+    return () => { removeEventListener('keydown', down, true); removeEventListener('keyup', up, true); removeEventListener('blur', release) }
   }, [enabled, key, set])
   return set
 }

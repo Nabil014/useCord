@@ -108,11 +108,44 @@ export const playSound = z.object({ id, sound: z.union([z.enum(Object.keys(BOARD
 export const upload = z.object({ name: z.string().default('archivo') })
 export const byId = z.object({ id })
 export const byMessage = z.object({ id: z.coerce.number('Identificador no válido.').int().positive() })
-/** Which room you are in, and whether your microphone and your sound are off there. */
-export const clientEvent = z.object({ t: z.literal('voice'), channelId: id.nullable(), muted: z.boolean().default(false), deaf: z.boolean().default(false), camera: z.boolean().default(false) })
+
+/** Limits of each channel's whiteboard. Deleted elements don't count. */
+export const MAX_BOARD_ELEMENTS = 5000
+export const MAX_BOARD_MB = 10
+export const MAX_BOARD_IMAGES = 200
+export const MAX_BOARD_IMAGE_MB = 8
+/** What fits in one request, in elements and in characters. */
+export const BOARD_BATCH = 500
+export const BOARD_BATCH_CHARS = 1_000_000
+/** Embedded websites are left out: they would load on everyone's screen. */
+export const BOARD_TYPES = ['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'freedraw', 'text', 'image', 'frame'] as const
+const boardId = z.string().regex(/^[\w-]{1,64}$/, 'Identificador no válido.')
+const coordinate = z.number().min(-1e7).max(1e7)
+const counter = z.int().min(0).max(2 ** 31)
+/** Excalidraw's own format: only what the server uses is checked, and each browser repairs the rest before drawing it. */
+export const boardElement = z.looseObject({
+  id: boardId, type: z.enum(BOARD_TYPES, 'La pizarra no admite ese elemento.'), version: counter, versionNonce: counter, isDeleted: z.boolean(),
+  x: coordinate, y: coordinate, width: coordinate, height: coordinate, fileId: boardId.nullish(),
+})
+export const boardChanges = z.object({ elements: z.array(boardElement).min(1).max(BOARD_BATCH) })
+export const boardImage = z.object({ id, image: boardId })
+export type BoardElement = z.infer<typeof boardElement>
+export interface Board { elements: BoardElement[]; images: string[] }
+/** Two people changed the same element: the newest version stays and, between equals, the lowest number. The same rule as Excalidraw. */
+export const replaces = (next: { version: number; versionNonce: number }, old: { version: number; versionNonce: number }) =>
+  next.version > old.version || (next.version === old.version && next.versionNonce < old.versionNonce)
+
+export const clientEvent = z.discriminatedUnion('t', [
+  /** Which room you are in, and whether your microphone and your sound are off there. */
+  z.object({ t: z.literal('voice'), channelId: id.nullable(), muted: z.boolean().default(false), deaf: z.boolean().default(false), camera: z.boolean().default(false) }),
+  /** Which whiteboard you have open. The answer is `board-open`: from then on you get its changes. */
+  z.object({ t: z.literal('board'), channelId: id.nullable() }),
+  /** Where your pointer is on it. */
+  z.object({ t: z.literal('pointer'), x: coordinate, y: coordinate, laser: z.boolean(), down: z.boolean() }),
+])
 
 export type ChannelType = z.infer<typeof channelType>
-export type ClientEvent = z.infer<typeof clientEvent>
+export type ClientEvent = z.input<typeof clientEvent>
 export interface User { id: string; name: string; admin: number }
 /** `avatar` counts photo changes and `banner` is when it was uploaded; 0 is no image. `color` and `accent` are both set or both null. */
 export interface Member extends User { positions: Record<string, string>; roles: string[]; status: string; availability: Availability; avatar: number; banner: number; color: string | null; accent: string | null; lettering: Lettering; frame: Frame; twoStep: number }
@@ -169,6 +202,11 @@ export type ServerEvent =
   | { t: 'sounds'; sounds: BoardSound[] }
   /** Someone played a sound in the room you are in. */
   | { t: 'sound'; channelId: string; userId: string; id: string; emoji: string }
+  | { t: 'board-open'; channelId: string }
+  | { t: 'board'; channelId: string; elements: BoardElement[] }
+  /** `key` tells apart two windows of the same person. */
+  | { t: 'pointer'; channelId: string; key: string; userId: string; x: number; y: number; laser: boolean; down: boolean }
+  | { t: 'pointer-gone'; channelId: string; key: string }
   /** What a moderator did to you in a call. */
   | { t: 'muted'; channelId: string }
   | { t: 'move'; from: string; channelId: string }

@@ -24,6 +24,7 @@ const paths = {
   hang: <><path transform="rotate(135 12 12)" d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z"/></>,
   addVoice: <><path d="M11 5 6.5 9H3v6h3.5L11 19zM18 9v6M15 12h6"/></>,
   board: <><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/><path d="M15 10V4l5-1v5.5"/><circle cx="14" cy="10" r="1"/><circle cx="19" cy="8.5" r="1"/></>,
+  draw: <><path d="M3 5h18M5 5v11h7M12 5V3M8 21l2-5M19 5v4M13.5 20l.6-2.6 5-5a1.4 1.4 0 0 1 2 2l-5 5z"/></>,
   bars: <><path d="M5 19v-4M12 19V11M19 19V5"/></>,
   folder: <><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10.5v5M9.5 13h5"/></>,
   settings: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></>,

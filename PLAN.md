@@ -70,6 +70,7 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 - [x] 16. Menciones y notificaciones
 - [x] 17. Búsqueda, respetando los permisos
 - [x] 18. Mensajes privados
+- [x] Pizarra compartida por canal con Excalidraw, con imágenes
 
 ## Etapa 4. Llamadas
 - [x] Elegir si entrar silenciado o ensordecido desde el perfil
