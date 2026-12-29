@@ -286,7 +286,7 @@ article .quote { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 article:has(> .quote)::before { content: ""; position: absolute; left: 36px; top: 11px; width: 30px; height: 12px; border: solid #5d606e; border-width: 2px 0 0 2px; border-top-left-radius: 7px; }
 .edit { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
 .edit textarea { flex: 1 1 100%; min-height: 64px; max-height: 60dvh; field-sizing: content; resize: vertical; border: 1px solid var(--field); background: var(--raised); }
-article .pinned { display: flex; align-items: center; gap: 4px; color: var(--dim); font-size: 12px; }
+article .pinned, article .forwarded { display: flex; align-items: center; gap: 4px; color: var(--dim); font-size: 12px; }
 .pins-bar { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 16px; border-radius: 0; border-bottom: 1px solid var(--rail); background: var(--side); color: var(--dim); font-size: 13px; font-weight: 400; text-align: left; }
 .pins-bar b { flex: none; color: var(--text); font-weight: 600; }
 .pins-bar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -516,11 +516,16 @@ dialog.search { width: min(640px, calc(100vw - 32px)); }
 .search .row { margin-bottom: 12px; }
 .search ul button { width: 100%; display: grid; text-align: left; font-weight: 400; margin-bottom: 6px; background: var(--raised); }
 .search ul span { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.pins .row { align-items: center; justify-content: space-between; }
+.pins .row, .forward .row { align-items: center; justify-content: space-between; }
+.forward .hint { margin-bottom: 8px; }
 .pins li { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .pins li button { margin: 0; }
 .pins li button:first-child { flex: 1; min-width: 0; }
 .pins li .icon { flex: none; width: auto; background: none; }
+.forward > input { width: 100%; margin-bottom: 12px; }
+.forward li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.forward li span { flex: 1; min-width: 0; }
+.forward ul li button { display: block; width: auto; margin: 0; text-align: center; }
 .person { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 0; }
 .person strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 dialog label.volume { display: flex; align-items: center; gap: 8px; }

@@ -106,7 +106,7 @@ try {
   await write(ana, 'antes de la copia')
   await beto.getByText('antes de la copia').waitFor()
   await ana.locator('input[type=file]').setInputFiles({ name: 'notas.txt', mimeType: 'text/plain', buffer: Buffer.from('contenido') })
-  await ana.getByRole('button', { name: 'Enviar' }).click()
+  await ana.getByRole('button', { name: 'Enviar', exact: true }).click()
   await beto.getByText('notas.txt').waitFor()
   step('cuentas, chat en vivo y archivos por HTTPS')
 

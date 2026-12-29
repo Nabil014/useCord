@@ -116,6 +116,8 @@ export const migrations: string[] = [
    CREATE TABLE push_subscriptions (
      session TEXT PRIMARY KEY REFERENCES sessions(hash) ON DELETE CASCADE,
      endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, preview INTEGER NOT NULL);`,
+  // 17. Forwarded messages: who wrote the original.
+  `ALTER TABLE messages ADD COLUMN forwarded_from TEXT REFERENCES users(id);`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

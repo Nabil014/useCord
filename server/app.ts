@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
-import { createWriteStream, existsSync, mkdirSync } from 'node:fs'
+import { createWriteStream, existsSync, linkSync, mkdirSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage } from 'node:http'
 import { join, resolve } from 'node:path'
@@ -175,7 +175,8 @@ export async function createApp(options: Options) {
   const MESSAGE = `SELECT m.id, m.channel_id channelId, m.user_id userId, u.name author, m.text, m.created, m.edited,
     f.id fileId, f.name fileName, f.mime fileMime, f.size fileSize,
     m.reply_to replyTo, ru.name replyAuthor, substr(coalesce(nullif(r.text, ''), rf.name), 1, 140) replyText,
-    m.pinned, (SELECT name FROM users WHERE id = m.pinned_by) pinnedBy
+    m.pinned, (SELECT name FROM users WHERE id = m.pinned_by) pinnedBy,
+    (SELECT name FROM users WHERE id = m.forwarded_from) forwardedFrom
     FROM messages m JOIN users u ON u.id = m.user_id LEFT JOIN files f ON f.id = m.file_id
     LEFT JOIN messages r ON r.id = m.reply_to LEFT JOIN users ru ON ru.id = r.user_id LEFT JOIN files rf ON rf.id = r.file_id`
   /** Adds reactions and mentions to rows read with MESSAGE. */
@@ -939,13 +940,23 @@ export async function createApp(options: Options) {
       ? all<Message>(`${MESSAGE} WHERE m.channel_id = ? AND m.id >= ? AND m.id < ? ORDER BY m.id`, id, since, before)
       : all<Message>(`${MESSAGE} WHERE m.channel_id = ? AND m.id < ? ORDER BY m.id DESC LIMIT 50`, id, before).reverse()))
   })
+  const reachable = (userId: string, channelId: string) => {
+    if (visible(userId, channelId).direct) { // Voice rooms have their own chat too.
+      need(one('SELECT 1 FROM channel_members m JOIN users u ON u.id = m.user_id WHERE m.channel_id = ? AND u.id != ? AND u.disabled = 0',
+        channelId, userId), 409, 'Esa persona ya no está en el equipo.')
+    }
+  }
+  /** Sends a message just saved to everyone who sees its channel. */
+  const publish = (res: Response, id: number | bigint) => {
+    const message = messageById(id)
+    broadcast({ t: 'message', message }, message.channelId)
+    res.status(201).json(message)
+    pushMessage(message)
+  }
   api.post('/channels/:id/messages', messageJson, (req, res) => {
     const channel = parse(input.byId, req.params).id
     const { text, fileId = null, replyTo = null } = parse(input.newMessage, req.body)
-    if (visible(req.user.id, channel).direct) { // Voice rooms have their own chat too.
-      need(one('SELECT 1 FROM channel_members m JOIN users u ON u.id = m.user_id WHERE m.channel_id = ? AND u.id != ? AND u.disabled = 0',
-        channel, req.user.id), 409, 'Esa persona ya no está en el equipo.')
-    }
+    reachable(req.user.id, channel)
     if (fileId) {
       need(one('SELECT 1 FROM files WHERE id = ? AND user_id = ?', fileId, req.user.id) &&
         !one('SELECT 1 FROM messages WHERE file_id = ?', fileId), 400, 'Archivo no válido.')
@@ -955,13 +966,10 @@ export async function createApp(options: Options) {
     const { lastInsertRowid } = run('INSERT INTO messages (channel_id, user_id, text, file_id, created, reply_to) VALUES (?,?,?,?,?,?)',
       channel, req.user.id, text, fileId, Date.now(), replyTo)
     saveMentions(lastInsertRowid, channel, req.user.id, text)
-    const message = messageById(lastInsertRowid)
-    broadcast({ t: 'message', message }, channel)
-    res.status(201).json(message)
-    pushMessage(message)
+    publish(res, lastInsertRowid)
   })
 
-  interface Stored { id: number; user_id: string; file_id: string | null; channel_id: string; pinned: number | null }
+  interface Stored { id: number; user_id: string; text: string; file_id: string | null; channel_id: string; pinned: number | null; forwarded_from: string | null }
   /** The message, if it exists and this person can see its channel. */
   const seenMessage = (req: Request) => {
     const { id } = parse(input.byMessage, req.params)
@@ -978,6 +986,7 @@ export async function createApp(options: Options) {
     const m = seenMessage(req)
     const { text } = parse(input.editMessage, req.body)
     need(m.user_id === req.user.id, 403, 'Solo puedes editar tus mensajes.')
+    need(!m.forwarded_from, 403, 'Un mensaje reenviado no se puede editar.') // It says someone else wrote it.
     need(text || m.file_id, 400, 'El mensaje está vacío.')
     run('UPDATE messages SET text = ?, edited = ? WHERE id = ?', text, Date.now(), m.id)
     saveMentions(m.id, m.channel_id, m.user_id, text)
@@ -996,6 +1005,21 @@ export async function createApp(options: Options) {
     broadcast({ t: 'message-deleted', id: m.id, channelId: m.channel_id }, m.channel_id)
     for (const r of replies) updated(r)
     res.json({ ok: true })
+  })
+  // A copy of the text and the file, so it stays when the original goes. Nobody is mentioned again.
+  api.post('/messages/:id/forward', json, (req, res) => {
+    const m = seenMessage(req)
+    const { to } = parse(input.forward, req.body)
+    reachable(req.user.id, to)
+    const fileId = m.file_id && randomUUID()
+    // Each message owns its file, and a link takes no more disk.
+    if (fileId) linkSync(join(filesDir, m.file_id!), join(filesDir, fileId))
+    const { lastInsertRowid } = together(() => {
+      if (fileId) run('INSERT INTO files SELECT ?, ?, name, mime, size FROM files WHERE id = ?', fileId, req.user.id, m.file_id)
+      return run('INSERT INTO messages (channel_id, user_id, text, file_id, created, forwarded_from) VALUES (?,?,?,?,?,?)',
+        to, req.user.id, m.text, fileId, Date.now(), m.forwarded_from ?? m.user_id)
+    })
+    publish(res, lastInsertRowid)
   })
   api.post('/messages/:id/reactions', json, (req, res) => {
     const m = seenMessage(req)
