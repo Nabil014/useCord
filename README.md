@@ -158,6 +158,25 @@ Cada canal, sala de voz y mensaje privado tiene una pizarra compartida, hecha co
 
 Un mensaje admite hasta 20 000 caracteres (`MAX_MESSAGE` en `shared/schema.ts`). Cerca del límite se ve cuántos quedan; si te pasas, el texto pegado no se corta, pero no se puede enviar hasta acortarlo. Los de más de 4000 se muestran plegados, con «Ver mensaje completo». Al llegar desde el buscador se abren solos.
 
+## Formato de los mensajes
+
+| Se escribe | Se ve |
+| --- | --- |
+| `**negrita**` | negrita |
+| `*cursiva*` o `_cursiva_` | cursiva |
+| `~~tachado~~` | tachado |
+| `- algo` o `1. algo` al empezar la línea | lista |
+| `> algo` al empezar la línea | cita |
+
+No hace falta escribir los signos:
+
+- Al seleccionar texto en la caja aparece una barra con negrita, cursiva, tachado, código, lista, lista numerada y cita.
+- El botón «Aa» la deja abierta para redactar: Enter baja de línea y se envía con el botón o con ⌘Enter (Ctrl+Enter). Se recuerda en cada dispositivo.
+- Atajos: ⌘B negrita, ⌘I cursiva, ⌘⇧X tachado y ⌘E código (Ctrl en Windows y Linux). También al editar un mensaje.
+- Dentro de una lista o una cita, Shift+Enter pone la siguiente marca; en una vacía, sale.
+
+Shift+Enter escribe una línea nueva sin enviar. Dentro del código y de los enlaces no se aplica nada, y el HTML se muestra como texto. No hay listas dentro de listas. El código está en `src/format.ts` (mostrar) y `src/compose.ts` (escribir).
+
 ## Silenciar un canal
 
 La campana junto a cada canal (aparece al pasar el puntero; en el teléfono, en el canal abierto) apaga sus sonidos y notificaciones, también con la app cerrada, aunque te mencionen. La elección es personal y vale en todos tus dispositivos. El canal se ve apagado y con la campana tachada, y sigue contando lo no leído; pulsa otra vez para volver a avisar.

@@ -738,6 +738,50 @@ try {
   if (shots) await beto.screenshot({ path: join(shots, 'code.png') })
   step('enviar código')
 
+  await composer.fill('**Hoy** *toca* ~~no~~:\n- revisar\n- unir\n> con calma\n<img src=x> https://example.com/a_b_c')
+  // The button waits for the message before; Enter would be ignored while it is still being sent.
+  await ana.getByRole('button', { name: 'Enviar', exact: true }).click()
+  const formatted = beto.locator('article .text', { hasText: 'revisar' })
+  await formatted.locator('blockquote', { hasText: 'con calma' }).waitFor()
+  assert.deepEqual(await formatted.locator('strong, em, s, li').allTextContents(), ['Hoy', 'toca', 'no', 'revisar', 'unir'])
+  assert.equal(await formatted.locator('img').count(), 0) // What people type is never HTML.
+  assert.equal(await formatted.locator('a').getAttribute('href'), 'https://example.com/a_b_c')
+  assert.deepEqual(await problems(beto), [])
+  if (shots) await beto.screenshot({ path: join(shots, 'formato.png') })
+  step('negrita, cursiva, tachado, listas y citas')
+
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+  const toolbar = ana.getByRole('toolbar', { name: 'Formato' })
+  await composer.pressSequentially('muy importante')
+  assert.equal(await toolbar.count(), 0)
+  await composer.press(`${mod}+a`)
+  await toolbar.getByRole('button', { name: 'Negrita' }).click()
+  assert.equal(await composer.inputValue(), '**muy importante**')
+  await composer.press(`${mod}+i`) // The words are still selected.
+  assert.equal(await composer.inputValue(), '**_muy importante_**')
+  await composer.press(`${mod}+z`)
+  assert.equal(await composer.inputValue(), '**muy importante**') // Undone like anything typed.
+  await composer.fill('')
+  await ana.getByRole('button', { name: 'Formato', exact: true }).click()
+  await toolbar.getByRole('button', { name: 'Lista numerada' }).click()
+  await composer.pressSequentially('uno')
+  await composer.press('Shift+Enter')
+  await composer.pressSequentially('dos')
+  await composer.press('Enter') // With the bar open, Enter doesn't send.
+  await composer.press('Enter') // On an empty item: out of the list.
+  await composer.pressSequentially('fin')
+  await composer.press('Enter')
+  await composer.pressSequentially('y más')
+  assert.equal(await composer.inputValue(), '1. uno\n2. dos\nfin\ny más')
+  assert.deepEqual(await problems(ana), [])
+  if (shots) await ana.screenshot({ path: join(shots, 'barra.png') })
+  await composer.press(`${mod}+Enter`)
+  await beto.locator('article .text ol', { hasText: 'dos' }).waitFor()
+  assert.equal(await composer.inputValue(), '')
+  await ana.getByRole('button', { name: 'Formato', exact: true }).click()
+  await toolbar.waitFor({ state: 'detached' })
+  step('barra de formato, atajos y listas que siguen solas')
+
   // A long text: over the limit it is kept but not sent; once sent it is folded for everyone.
   const long = Array.from({ length: 400 }, (_, i) => `línea ${i} del informe`).join('\n') + '\nconclusión Ñandú'
   await composer.fill('x'.repeat(20_001))
