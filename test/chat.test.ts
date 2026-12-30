@@ -64,20 +64,20 @@ test('a reply cannot quote another channel', async () => {
 test('a forwarded message keeps its author and its file, and mentions nobody again', async () => {
   const other = (await api.call(admin, 'POST', '/api/channels', { name: 'avisos', type: 'text' })).data.id
   const file = (await api.call(beto, 'POST', '/api/files?name=plan.txt', Buffer.from('el plan'))).data.id
-  const original = (await post(beto, general, { text: '@Caro Luz mira', fileId: file })).data as Message
+  const original = (await post(beto, general, { text: '@Caro Luz mira', fileIds: [file] })).data as Message
   const forward = (who: string, id: number, to: string) => api.call(who, 'POST', `/api/messages/${id}/forward`, { to })
   const ws = await api.socket(caro)
   const sent = await forward(ana, original.id, other)
   const copy = sent.data as Message
-  assert.deepEqual([sent.status, copy.channelId, copy.userId, copy.text, copy.fileName, copy.forwardedFrom, copy.mentions], [201, other, ids.ana, '@Caro Luz mira', 'plan.txt', 'Beto', []])
+  assert.deepEqual([sent.status, copy.channelId, copy.userId, copy.text, copy.files[0]!.name, copy.forwardedFrom, copy.mentions], [201, other, ids.ana, '@Caro Luz mira', 'plan.txt', 'Beto', []])
   await until(() => ws.events.some((e) => e.t === 'message' && e.message.id === copy.id))
   // Forwarding a copy still names whoever wrote it, and its text can't be changed under that name.
   assert.equal((await forward(caro, copy.id, general)).data.forwardedFrom, 'Beto')
   assert.equal((await api.call(ana, 'PATCH', `/api/messages/${copy.id}`, { text: 'otra cosa' })).status, 403)
   // Each one has its own file: deleting the original leaves the copy whole.
-  assert.notEqual(copy.fileId, original.fileId)
+  assert.notEqual(copy.files[0]!.id, original.files[0]!.id)
   assert.equal((await api.call(beto, 'DELETE', `/api/messages/${original.id}`)).status, 200)
-  assert.equal((await api.call(caro, 'GET', `/api/files/${copy.fileId}`)).data, 'el plan')
+  assert.equal((await api.call(caro, 'GET', `/api/files/${copy.files[0]!.id}`)).data, 'el plan')
   assert.equal((await forward(ana, original.id, general)).status, 404)
   ws.close()
 })
@@ -200,7 +200,7 @@ test('private messages belong to two people, not even to administrators', async 
   assert.equal((await api.call(caro, 'POST', `/api/direct/${ids.beto}`)).data.id, talk.id)
   assert.equal((await me(caro)).channels.find((c) => c.id === talk.id)!.name, 'Beto')
   const file = (await api.call(beto, 'POST', '/api/files?name=sueldo.txt', Buffer.from('x'))).data.id
-  const sent = (await post(beto, talk.id, { text: 'entre nosotros', fileId: file })).data as Message
+  const sent = (await post(beto, talk.id, { text: 'entre nosotros', fileIds: [file] })).data as Message
   assert.ok(!(await me(admin)).channels.some((c) => c.id === talk.id))
   const tries = [
     ['GET', `/api/channels/${talk.id}/messages`], ['POST', `/api/channels/${talk.id}/messages`, { text: 'x' }],
@@ -236,4 +236,22 @@ test('private messages belong to two people, not even to administrators', async 
   await api.call(admin, 'DELETE', `/api/members/${ids.caro}`)
   assert.equal((await post(beto, talk.id, { text: '¿estás?' })).status, 409)
   assert.equal((await history(beto, talk.id)).length, 1) // The history stays.
+})
+
+test('a message carries several files in order, and they go, travel and are found with it', async () => {
+  const add = async (who: string, name: string) => (await api.call(who, 'POST', `/api/files?name=${name}`, Buffer.from(name))).data.id as string
+  const [uno, dos, ajeno] = [await add(beto, 'uno.txt'), await add(beto, 'dos.txt'), await add(ana, 'ajeno.txt')]
+  assert.ok(uno && dos && ajeno)
+  for (const fileIds of [[uno, ajeno], [uno, uno], Array.from({ length: 11 }, () => uno)]) assert.equal((await post(beto, general, { fileIds })).status, 400)
+  const sent = (await post(beto, general, { fileIds: [dos, uno] })).data as Message
+  assert.deepEqual(sent.files.map((f) => f.name), ['dos.txt', 'uno.txt'])
+  const found = (await api.call(ana, 'GET', '/api/search?q=uno.txt')).data as Message[]
+  assert.deepEqual(found.map((m) => m.id), [sent.id])
+  const reply = (await post(ana, general, { text: 'visto', replyTo: sent.id })).data as Message
+  assert.equal(reply.replyText, 'dos.txt')
+  const copy = (await api.call(ana, 'POST', `/api/messages/${sent.id}/forward`, { to: general })).data as Message
+  assert.deepEqual(copy.files.map((f) => f.name), ['dos.txt', 'uno.txt'])
+  assert.equal((await api.call(beto, 'DELETE', `/api/messages/${sent.id}`)).status, 200)
+  for (const f of sent.files) assert.equal((await api.call(beto, 'GET', `/api/files/${f.id}`)).status, 404)
+  for (const f of copy.files) assert.equal((await api.call(beto, 'GET', `/api/files/${f.id}`)).status, 200)
 })

@@ -12,7 +12,7 @@ import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
 import { pieces } from '../shared/code.ts'
 import * as input from '../shared/schema.ts'
-import type { Board, BoardElement, BoardSound, Category, Channel, LogEntry, Member, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
+import type { Board, BoardElement, BoardSound, Category, Channel, LogEntry, Member, Attached, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
 import { verifyGoogle, type FindKey } from './google.ts'
 import { openDb } from './db.ts'
 import { createPush, type Device, type SendPush } from './push.ts'
@@ -172,21 +172,24 @@ export async function createApp(options: Options) {
         return { ...m, roles: mine.map((l) => l.role), positions: Object.fromEntries(mine.flatMap((l) => (l.position ? [[l.role, l.position]] : []))) }
       })
   }
+  const FIRST_FILE = (message: string) => `(SELECT name FROM message_files JOIN files ON files.id = file_id WHERE message_id = ${message} ORDER BY position LIMIT 1)`
   const MESSAGE = `SELECT m.id, m.channel_id channelId, m.user_id userId, u.name author, m.text, m.created, m.edited,
-    f.id fileId, f.name fileName, f.mime fileMime, f.size fileSize,
-    m.reply_to replyTo, ru.name replyAuthor, substr(coalesce(nullif(r.text, ''), rf.name), 1, 140) replyText,
+    m.reply_to replyTo, ru.name replyAuthor, substr(coalesce(nullif(r.text, ''), ${FIRST_FILE('r.id')}), 1, 140) replyText,
     m.pinned, (SELECT name FROM users WHERE id = m.pinned_by) pinnedBy,
     (SELECT name FROM users WHERE id = m.forwarded_from) forwardedFrom
-    FROM messages m JOIN users u ON u.id = m.user_id LEFT JOIN files f ON f.id = m.file_id
-    LEFT JOIN messages r ON r.id = m.reply_to LEFT JOIN users ru ON ru.id = r.user_id LEFT JOIN files rf ON rf.id = r.file_id`
-  /** Adds reactions and mentions to rows read with MESSAGE. */
+    FROM messages m JOIN users u ON u.id = m.user_id
+    LEFT JOIN messages r ON r.id = m.reply_to LEFT JOIN users ru ON ru.id = r.user_id`
+  /** Adds files, reactions and mentions to rows read with MESSAGE. */
   const complete = (rows: Message[]) => {
     const ids = JSON.stringify(rows.map((m) => m.id))
     const among = 'message_id IN (SELECT value FROM json_each(?))'
     const reactions = all<{ message: number; user: string; emoji: string; super: number }>(
       `SELECT message_id message, user_id user, emoji, super FROM reactions WHERE ${among} ORDER BY rowid`, ids)
     const mentions = all<{ message: number; user: string }>(`SELECT message_id message, user_id user FROM mentions WHERE ${among}`, ids)
+    const files = all<Attached & { message: number }>(
+      `SELECT message_id message, f.id, f.name, f.mime, f.size FROM message_files JOIN files f ON f.id = file_id WHERE ${among} ORDER BY position`, ids)
     for (const m of rows) {
+      m.files = files.filter((f) => f.message === m.id).map(({ message: _, ...f }) => f)
       const mine = reactions.filter((r) => r.message === m.id)
       m.reactions = [...new Set(mine.map((r) => r.emoji))].map((emoji) => {
         const same = mine.filter((r) => r.emoji === emoji)
@@ -271,7 +274,7 @@ export async function createApp(options: Options) {
   }
   /** A mention or a private message, on every device of that person where useCord isn't on screen. */
   const pushMessage = (message: Message) => {
-    const { id, channelId, userId, author, text, fileName } = message
+    const { id, channelId, userId, author, text, files } = message
     const devices = all<Device & { user: string; session: string; preview: number }>(
       `SELECT p.endpoint, p.p256dh, p.auth, p.preview, p.session, u.id user FROM push_subscriptions p
       JOIN sessions s ON s.hash = p.session AND s.expires > ? JOIN users u ON u.id = s.user_id
@@ -284,7 +287,7 @@ export async function createApp(options: Options) {
       if (!channel || [...clients()].some((ws) => ws.readyState === 1 && ws.visible && ws.session === device.session)) continue
       push.send(device, {
         title: channel.direct ? author : `${author} en #${channel.name}`,
-        body: device.preview ? [...(text || fileName || '')].slice(0, 140).join('') : 'Mensaje nuevo',
+        body: device.preview ? [...(text || files[0]?.name || '')].slice(0, 140).join('') : 'Mensaje nuevo',
         tag: channelId, channel: channelId,
       }, DAY / 1000)
     }
@@ -718,7 +721,7 @@ export async function createApp(options: Options) {
 
   const emptySince = new Map<string, number>()
   const deleteChannel = async (id: string) => {
-    const files = all<{ id: string }>(`SELECT file_id id FROM messages WHERE channel_id = ? AND file_id IS NOT NULL
+    const files = all<{ id: string }>(`SELECT mf.file_id id FROM message_files mf JOIN messages m ON m.id = mf.message_id WHERE m.channel_id = ?
       UNION ALL SELECT file_id FROM board_images WHERE channel_id = ?`, id, id)
     run('DELETE FROM channels WHERE id = ?', id)
     emptySince.delete(id)
@@ -956,23 +959,31 @@ export async function createApp(options: Options) {
     res.status(201).json(message)
     pushMessage(message)
   }
+  const attach = (message: number | bigint, fileIds: string[]) =>
+    fileIds.forEach((id, at) => run('INSERT INTO message_files VALUES (?,?,?)', message, id, at))
+  const filesOf = (message: number) =>
+    all<{ id: string }>('SELECT file_id id FROM message_files WHERE message_id = ? ORDER BY position', message).map((f) => f.id)
   api.post('/channels/:id/messages', messageJson, (req, res) => {
     const channel = parse(input.byId, req.params).id
-    const { text, fileId = null, replyTo = null } = parse(input.newMessage, req.body)
+    const { text, fileIds, replyTo = null } = parse(input.newMessage, req.body)
     reachable(req.user.id, channel)
-    if (fileId) {
+    for (const fileId of fileIds) {
       need(one('SELECT 1 FROM files WHERE id = ? AND user_id = ?', fileId, req.user.id) &&
-        !one('SELECT 1 FROM messages WHERE file_id = ?', fileId), 400, 'Archivo no válido.')
+        !one('SELECT 1 FROM message_files WHERE file_id = ?', fileId), 400, 'Archivo no válido.')
     }
     // Quoting a message of another channel would show its text here.
     if (replyTo) need(one('SELECT 1 FROM messages WHERE id = ? AND channel_id = ?', replyTo, channel), 400, 'El mensaje al que respondes ya no existe.')
-    const { lastInsertRowid } = run('INSERT INTO messages (channel_id, user_id, text, file_id, created, reply_to) VALUES (?,?,?,?,?,?)',
-      channel, req.user.id, text, fileId, Date.now(), replyTo)
+    const { lastInsertRowid } = together(() => {
+      const added = run('INSERT INTO messages (channel_id, user_id, text, created, reply_to) VALUES (?,?,?,?,?)',
+        channel, req.user.id, text, Date.now(), replyTo)
+      attach(added.lastInsertRowid, fileIds)
+      return added
+    })
     saveMentions(lastInsertRowid, channel, req.user.id, text)
     publish(res, lastInsertRowid)
   })
 
-  interface Stored { id: number; user_id: string; text: string; file_id: string | null; channel_id: string; pinned: number | null; forwarded_from: string | null }
+  interface Stored { id: number; user_id: string; text: string; channel_id: string; pinned: number | null; forwarded_from: string | null }
   /** The message, if it exists and this person can see its channel. */
   const seenMessage = (req: Request) => {
     const { id } = parse(input.byMessage, req.params)
@@ -990,7 +1001,7 @@ export async function createApp(options: Options) {
     const { text } = parse(input.editMessage, req.body)
     need(m.user_id === req.user.id, 403, 'Solo puedes editar tus mensajes.')
     need(!m.forwarded_from, 403, 'Un mensaje reenviado no se puede editar.') // It says someone else wrote it.
-    need(text || m.file_id, 400, 'El mensaje está vacío.')
+    need(text || filesOf(m.id).length, 400, 'El mensaje está vacío.')
     run('UPDATE messages SET text = ?, edited = ? WHERE id = ?', text, Date.now(), m.id)
     saveMentions(m.id, m.channel_id, m.user_id, text)
     res.json(updated(m))
@@ -1003,24 +1014,27 @@ export async function createApp(options: Options) {
     need(m.user_id === req.user.id || (req.user.admin && !direct), 403, 'No puedes borrar ese mensaje.')
     if (m.user_id !== req.user.id) log(req, 'Borró un mensaje de otra persona', `${nameOf('users', m.user_id)} en ${nameOf('channels', m.channel_id)}`)
     const replies = all<Stored>('SELECT * FROM messages WHERE reply_to = ?', m.id)
+    const files = filesOf(m.id)
     run('DELETE FROM messages WHERE id = ?', m.id)
-    await removeFile(m.file_id)
+    for (const file of files) await removeFile(file)
     broadcast({ t: 'message-deleted', id: m.id, channelId: m.channel_id }, m.channel_id)
     for (const r of replies) updated(r)
     res.json({ ok: true })
   })
-  // A copy of the text and the file, so it stays when the original goes. Nobody is mentioned again.
+  // A copy of the text and the files, so it stays when the original goes. Nobody is mentioned again.
   api.post('/messages/:id/forward', json, (req, res) => {
     const m = seenMessage(req)
     const { to } = parse(input.forward, req.body)
     reachable(req.user.id, to)
-    const fileId = m.file_id && randomUUID()
-    // Each message owns its file, and a link takes no more disk.
-    if (fileId) linkSync(join(filesDir, m.file_id!), join(filesDir, fileId))
+    // Each message owns its files, and a link takes no more disk.
+    const copies = filesOf(m.id).map((from) => ({ from, id: randomUUID() }))
+    for (const { from, id } of copies) linkSync(join(filesDir, from), join(filesDir, id))
     const { lastInsertRowid } = together(() => {
-      if (fileId) run('INSERT INTO files SELECT ?, ?, name, mime, size FROM files WHERE id = ?', fileId, req.user.id, m.file_id)
-      return run('INSERT INTO messages (channel_id, user_id, text, file_id, created, forwarded_from) VALUES (?,?,?,?,?,?)',
-        to, req.user.id, m.text, fileId, Date.now(), m.forwarded_from ?? m.user_id)
+      for (const { from, id } of copies) run('INSERT INTO files SELECT ?, ?, name, mime, size FROM files WHERE id = ?', id, req.user.id, from)
+      const added = run('INSERT INTO messages (channel_id, user_id, text, created, forwarded_from) VALUES (?,?,?,?,?)',
+        to, req.user.id, m.text, Date.now(), m.forwarded_from ?? m.user_id)
+      attach(added.lastInsertRowid, copies.map((c) => c.id))
+      return added
     })
     publish(res, lastInsertRowid)
   })
@@ -1087,7 +1101,8 @@ export async function createApp(options: Options) {
   api.get('/search', (req, res) => {
     const { q } = parse(input.search, req.query)
     res.json(complete(all<Message>(`${MESSAGE} JOIN channels c ON c.id = m.channel_id
-      WHERE ${SEES} AND (instr(fold(m.text), fold(?)) OR instr(fold(f.name), fold(?))) ORDER BY m.id DESC LIMIT 50`, req.user.id, q, q)))
+      WHERE ${SEES} AND (instr(fold(m.text), fold(?)) OR EXISTS (SELECT 1 FROM message_files JOIN files f ON f.id = file_id
+        WHERE message_id = m.id AND instr(fold(f.name), fold(?)))) ORDER BY m.id DESC LIMIT 50`, req.user.id, q, q)))
   })
   api.post('/direct/:id', (req, res) => {
     const { id } = parse(input.byId, req.params)
@@ -1124,7 +1139,8 @@ export async function createApp(options: Options) {
   })
   api.get('/files/:id', (req, res) => {
     const f = one<{ id: string; name: string; mime: string; user_id: string; channel: string | null }>(
-      'SELECT f.*, m.channel_id channel FROM files f LEFT JOIN messages m ON m.file_id = f.id WHERE f.id = ?', parse(input.byId, req.params).id)
+      `SELECT f.*, m.channel_id channel FROM files f LEFT JOIN message_files mf ON mf.file_id = f.id
+      LEFT JOIN messages m ON m.id = mf.message_id WHERE f.id = ?`, parse(input.byId, req.params).id)
     // Sent files follow their channel; one not sent yet belongs to whoever uploaded it.
     need(f && (f.channel ? channelFor(req.user.id, f.channel) : f.user_id === req.user.id), 404, 'Ese archivo ya no existe.')
     const inline = INLINE.has(f.mime) // Anything else (HTML, SVG…) could run scripts on our origin.

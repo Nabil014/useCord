@@ -113,6 +113,31 @@ try {
   await ana.getByText('tercero.txt').waitFor()
   step('escribir y adjuntar mientras se envía otro mensaje')
 
+  const text = (name: string) => ({ name, mimeType: 'text/plain', buffer: Buffer.from('x') })
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpEfwAAAABJRU5ErkJggg==', 'base64')
+  await beto.locator('input[type=file]').setInputFiles([text('acta.txt'), { name: 'punto.png', mimeType: 'image/png', buffer: png }, text('sobra.txt')])
+  const picked = beto.getByRole('list', { name: 'Archivos adjuntos' })
+  assert.equal(await picked.getByRole('listitem').count(), 3)
+  await picked.getByRole('button', { name: 'Quitar sobra.txt' }).click()
+  assert.deepEqual(await problems(beto), [])
+  if (shots) await beto.screenshot({ path: join(shots, 'adjuntos.png') })
+  // The second one fails: nothing is sent, and both come back with the text.
+  let uploads = 0
+  await beto.route('**/api/files?*', (route) => ++uploads === 2 ? route.fulfill({ status: 500, json: { error: 'Fallo de prueba.' } }) : route.continue())
+  await write(beto, 'Van dos')
+  await beto.getByText('punto.png: Fallo de prueba.').waitFor()
+  assert.equal(await picked.getByRole('listitem').count(), 2)
+  assert.equal(await box.inputValue(), 'Van dos')
+  assert.equal(await ana.getByText('Van dos').count(), 0)
+  await beto.unroute('**/api/files?*')
+  await box.press('Enter')
+  const both = ana.locator('article', { hasText: 'Van dos' }).last()
+  await both.getByText('acta.txt').waitFor()
+  await both.getByRole('img', { name: 'punto.png' }).waitFor()
+  assert.equal(await ana.getByText('sobra.txt').count(), 0)
+  await picked.waitFor({ state: 'detached' })
+  step('varios archivos en un mensaje')
+
   // A draft per conversation: it survives changing and reloading, also when sending fails while you are elsewhere.
   const openChat = (name: RegExp) => beto.getByRole('button', { name }).first().click()
   await ana.getByRole('button', { name: 'Crear canal sin categoría' }).click()

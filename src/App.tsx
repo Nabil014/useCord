@@ -186,7 +186,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           setSince(Object.fromEntries(Object.entries(e.ages).map(([id, age]) => [id, Date.now() - age])))
         }
         if (e.t === 'message' && (e.message.channelId !== live.current.current || document.hidden) && e.message.userId !== user.id) {
-          const { channelId, author, text, fileName } = e.message
+          const { channelId, author, text, files } = e.message
           const mentioned = e.message.mentions.includes(user.id)
           setUnread((u) => ({ ...u, [channelId]: { count: (u[channelId]?.count ?? 0) + 1, mentions: (u[channelId]?.mentions ?? 0) + Number(mentioned) } }))
           // Only what is meant for you interrupts: mentions and private messages.
@@ -195,7 +195,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           if (interrupts) play('message')
           // Out of sight, the server sends it to this browser.
           if (interrupts && !(document.hidden && isSubscribed())) {
-            notify(user.id, from?.direct ? author : `${author} en #${from?.name ?? ''}`, (text || fileName || '').slice(0, 140), channelId, channelId, () => goTo(channelId))
+            notify(user.id, from?.direct ? author : `${author} en #${from?.name ?? ''}`, (text || files[0]?.name || '').slice(0, 140), channelId, channelId, () => goTo(channelId))
           }
         }
         if (e.t === 'channel-muted') setMuted((all) => [...all.filter((id) => id !== e.channelId), ...(e.muted ? [e.channelId] : [])])

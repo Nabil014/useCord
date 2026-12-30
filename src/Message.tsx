@@ -2,7 +2,7 @@
 import { Fragment, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { openBlock } from '../shared/code.ts'
 import { LONG_MESSAGE, REACTIONS } from '../shared/schema.ts'
-import type { Message, Reaction, User } from '../shared/schema.ts'
+import type { Attached, Message, Reaction, User } from '../shared/schema.ts'
 import { api, size } from './api.ts'
 import { burst } from './burst.ts'
 import { formatKey } from './compose.ts'
@@ -56,13 +56,13 @@ function draw(blocks: Block[]): ReactNode {
   })
 }
 
-function Attachment({ m }: { m: Message }) {
-  const url = '/api/files/' + m.fileId
-  if (/^image\/(png|jpeg|gif|webp)$/.test(m.fileMime ?? '')) {
-    return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={m.fileName ?? ''} loading="lazy" /></a>
+function Attachment({ file }: { file: Attached }) {
+  const url = '/api/files/' + file.id
+  if (/^image\/(png|jpeg|gif|webp)$/.test(file.mime)) {
+    return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={file.name} loading="lazy" /></a>
   }
-  if (/^video\/(mp4|webm)$/.test(m.fileMime ?? '')) return <video src={url} controls preload="metadata" />
-  return <a className="file" href={url} download={m.fileName ?? true}><Icon name="file" /><span>{m.fileName}</span> <small>{size(m.fileSize ?? 0)}</small></a>
+  if (/^video\/(mp4|webm)$/.test(file.mime)) return <video src={url} controls preload="metadata" />
+  return <a className="file" href={url} download={file.name}><Icon name="file" /><span>{file.name}</span> <small>{size(file.size)}</small></a>
 }
 
 function Reactions({ list, user, nameOf, onReact }: { list: Reaction[]; user: User; nameOf: (id: string) => string; onReact: (emoji: string, big: boolean) => void }) {
@@ -148,7 +148,7 @@ export function MessageView({ m, same, user, canDelete, canPin, focused, nameOf,
           <button onClick={() => setDraft(null)}>Cancelar</button>
         </div>
       )}
-      {m.fileId && <Attachment m={m} />}
+      {!!m.files.length && <div className={'files' + (m.files.length > 1 ? ' several' : '')}>{m.files.map((f) => <Attachment key={f.id} file={f} />)}</div>}
       {m.pinned && <p className="pinned" title={`${m.pinnedBy ? `Fijado por ${m.pinnedBy}, ` : ''}${time.format(m.pinned)}`}><Icon name="pin" size={13} />Fijado</p>}
       <Reactions list={m.reactions} user={user} nameOf={nameOf} onReact={react} />
       <div className={'on-message' + (picking ? ' open' : '') + (picking && big ? ' super' : '')}>

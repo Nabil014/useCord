@@ -90,7 +90,7 @@ test('files: limit, safe types, one message each', async () => {
   assert.match(got.headers.get('content-disposition')!, /^attachment/)
   assert.equal(got.headers.get('content-type'), 'application/octet-stream')
   assert.equal((await call(null, 'GET', `/api/files/${html.data.id}`)).status, 401)
-  const post = (who: string) => call(who, 'POST', `/api/channels/${text.id}/messages`, { fileId: html.data.id })
+  const post = (who: string) => call(who, 'POST', `/api/channels/${text.id}/messages`, { fileIds: [html.data.id] })
   assert.equal((await post(admin)).status, 400)
   const sent = await post(member)
   assert.equal(sent.status, 201)
