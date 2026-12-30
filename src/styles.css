@@ -865,3 +865,56 @@ button.face { display: contents; }
   .member-actions .icon { min-width: 40px; }
 }
 .member em { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+
+/* ---- transcripts of calls ---- */
+.transcribing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; background: var(--high); border-radius: 10px; padding: 8px 10px 8px 14px; font-size: 14px; }
+.transcribing.asking { outline: 2px solid var(--accent); outline-offset: -2px; }
+.transcribing .state { display: flex; flex: 1 1 320px; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.transcribing time { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+.transcribing .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+.transcribing .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.transcribing .actions button:not(.primary) { background: var(--raised); }
+@media (max-width: 760px) {
+  .transcribing .actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .transcribing .actions button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+/* Each bar rises with your voice, the middle ones more. */
+.meter { display: inline-flex; align-items: center; gap: 2px; height: 20px; }
+.meter i { width: 3px; height: calc(4px + var(--level, 0) * var(--rise, 8px)); border-radius: 2px; background: var(--live); transition: height .08s linear; }
+.meter i:nth-child(2), .meter i:nth-child(4) { --rise: 12px; }
+.meter i:nth-child(3) { --rise: 16px; }
+.controls button.labelled { width: auto; display: flex; gap: 8px; padding: 0 16px; font-size: 14px; font-weight: 600; }
+.floor { flex: 1; min-height: 0; display: flex; gap: 12px; position: relative; container-type: inline-size; }
+.floor[hidden] { display: none; }
+.floor-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
+/* Over the call, so nothing moves when they come and go. */
+.subtitles { position: absolute; z-index: 3; left: 0; right: 0; bottom: 8px; display: grid; justify-items: center; gap: 4px; padding: 0 12px; pointer-events: none; }
+.subtitles p { max-width: min(680px, 100%); background: #000d; color: #fff; border-radius: 8px; padding: 6px 12px; font-size: 16px; line-height: 1.45; text-align: center; overflow-wrap: anywhere; }
+.subtitles b { color: var(--person); margin-right: 4px; }
+.live-panel { flex: 0 0 300px; min-height: 0; display: flex; flex-direction: column; background: var(--side); border-radius: 10px; }
+.live-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 4px 14px; }
+.live-panel h3 { font-size: 15px; }
+.live-lines { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 8px; }
+.live-lines > .hint { padding: 6px; }
+.said { display: flex; gap: 10px; padding: 6px; border-radius: 8px; font-size: 14px; line-height: 1.45; }
+.said p { min-width: 0; overflow-wrap: anywhere; }
+.said b { color: var(--person); }
+.said.marked { background: var(--mention); }
+.said.draft { opacity: .75; }
+/* Too narrow for both: the text covers the call until you hide it. */
+@container (max-width: 700px) { .live-panel { position: absolute; inset: 0; z-index: 4; } }
+.preparing { display: flex; align-items: center; gap: 10px; margin: 0 16px 24px; padding: 10px 14px; border-radius: 10px; background: var(--side); border: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.preparing span { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .preparing span { animation: turn .9s linear infinite; } }
+@keyframes turn { to { rotate: 1turn; } }
+.transcript-card { display: grid; gap: 8px; max-width: min(460px, 100%); background: var(--side); border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin: 6px 0; font-weight: 600; }
+.transcript-card ul { list-style: none; display: grid; gap: 2px; margin: 0; padding: 2px 4px; font-size: 14px; font-weight: 400; color: var(--dim); }
+.transcript-card li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.transcript-card > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.transcript-card a, .transcript-card button { white-space: nowrap; }
+.transcript-card button { min-height: 36px; padding: 6px 10px; }
+.transcript-card a { display: inline-flex; align-items: center; min-height: 36px; color: var(--link); }
+.transcript { max-height: 60dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; font-weight: 400; line-height: 1.6; background: var(--side); border-radius: 8px; padding: 12px 14px; }
+@media (pointer: coarse) {
+  .transcribing button, .transcript-card button, .transcript-card a, .live-panel button { min-height: 44px; min-width: 44px; }
+}

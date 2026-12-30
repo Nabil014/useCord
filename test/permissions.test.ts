@@ -51,6 +51,11 @@ test('messages, files and calls are closed to outsiders', async () => {
     ['POST', `/api/voice/${secretVoice}/token`],
     ['POST', `/api/voice/${secretVoice}/screen`],
     ['DELETE', `/api/voice/${secretVoice}/screen`],
+    ['POST', `/api/voice/${secretVoice}/transcript`],
+    ['POST', `/api/voice/${secretVoice}/transcript/${crypto.randomUUID()}/lines`, { text: 'me cuelo' }],
+    ['DELETE', `/api/voice/${secretVoice}/transcript`],
+    ['GET', `/api/voice/${secretVoice}/transcript/${crypto.randomUUID()}`],
+    ['POST', `/api/voice/${secretVoice}/transcript/${crypto.randomUUID()}/marks`],
   ] as const
   for (const [method, path, body] of tries) {
     assert.equal((await api.call(outside, method, path, body)).status, 404, `${method} ${path}`)

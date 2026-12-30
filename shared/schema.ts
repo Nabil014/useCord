@@ -1,5 +1,6 @@
 // The contract between the browser and the server: what each side may send.
 import { z } from 'zod'
+import type { Transcribing, TranscriptEvent } from './transcription.ts'
 
 const id = z.uuid('Identificador no válido.')
 export const channelType = z.enum(['text', 'voice'], 'Tipo de canal no válido.')
@@ -142,6 +143,7 @@ export const newSound = z.object({
 export const playSound = z.object({ id, sound: z.union([z.enum(Object.keys(BOARD) as BoardId[]), id], 'Sonido no válido.') })
 export const upload = z.object({ name: z.string().default('archivo') })
 export const byId = z.object({ id })
+export const transcriptParams = z.object({ id, transcript: id })
 export const byMessage = z.object({ id: z.coerce.number('Identificador no válido.').int().positive() })
 
 /** Limits of each channel's whiteboard. Deleted elements don't count. */
@@ -255,8 +257,9 @@ export interface Me { server: ServerProfile; user: User & { twoStep: number; ema
   /** Channels this person silenced: no sound or notification from them. */
   muted: string[] }
 /** `muted`, `deaf`, `cameras`, `topics` (each room's status) and `ages` (how long, in ms, each room has had people) only cover rooms you can see. */
-export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; cameras: string[]; topics: Record<string, string>; ages: Record<string, number> }
+export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; cameras: string[]; topics: Record<string, string>; ages: Record<string, number>; transcribing: Record<string, Transcribing> }
 export type ServerEvent =
+  | TranscriptEvent
   | Presence
   | { t: 'server'; server: ServerProfile }
   | { t: 'channels'; channels: Channel[]; categories: Category[] }

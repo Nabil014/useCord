@@ -23,9 +23,11 @@ interface Props {
   tell: (e: ClientEvent) => void
   /** Who else is writing here. */
   typists: string[]
+  /** A transcript of this chat is about to arrive. */
+  preparing?: boolean
 }
 
-export function Chat({ channel, channels, user, members, maxUpload, subscribe, focus, tell, typists }: Props) {
+export function Chat({ channel, channels, user, members, maxUpload, subscribe, focus, tell, typists, preparing }: Props) {
   const [replying, setReplying] = useState<Message | null>(null)
   const [forwarding, setForwarding] = useState<Message | null>(null)
   // A new object each time, so that jumping again to the same message scrolls again.
@@ -215,6 +217,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
           </Fragment>
         })}
       </div>
+      {preparing && <p className="preparing" role="status"><span aria-hidden="true" />Preparando la transcripción…</p>}
       <div className="typing"><p role="status">{typingText(typists.map(nameOf).filter(Boolean))}</p></div>
       {forwarding && <Forward message={forwarding} channels={channels.filter((c) => c.id !== channel.id)} members={members.filter((m) => m.id !== user.id && m.id !== channel.peer)} onClose={() => setForwarding(null)} />}
       {replying && <p className="attached"><Icon name="reply" /><span>Respondiendo a <b>{replying.author}</b>: {(replying.text || replying.files[0]?.name || '').slice(0, 80)}</span>

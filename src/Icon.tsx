@@ -26,6 +26,7 @@ const paths = {
   file: <><path d="M13.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9zM13.5 3.5V9H19"/></>,
   right: <><path d="M5 12h14M13 6l6 6-6 6"/></>,
   down: <><path d="m6 9 6 6 6-6"/></>,
+  transcript: <><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></>,
   search: <><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></>,
   reply: <><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></>,
   forward: <><path d="m15 7 5 5-5 5M20 12H10a6 6 0 0 0-6 6"/></>,

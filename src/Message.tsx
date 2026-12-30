@@ -1,6 +1,7 @@
 // One message: its text, quote, attachment, reactions and what you can do with it.
 import { Fragment, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { openBlock } from '../shared/code.ts'
+import { TRANSCRIPT_MIME } from '../shared/transcription.ts'
 import { LONG_MESSAGE, REACTIONS } from '../shared/schema.ts'
 import type { Attached, Message, Reaction, User } from '../shared/schema.ts'
 import { api, size } from './api.ts'
@@ -10,6 +11,7 @@ import { format, type Block, type Inline } from './format.ts'
 import { Icon } from './Icon.tsx'
 import { lengthNote, newSupers } from './messages.ts'
 import { Avatar, personStyle, ShowProfile } from './Person.tsx'
+import { TranscriptCard } from './transcription/TranscriptCard.tsx'
 
 /** Its names and search words are only downloaded when someone opens it. */
 const EmojiPicker = lazy(() => import('./EmojiPicker.tsx'))
@@ -58,6 +60,7 @@ function draw(blocks: Block[]): ReactNode {
 
 function Attachment({ file }: { file: Attached }) {
   const url = '/api/files/' + file.id
+  if (file.mime === TRANSCRIPT_MIME) return <TranscriptCard file={file} />
   if (/^image\/(png|jpeg|gif|webp)$/.test(file.mime)) {
     return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={file.name} loading="lazy" /></a>
   }

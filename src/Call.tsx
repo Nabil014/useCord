@@ -4,6 +4,7 @@ import {
 } from 'livekit-client'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Channel, User } from '../shared/schema.ts'
+import type { Transcribing } from '../shared/transcription.ts'
 import { api, messageOf } from './api.ts'
 import { BLUR, blurProcessor, canBlur } from './blur.ts'
 import { CameraDialog } from './CameraDialog.tsx'
@@ -17,6 +18,11 @@ import type { Live } from './Sidebar.tsx'
 import { AddSoundDialog, Soundboard } from './Soundboard.tsx'
 import { boardSeconds, boardVolume, playBoard, stopBoard } from './soundboard.ts'
 import { play } from './sounds.ts'
+import { LivePanel } from './transcription/LivePanel.tsx'
+import { Subtitles } from './transcription/Subtitles.tsx'
+import { TranscriptionBar } from './transcription/TranscriptionBar.tsx'
+import { useLive } from './transcription/useLive.ts'
+import { useTranscription } from './transcription/useTranscription.ts'
 import { publishMuted, usePushToTalk } from './usePushToTalk.ts'
 
 const { Camera, Microphone, ScreenShare, ScreenShareAudio } = Track.Source
@@ -179,12 +185,17 @@ interface CallProps {
   rooms: Channel[]
   /** Opens your private conversation with them. */
   onMessage: (userId: string) => void
+  /** The transcript being taken in this room, if any, and names for it. */
+  transcribing: Transcribing | undefined
+  nameOf: (userId: string) => string
+  /** You ended the transcript: its message is on the way. */
+  onTranscriptEnd: () => void
 }
 
 const saved = (kind: MediaDeviceKind): string | undefined => localStorage[kind] || undefined
 const savedPtt = (): PushToTalk => ({ enabled: localStorage.ptt === '1', key: localStorage.pttKey || 'Space' })
 
-export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, user, subscribe, onPeople, entry, onMedia, deafened, moderate, rooms, onMessage }: CallProps) {
+export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, user, subscribe, onPeople, entry, onMedia, deafened, moderate, rooms, onMessage, transcribing, nameOf, onTranscriptEnd }: CallProps) {
   const showProfile = useContext(ShowProfile)
   // Dynacast stops sending the sizes nobody watches; adaptiveStream asks for the size each tile needs.
   const room = useMemo(() => new Room({
@@ -338,6 +349,14 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
   const muted = deaf || (!ptt.enabled && (tried ? !room.localParticipant.isMicrophoneEnabled : entry.muted))
   const camera = room.localParticipant.isCameraEnabled
   useEffect(() => onMedia({ muted, deaf, camera }), [muted, deaf, camera])
+  const transcription = useTranscription({
+    channelId, userId: user.id, active: transcribing, onError: setError, onStop: onTranscriptEnd,
+    track: room.localParticipant.isMicrophoneEnabled ? room.localParticipant.getTrackPublication(Microphone)?.track?.mediaStreamTrack : undefined,
+    context: { chat: name, people: everyone.flatMap((p) => (p.name ? [p.name] : [])) },
+  })
+  const live = useLive(channelId, transcribing?.id, subscribe)
+  /** The panel with the text: open where there is room for it beside the call. */
+  const [showText, setShowText] = useState(() => innerWidth > 1180)
 
   // Everyone's microphone, the cameras on this page or in focus, and the screen in focus or those in the grid.
   useEffect(() => {
@@ -572,6 +591,7 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
       {visible && <>
         {mediaButtons('call')}
         {moreButtons('call')}
+        {transcription.canStart && <button className="labelled" title="Pasar a texto lo que se hable" disabled={state !== ConnectionState.Connected} onClick={transcription.start}><Icon name="transcript" size={23} />Transcribir</button>}
       </>}
       <button className="danger" {...named('Salir')} onClick={() => onLeave()}><Icon name="hang" size={23} /></button>
     </div>
@@ -581,10 +601,14 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
     <div className={'call' + (visible ? '' : ' docked')}>
       {!deaf && audio.map((t) => <Media key={t.trackSid} track={t.track as RemoteTrack} />)}
       {error && <p className="notice" role="alert">{error}<button className="icon" aria-label="Cerrar aviso" onClick={() => setError('')}><Icon name="close" size={16} /></button></p>}
+      <TranscriptionBar transcription={transcription} by={transcribing ? nameOf(transcribing.by) : ''} elapsed={live.elapsed}
+        meter={transcription.meter} muted={!room.localParticipant.isMicrophoneEnabled} text={showText} onText={() => setShowText(!showText)} />
       {!room.canPlaybackAudio && <button className="primary" onClick={() => room.startAudio()}>Activar el sonido</button>}
       {!visible && <button className="back" onClick={onShow}><Icon name="bars" /><span>En llamada: {name}</span></button>}
       {visible && state !== ConnectionState.Connected && <p className="status" role="status">{state === ConnectionState.Reconnecting ? 'Reconectando la llamada…' : 'Conectando…'}</p>}
-      <div className={'view' + (staged ? ' sharing' : '')} hidden={!visible}>
+      <div className="floor" hidden={!visible}>
+      <div className="floor-main">
+      <div className={'view' + (staged ? ' sharing' : '')}>
       {visible && focused && !shown && <div className="stage focused">{tile(focused)}</div>}
       {visible && shown && (
         <div className="stage" ref={stage}>
@@ -601,6 +625,10 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
         style={{ '--cols': onPage.length, '--tile': tileWidth(onPage.length, area.width, area.height) + 'px' } as CSSProperties}>
         {visible && onPage.map(tile)}
       </div>
+      </div>
+      {visible && transcribing && <Subtitles lines={live.lines} now={live.now} draft={transcription.draft} userId={user.id} nameOf={nameOf} />}
+      </div>
+      {visible && transcribing && showText && <LivePanel lines={live.lines} marks={live.marks} draft={transcription.draft} userId={user.id} nameOf={nameOf} onClose={() => setShowText(false)} />}
       </div>
       {visible && <div className="pager">
         <button title="Volumen y opciones de cada persona" data-people={everyone.length} onClick={() => setDialog('people')}>Personas</button>
