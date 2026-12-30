@@ -25,3 +25,18 @@ test('each step runs once, and a failing one changes nothing', () => {
   assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE name = 'b'").get()!.n, 0)
   assert.throws(() => migrate(db, []), /más nueva/)
 })
+
+test('the file of an older message is still its file', () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec('PRAGMA foreign_keys = ON')
+  migrate(db, migrations.slice(0, 18))
+  db.exec(`INSERT INTO users (id, name, password, created) VALUES ('u', 'Ana', 'x', 1);
+    INSERT INTO channels (id, name, type, created) VALUES ('c', 'general', 'text', 1);
+    INSERT INTO files VALUES ('f', 'u', 'plan.txt', 'text/plain', 4);
+    INSERT INTO messages (id, channel_id, user_id, text, file_id, created) VALUES (7, 'c', 'u', '', 'f', 1)`)
+  migrate(db)
+  assert.deepEqual({ ...db.prepare('SELECT * FROM message_files').get() }, { message_id: 7, file_id: 'f', position: 0 })
+  db.exec('DELETE FROM messages WHERE id = 7')
+  db.exec("DELETE FROM files WHERE id = 'f'") // Nothing else holds on to it.
+  assert.equal(db.prepare('SELECT count(*) n FROM message_files').get()!.n, 0)
+})

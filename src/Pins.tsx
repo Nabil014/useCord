@@ -5,7 +5,7 @@ import { Icon } from './Icon.tsx'
 import { time } from './Message.tsx'
 import { excerpt } from './messages.ts'
 
-const summary = (m: Message) => excerpt(m.text, '') || m.fileName
+const summary = (m: Message) => excerpt(m.text, '') || m.files[0]?.name
 
 /** Over the chat, only while something is pinned: how many there are and the last one. It opens the whole list. */
 export function Pins({ pins, canPin, onPick }: { pins: Message[]; canPin: boolean; onPick: (id: number) => void }) {

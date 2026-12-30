@@ -86,11 +86,14 @@ const text = z.string().trim().max(MAX_MESSAGE, `El mensaje supera los ${MAX_MES
 /** The ones offered first; any other emoji works too. */
 export const REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '✅', '🙏', '😮'] as const
 const messageId = z.int().positive()
+/** How many files one message carries. */
+export const MAX_FILES = 10
 export const newMessage = z.object({
   text: text.default(''),
-  fileId: id.optional(),
+  fileIds: z.array(id).max(MAX_FILES, `Un mensaje admite hasta ${MAX_FILES} archivos.`)
+    .refine((ids) => new Set(ids).size === ids.length, 'Archivo no válido.').default([]),
   replyTo: messageId.optional(),
-}).refine((m) => m.text || m.fileId, 'El mensaje está vacío.')
+}).refine((m) => m.text || m.fileIds.length, 'El mensaje está vacío.')
 export const participant = z.object({ id, user: id })
 export const move = z.object({ to: id })
 export const editMessage = z.object({ text })
@@ -209,9 +212,11 @@ export interface Channel {
 }
 /** `supers`: which of its `users` made it a super reaction. */
 export interface Reaction { emoji: string; users: string[]; supers: string[] }
+export interface Attached { id: string; name: string; mime: string; size: number }
 export interface Message {
   id: number; channelId: string; userId: string; author: string; text: string; created: number
-  fileId: string | null; fileName: string | null; fileMime: string | null; fileSize: number | null
+  /** In the order they were attached. */
+  files: Attached[]
   edited: number | null
   /** The quoted message; `replyAuthor` is null if it was deleted. */
   replyTo: number | null; replyAuthor: string | null; replyText: string | null

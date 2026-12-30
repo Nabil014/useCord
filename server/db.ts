@@ -122,6 +122,13 @@ export const migrations: string[] = [
   `CREATE TABLE muted_channels (
      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE, PRIMARY KEY (user_id, channel_id));`,
+  // 19. Several files in one message. `messages.file_id` stays unused: SQLite can't drop a UNIQUE column.
+  `CREATE TABLE message_files (
+     message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+     file_id TEXT NOT NULL UNIQUE REFERENCES files(id), position INTEGER NOT NULL,
+     PRIMARY KEY (message_id, position));
+   INSERT INTO message_files SELECT id, file_id, 0 FROM messages WHERE file_id IS NOT NULL;
+   UPDATE messages SET file_id = NULL;`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

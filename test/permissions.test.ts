@@ -38,7 +38,7 @@ test('a private channel is listed only for its team and administrators', async (
 
 test('messages, files and calls are closed to outsiders', async () => {
   const file = (await api.call(inside, 'POST', '/api/files?name=claves.txt', Buffer.from('x'))).data.id
-  const sent = await api.call(inside, 'POST', `/api/channels/${secret}/messages`, { text: 'hola', fileId: file })
+  const sent = await api.call(inside, 'POST', `/api/channels/${secret}/messages`, { text: 'hola', fileIds: [file] })
   assert.equal(sent.status, 201)
   const tries = [
     ['GET', `/api/channels/${secret}/messages`],
@@ -67,7 +67,7 @@ test('messages, files and calls are closed to outsiders', async () => {
   const out = await api.call(inside, 'POST', `/api/messages/${sent.data.id}/forward`, { to: open })
   assert.equal(out.status, 201)
   assert.ok(!JSON.stringify(out.data).includes(secret))
-  assert.equal((await api.call(outside, 'GET', `/api/files/${out.data.fileId}`)).status, 200)
+  assert.equal((await api.call(outside, 'GET', `/api/files/${out.data.files[0].id}`)).status, 200)
   assert.equal((await api.call(outside, 'GET', `/api/files/${file}`)).status, 404)
   assert.equal((await api.call(inside, 'GET', `/api/files/${file}`)).status, 200)
   assert.ok((await api.call(inside, 'POST', `/api/voice/${secretVoice}/token`)).data.token)

@@ -158,6 +158,10 @@ Cada canal, sala de voz y mensaje privado tiene una pizarra compartida, hecha co
 
 Un mensaje admite hasta 20 000 caracteres (`MAX_MESSAGE` en `shared/schema.ts`). Cerca del límite se ve cuántos quedan; si te pasas, el texto pegado no se corta, pero no se puede enviar hasta acortarlo. Los de más de 4000 se muestran plegados, con «Ver mensaje completo». Al llegar desde el buscador se abren solos.
 
+## Archivos
+
+Un mensaje lleva hasta 10 archivos, cada uno con el límite de tamaño de `MAX_UPLOAD_MB`. Se eligen con «+», arrastrándolos al chat o pegándolos; antes de enviar se ve cada uno y se quita por separado. Si uno falla al subir, no se envía nada y vuelven todos, con el texto. Borrar o reenviar el mensaje se aplica a todos.
+
 ## Formato de los mensajes
 
 | Se escribe | Se ve |

@@ -33,7 +33,7 @@ export function Search({ channels, onPick, onClose }: { channels: Channel[]; onP
       <ul>{results?.map((m) => (
         <li key={m.id}><button onClick={() => onPick(m)}>
           <small>{where(m.channelId)} · {m.author} · {time.format(m.created)}</small>
-          <span>{excerpt(m.text, q.trim()) || m.fileName}</span>
+          <span>{excerpt(m.text, q.trim()) || m.files[0]?.name}</span>
         </button></li>
       ))}</ul>
     </dialog>

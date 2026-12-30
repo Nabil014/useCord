@@ -2,11 +2,12 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type SyntheticE
 import { openBlock } from '../shared/code.ts'
 import { formatKey, MOD } from './compose.ts'
 import { FormatBar } from './FormatBar.tsx'
-import type { Channel, ClientEvent, Member, Message, User } from '../shared/schema.ts'
+import { MAX_FILES, type Channel, type ClientEvent, type Member, type Message, type User } from '../shared/schema.ts'
 import { api, messageOf, size, upload } from './api.ts'
 import type { AppEvent, Subscribe } from './App.tsx'
 import { joined, onReturn, readDraft, saveDraft, sending as holdDraft } from './drafts.ts'
 import { Forward } from './Forward.tsx'
+import { Picked } from './Picked.tsx'
 import { Icon } from './Icon.tsx'
 import { MessageView } from './Message.tsx'
 import { change, changePins, lengthNote } from './messages.ts'
@@ -42,12 +43,13 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
   const [pins, setPins] = useState<Message[]>([])
   const [more, setMore] = useState(false)
   const [text, setText] = useState(() => readDraft(user.id, channel.id))
-  const [file, setFile] = useState<File | null>(null)
-  const [sending, setSending] = useState<File | null>(null)
+  const [files, setFiles] = useState<File[]>([])
+  /** The file being uploaded now, and which one it is. */
+  const [sending, setSending] = useState<{ file: File; at: number; of: number } | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState('')
-  const chosen = useRef(file)
-  chosen.current = file
+  const chosen = useRef(files)
+  chosen.current = files
   const box = useRef<HTMLDivElement>(null), atEnd = useRef(true), keep = useRef<number | null>(null), picker = useRef<HTMLInputElement>(null)
 
   useEffect(() => saveDraft(user.id, channel.id, text), [text])
@@ -134,34 +136,47 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
       setMore(list.length === 50)
     } catch (e) { setError(messageOf(e)) }
   }
-  const choose = (f: File | undefined) => {
-    if (!f) return
-    if (f.size > maxUpload) return setError(`El archivo supera el límite de ${size(maxUpload)}.`)
-    setError('')
-    setFile(f)
+  /** Adds what fits; says what doesn't. */
+  const choose = (list: Iterable<File>) => {
+    const all = [...list]
+    if (!all.length) return
+    const small = all.filter((f) => f.size <= maxUpload), room = MAX_FILES - chosen.current.length
+    const big = all.filter((f) => f.size > maxUpload).map((f) => f.name)
+    setError([
+      big.length && `${big.join(', ')}: supera el límite de ${size(maxUpload)}.`,
+      small.length > room && `Un mensaje admite hasta ${MAX_FILES} archivos.`,
+    ].filter(Boolean).join(' '))
+    setFiles((now) => [...now, ...small].slice(0, MAX_FILES))
   }
   const note = lengthNote(text)
   const send = async (e?: SyntheticEvent) => {
     e?.preventDefault()
-    if (progress !== null || note?.over || (!text.trim() && !file)) return
+    if (progress !== null || note?.over || (!text.trim() && !files.length)) return
     setError('')
     setProgress(0)
     const giveBack = holdDraft(user.id, channel.id, text)
     // Empty the box right away, so what is written or attached meanwhile belongs to the next message.
     setText('')
     typing(false)
-    setFile(null)
-    setSending(file)
+    setFiles([])
+    let uploading = ''
     try {
-      const fileId = file ? (await upload(file, setProgress)).id : undefined
-      await api(`/channels/${channel.id}/messages`, { method: 'POST', body: { text, fileId, replyTo: replying?.id } })
+      const fileIds: string[] = []
+      for (const [at, file] of files.entries()) {
+        uploading = file.name
+        setSending({ file, at: at + 1, of: files.length })
+        fileIds.push((await upload(file, (done) => setProgress((at + done) / files.length))).id)
+      }
+      uploading = ''
+      await api(`/channels/${channel.id}/messages`, { method: 'POST', body: { text, fileIds, replyTo: replying?.id } })
       setReplying((r) => (r === replying ? null : r)) // Another one may have been picked meanwhile.
       atEnd.current = true
     } catch (err) {
-      // Give it back. There is room for one file only, so a newer one stays and the old one is named.
+      // Give everything back, before what was attached meanwhile. What no longer fits is named.
       giveBack()
-      setError(messageOf(err) + (file && chosen.current ? ` Vuelve a adjuntar ${file.name}.` : ''))
-      setFile((next) => next ?? file)
+      const all = [...files, ...chosen.current], left = all.slice(MAX_FILES).map((f) => f.name)
+      setError((uploading && `${uploading}: `) + messageOf(err) + (left.length ? ` Vuelve a adjuntar ${left.join(', ')}.` : ''))
+      setFiles(all.slice(0, MAX_FILES))
     }
     setSending(null)
     setProgress(null)
@@ -184,7 +199,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
   }
 
   return (
-    <div className="chat" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files[0]) }}>
+    <div className="chat" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files) }}>
       <Pins pins={pins} canPin={canPin} onPick={jump} />
       <div className="messages" role="log" aria-label="Mensajes" tabIndex={0} ref={box} onScroll={track} onLoadCapture={() => { if (atEnd.current) box.current!.scrollTop = box.current!.scrollHeight }}>
         {more && <button className="link" onClick={older}>Ver mensajes anteriores</button>}
@@ -202,7 +217,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
       </div>
       <div className="typing"><p role="status">{typingText(typists.map(nameOf).filter(Boolean))}</p></div>
       {forwarding && <Forward message={forwarding} channels={channels.filter((c) => c.id !== channel.id)} members={members.filter((m) => m.id !== user.id && m.id !== channel.peer)} onClose={() => setForwarding(null)} />}
-      {replying && <p className="attached"><Icon name="reply" /><span>Respondiendo a <b>{replying.author}</b>: {(replying.text || replying.fileName || '').slice(0, 80)}</span>
+      {replying && <p className="attached"><Icon name="reply" /><span>Respondiendo a <b>{replying.author}</b>: {(replying.text || replying.files[0]?.name || '').slice(0, 80)}</span>
         <button className="icon" aria-label="Cancelar respuesta" onClick={() => setReplying(null)}><Icon name="close" size={16} /></button>
       </p>}
       {!!options.length && <ul className="suggestions" role="listbox" aria-label="Personas para mencionar">{options.map((n, i) => (
@@ -211,19 +226,19 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
         </li>
       ))}</ul>}
       {error && <p className="error" role="alert">{error}</p>}
-      {sending && <p className="attached"><Icon name="file" /><span>{sending.name} · {size(sending.size)}</span><progress aria-label={`Enviando ${sending.name}`} value={progress ?? 0} /></p>}
-      {file && <p className="attached"><Icon name="file" /><span>{file.name} · {size(file.size)}</span>
-        <button className="icon" aria-label="Quitar archivo" onClick={() => setFile(null)}><Icon name="close" size={16} /></button>
-      </p>}
+      {sending && <p className="attached"><Icon name="file" /><span>{sending.of > 1 && `${sending.at} de ${sending.of} · `}{sending.file.name} · {size(sending.file.size)}</span><progress aria-label={`Enviando ${sending.file.name}`} value={progress ?? 0} /></p>}
+      {!!files.length && <ul className="picked" aria-label="Archivos adjuntos">{files.map((f, at) => (
+        <Picked key={`${at}-${f.name}-${f.lastModified}`} file={f} onRemove={() => setFiles((now) => now.filter((x) => x !== f))} />
+      ))}</ul>}
       {note && <p id="length-note" className={'length' + (note.over ? ' error' : '')}>{note.text}</p>}
       <form className="composer" onSubmit={send}>
         {(formats || (selected && !!text)) && <FormatBar box={() => area.current} pinned={formats} />}
         <button type="button" className="square" aria-label="Adjuntar archivo" title="Adjuntar archivo" onClick={() => picker.current?.click()}><Icon name="plus" /></button>
-        <input type="file" hidden ref={picker} onChange={(e) => { choose(e.target.files?.[0]); e.target.value = '' }} />
+        <input type="file" multiple hidden ref={picker} onChange={(e) => { choose(e.target.files ?? []); e.target.value = '' }} />
         <textarea ref={area} value={text} rows={1} aria-label="Mensaje" aria-invalid={!!note?.over} aria-describedby={note ? 'length-note' : undefined} placeholder={`Mensaje ${channel.direct ? 'a' : 'en'} ${channel.name}`}
           onChange={(e) => { setText(e.target.value); typing(!!e.target.value.trim()); setCaret(e.target.selectionStart); setDismissed(-1) }}
           onSelect={(e) => { setCaret(e.currentTarget.selectionStart); setSelected(e.currentTarget.selectionStart !== e.currentTarget.selectionEnd) }}
-          onPaste={(e) => { if (e.clipboardData.files[0]) { e.preventDefault(); choose(e.clipboardData.files[0]) } }}
+          onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); choose(e.clipboardData.files) } }}
           onKeyDown={(e) => {
             if (options.length) {
               if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -240,7 +255,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
             if (e.metaKey || e.ctrlKey || (!e.shiftKey && !formats && !openBlock(text.slice(0, e.currentTarget.selectionStart)))) send(e)
           }} />
         <button type="button" className="square" aria-label="Formato" title="Formato del texto" aria-pressed={formats} onClick={() => { keepFormats(!formats); area.current?.focus() }}><b aria-hidden="true">Aa</b></button>
-        <button className="square send" aria-label="Enviar" title={formats ? `Enviar (${MOD}Enter)` : 'Enviar'} disabled={progress !== null || !!note?.over || (!text.trim() && !file)}><Icon name="send" size={22} /></button>
+        <button className="square send" aria-label="Enviar" title={formats ? `Enviar (${MOD}Enter)` : 'Enviar'} disabled={progress !== null || !!note?.over || (!text.trim() && !files.length)}><Icon name="send" size={22} /></button>
       </form>
     </div>
   )

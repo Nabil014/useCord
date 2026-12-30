@@ -33,7 +33,7 @@ export function Forward({ message, channels, members, onClose }: Props) {
   return (
     <dialog ref={ref} className="search forward" onClose={onClose} aria-label="Reenviar mensaje">
       <div className="row"><h2>Reenviar mensaje</h2><button onClick={onClose}>Cerrar</button></div>
-      <p className="hint">{message.author}: {excerpt(message.text, '') || message.fileName}</p>
+      <p className="hint">{message.author}: {excerpt(message.text, '') || message.files[0]?.name}</p>
       <input type="search" value={q} autoFocus maxLength={100} placeholder="Buscar canal o persona" aria-label="Buscar canal o persona" onChange={(e) => setQ(e.target.value)} />
       {error && <p className="error" role="alert">{error}</p>}
       {!places.length && <p className="hint">No hay resultados.</p>}
