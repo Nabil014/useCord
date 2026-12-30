@@ -119,14 +119,14 @@ export async function createApp(options: Options) {
   }
 
   // ---- who sees what. Every route and event about a channel goes through these. ----
-  // A private conversation is for its two people only: not even administrators get in.
+  // A private conversation is for its people only: not even administrators get in.
   const SEES = `(EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND u.disabled = 0 AND CASE WHEN c.direct = 1
     THEN EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id = c.id AND cm.user_id = u.id)
     ELSE u.admin = 1 OR c.private = 0 OR EXISTS
       (SELECT 1 FROM channel_roles cr JOIN user_roles ur ON ur.role_id = cr.role_id WHERE cr.channel_id = c.id AND ur.user_id = u.id)
     END))`
   const CHANNEL = `SELECT c.id, c.name, c.type, c.category_id categoryId, c.private, c.temporary,
-    c.max_people maxPeople, c.max_screens maxScreens, c.direct FROM channels c`
+    c.max_people maxPeople, c.max_screens maxScreens, c.direct, c.grouped FROM channels c`
   const channelFor = (userId: string, id: string) => one<Channel>(`${CHANNEL} WHERE c.id = ? AND ${SEES}`, id, userId)
   function visible(userId: string, id: string, type?: Channel['type']) {
     const channel = channelFor(userId, id)
@@ -150,11 +150,27 @@ export async function createApp(options: Options) {
     const list = all<Channel>(`${CHANNEL} WHERE ${SEES} ORDER BY c.position, c.created`, userId)
     const led = teamsLedBy(userId)
     for (const c of list) if (canManage(userId, c, led)) Object.assign(c, { manage: true, roles: teamsOf(c.id) })
-    for (const c of list) if (c.direct) Object.assign(c, peerOf(c.id, userId))
+    for (const c of list) if (c.direct) asSeen(c, userId)
     return list
   }
   const peerOf = (channelId: string, userId: string) => one<{ peer: string; name: string }>(
     'SELECT u.id peer, u.name FROM channel_members m JOIN users u ON u.id = m.user_id WHERE m.channel_id = ? AND u.id != ?', channelId, userId)
+  /** The people of a group who are still in the team, oldest first. */
+  const groupPeople = (channelId: string) => all<{ id: string; name: string }>(`SELECT u.id, u.name FROM channel_members m
+    JOIN users u ON u.id = m.user_id WHERE m.channel_id = ? AND u.disabled = 0 ORDER BY m.rowid`, channelId)
+  /** A conversation as this person sees it: with the other one, or as a group. */
+  function asSeen(channel: Channel & { grouped?: number }, userId: string): Channel {
+    const { grouped } = channel
+    delete channel.grouped
+    if (!channel.direct) return channel
+    if (!grouped) return Object.assign(channel, peerOf(channel.id, userId))
+    const people = groupPeople(channel.id)
+    const others = people.filter((p) => p.id !== userId)
+    return Object.assign(channel, {
+      name: channel.name || others.map((p) => p.name).join(', ') || 'Grupo',
+      group: { title: channel.name, people: others.map((p) => p.id), owner: people[0]?.id ?? '', max: channel.maxPeople },
+    })
+  }
   /** Others only get the categories that hold something they can see: a name can give a secret away. */
   const layoutFor = (userId: string) => {
     const channels = channelsFor(userId)
@@ -283,10 +299,10 @@ export async function createApp(options: Options) {
         OR EXISTS (SELECT 1 FROM channel_members cm JOIN channels c ON c.id = cm.channel_id AND c.direct = 1 WHERE c.id = ? AND cm.user_id = u.id))`,
       Date.now(), userId, channelId, id, channelId)
     for (const device of devices) {
-      const channel = channelFor(device.user, channelId)
+      const channel = channelFor(device.user, channelId) as (Channel & { grouped: number }) | undefined
       if (!channel || [...clients()].some((ws) => ws.readyState === 1 && ws.visible && ws.session === device.session)) continue
       push.send(device, {
-        title: channel.direct ? author : `${author} en #${channel.name}`,
+        title: !channel.direct ? `${author} en #${channel.name}` : channel.grouped ? `${author} en ${asSeen(channel, device.user).name}` : author,
         body: device.preview ? [...(text || files[0]?.name || '')].slice(0, 140).join('') : 'Mensaje nuevo',
         tag: channelId, channel: channelId,
       }, DAY / 1000)
@@ -298,7 +314,8 @@ export async function createApp(options: Options) {
   /** A voice channel, or a private conversation, that this person can see. */
   const callable = (userId: string, id: string) => {
     const channel = channelFor(userId, id)
-    return channel && (channel.type === 'voice' || channel.direct) ? channel : undefined
+    // Groups have no calls yet.
+    return channel && (channel.type === 'voice' || (channel.direct && !(channel as { grouped?: number }).grouped)) ? channel : undefined
   }
   const room = (userId: string, id: string) => {
     const channel = callable(userId, id)
@@ -935,6 +952,7 @@ export async function createApp(options: Options) {
     log(req, 'Expulsó a una persona', nameOf('users', id))
     await enforceRooms() // A disabled account sees no channel.
     broadcast({ t: 'members', members: members() })
+    sendLayout() // Their groups lose a name.
     res.json({ ok: true })
   })
 
@@ -947,7 +965,8 @@ export async function createApp(options: Options) {
       : all<Message>(`${MESSAGE} WHERE m.channel_id = ? AND m.id < ? ORDER BY m.id DESC LIMIT 50`, id, before).reverse()))
   })
   const reachable = (userId: string, channelId: string) => {
-    if (visible(userId, channelId).direct) { // Voice rooms have their own chat too.
+    const channel = visible(userId, channelId) as Channel & { grouped: number } // Voice rooms have their own chat too.
+    if (channel.direct && !channel.grouped) {
       need(one('SELECT 1 FROM channel_members m JOIN users u ON u.id = m.user_id WHERE m.channel_id = ? AND u.id != ? AND u.disabled = 0',
         channelId, userId), 409, 'Esa persona ya no está en el equipo.')
     }
@@ -1108,14 +1127,71 @@ export async function createApp(options: Options) {
     const { id } = parse(input.byId, req.params)
     need(id !== req.user.id && one('SELECT 1 FROM users WHERE id = ? AND disabled = 0', id), 404, 'Esa persona no está.')
     const pair = [req.user.id, id].sort().join(':') // One conversation per pair.
-    let channel = one<{ id: string }>('SELECT id FROM channels WHERE direct = 1 AND name = ?', pair)
+    let channel = one<{ id: string }>('SELECT id FROM channels WHERE direct = 1 AND grouped = 0 AND name = ?', pair)
     if (!channel) {
       channel = { id: randomUUID() }
       run("INSERT INTO channels (id, name, type, created, private, direct) VALUES (?,?,'text',?,1,1)", channel.id, pair, Date.now())
       for (const user of [req.user.id, id]) run('INSERT INTO channel_members VALUES (?,?)', channel.id, user)
       sendLayout()
     }
-    res.json({ ...channelFor(req.user.id, channel.id), ...peerOf(channel.id, req.user.id) })
+    res.json(asSeen(channelFor(req.user.id, channel.id)!, req.user.id))
+  })
+
+  // ---- private groups. Whoever is in one can name it, add people and leave; its owner sets the limit. ----
+  const groupOf = (userId: string, id: string) => {
+    const channel = visible(userId, id) as Channel & { grouped: number }
+    need(channel.grouped, 404, 'Ese canal ya no existe.')
+    return channel
+  }
+  const inTheTeam = (ids: string[]) => {
+    for (const id of ids) need(one('SELECT 1 FROM users WHERE id = ? AND disabled = 0', id), 404, 'Esa persona no está.')
+  }
+  const fits = (people: number, max: number) => need(!max || people <= max, 400, `Este grupo admite hasta ${max} personas.`)
+  /** Whoever joins finds what was said before already read. */
+  const addToGroup = (channelId: string, userId: string) => {
+    run('INSERT INTO channel_members VALUES (?,?)', channelId, userId)
+    run(`INSERT OR REPLACE INTO reads SELECT ?, channel_id, max(id) FROM messages WHERE channel_id = ? GROUP BY channel_id`, userId, channelId)
+  }
+  api.post('/groups', json, (req, res) => {
+    const { name, people, max } = parse(input.newGroup, req.body)
+    const others = people.filter((id) => id !== req.user.id)
+    need(others.length >= 2, 400, 'Un grupo necesita al menos otras dos personas.')
+    inTheTeam(others)
+    fits(others.length + 1, max)
+    const id = randomUUID()
+    run("INSERT INTO channels (id, name, type, created, private, direct, grouped, max_people) VALUES (?,?,'text',?,1,1,1,?)", id, name, Date.now(), max)
+    for (const user of [req.user.id, ...others]) addToGroup(id, user)
+    sendLayout()
+    res.status(201).json(asSeen(channelFor(req.user.id, id)!, req.user.id))
+  })
+  api.patch('/groups/:id', json, (req, res) => {
+    const channel = groupOf(req.user.id, parse(input.byId, req.params).id)
+    const { name, max } = parse(input.groupChanges, req.body)
+    if (max !== undefined && max !== channel.maxPeople) {
+      const people = groupPeople(channel.id)
+      need(people[0]?.id === req.user.id, 403, 'Solo quien creó el grupo puede cambiar el límite.')
+      need(!max || max >= Math.max(3, people.length), 400, `El límite no puede ser menor que ${Math.max(3, people.length)}.`)
+    }
+    run('UPDATE channels SET name = ?, max_people = ? WHERE id = ?', name ?? channel.name, max ?? channel.maxPeople, channel.id)
+    sendLayout()
+    res.json(asSeen(channelFor(req.user.id, channel.id)!, req.user.id))
+  })
+  api.post('/groups/:id/people', json, async (req, res) => {
+    const channel = groupOf(req.user.id, parse(input.byId, req.params).id)
+    const inside = new Set(groupPeople(channel.id).map((p) => p.id))
+    const added = parse(input.addPeople, req.body).people.filter((id) => !inside.has(id))
+    inTheTeam(added)
+    fits(inside.size + added.length, channel.maxPeople)
+    for (const user of added) addToGroup(channel.id, user)
+    await accessChanged()
+    res.json(asSeen(channelFor(req.user.id, channel.id)!, req.user.id))
+  })
+  api.delete('/groups/:id/people/me', async (req, res) => {
+    const { id } = groupOf(req.user.id, parse(input.byId, req.params).id)
+    run('DELETE FROM channel_members WHERE channel_id = ? AND user_id = ?', id, req.user.id)
+    if (groupPeople(id).length) await accessChanged()
+    else await deleteChannel(id)
+    res.json({ ok: true })
   })
 
   api.post('/files', async (req, res) => {

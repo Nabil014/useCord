@@ -7,6 +7,7 @@ import { api, ApiError, messageOf } from './api.ts'
 import { clearDrafts } from './drafts.ts'
 import { Call } from './Call.tsx'
 import { Chat } from './Chat.tsx'
+import { AddPeopleDialog, GroupDialog, GroupFace, NewGroupDialog } from './Groups.tsx'
 import { IncomingCall } from './IncomingCall.tsx'
 import { Icon, Logo } from './Icon.tsx'
 import { Login } from './Login.tsx'
@@ -38,6 +39,9 @@ type Editing =
   | { kind: 'person'; id: string }
   | { kind: 'topic'; channel: Channel }
   | { kind: 'teams' }
+  | { kind: 'new-group' }
+  | { kind: 'group'; id: string }
+  | { kind: 'add-people'; id: string }
   | { kind: 'account' }
   | { kind: 'log' }
   | { kind: 'member'; member: Member }
@@ -195,7 +199,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           if (interrupts) play('message')
           // Out of sight, the server sends it to this browser.
           if (interrupts && !(document.hidden && isSubscribed())) {
-            notify(user.id, from?.direct ? author : `${author} en #${from?.name ?? ''}`, (text || files[0]?.name || '').slice(0, 140), channelId, channelId, () => goTo(channelId))
+            notify(user.id, from?.group ? `${author} en ${from.name}` : from?.direct ? author : `${author} en #${from?.name ?? ''}`, (text || files[0]?.name || '').slice(0, 140), channelId, channelId, () => goTo(channelId))
           }
         }
         if (e.t === 'channel-muted') setMuted((all) => [...all.filter((id) => id !== e.channelId), ...(e.muted ? [e.channelId] : [])])
@@ -276,7 +280,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const startCall = (c: Channel) => { open(c); setNotice(''); setCallId(c.id) }
   // A private conversation where the other person is waiting.
   const [ignored, setIgnored] = useState<string[]>([])
-  const ringing = channels.find((c) => c.direct && c.id !== callId && presence.voice[c.peer!] === c.id && !ignored.includes(c.id))
+  const ringing = channels.find((c) => !!c.peer && c.id !== callId && presence.voice[c.peer] === c.id && !ignored.includes(c.id))
   useEffect(() => { setIgnored((list) => list.filter((id) => channels.some((c) => c.id === id && presence.voice[c.peer!] === id))) }, [presence])
   useEffect(() => {
     if (!ringing || quiet.current || !document.hidden) return
@@ -307,6 +311,17 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const showProfile = useCallback((id: string) => setEditing(id === user.id ? { kind: 'profile' } : { kind: 'person', id }), [user.id])
   const person = editing?.kind === 'person' ? members.find((m) => m.id === editing.id) : undefined
   const personRoom = person && channels.find((c) => c.id === presence.voice[person.id])
+  /** The group on screen: its side list shows who is in it instead of the whole team. */
+  const group = channel?.group
+  const inGroup = group && members.filter((m) => m.id === user.id || group.people.includes(m.id))
+  const editedGroup = editing?.kind === 'group' || editing?.kind === 'add-people' ? channels.find((c) => c.id === editing.id && c.group) : undefined
+  const madeGroup = (made: Channel) => {
+    updateChannels([...known.current.filter((c) => c.id !== made.id), made])
+    open(made)
+  }
+  const leaveGroup = (c: Channel) => {
+    if (confirm(`¿Salir de "${c.name}"? Dejarás de ver sus mensajes; para volver, alguien del grupo tendrá que añadirte.`)) attempt(() => api(`/groups/${c.id}/people/me`, { method: 'DELETE' }))
+  }
   const temporaryRoom = () => attempt(async () => {
     const room = await api<Channel>('/channels', { method: 'POST', body: { name: `Sala de ${user.name}`.slice(0, 40), type: 'voice', temporary: true } })
     updateChannels([...known.current.filter((c) => c.id !== room.id), room])
@@ -325,6 +340,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         <div className="side">
           {view === 'team' && <ServerBanner theme={theme} />}
           <header className="side-top"><h1>{view === 'team' ? server.name : 'Mensajes privados'}</h1>
+            {view === 'direct' && <button className="icon" aria-label="Nuevo grupo" title="Crear un grupo" onClick={() => setEditing({ kind: 'new-group' })}><Icon name="plus" /></button>}
             {view === 'team' && <>
               {!!user.admin && <button className="icon" aria-label="Editar servidor" title="Editar servidor" onClick={() => setEditing({ kind: 'server' })}><Icon name="edit" /></button>}
               {!!user.admin && <button className="icon" aria-label="Categoría" title="Crear categoría" onClick={() => setEditing({ kind: 'category' })}><Icon name="folder" /></button>}
@@ -339,12 +355,12 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
               onAdd={(categoryId) => setEditing({ kind: 'channel', categoryId })}
               onEditCategory={(category) => setEditing({ kind: 'category', category })} />
               : <section aria-label="Mensajes privados">
-                {!direct.length && <p className="hint">Aún no tienes conversaciones. Empieza una desde la lista de miembros.</p>}
+                {!direct.length && <p className="hint">Aún no tienes conversaciones. Empieza una desde la lista de miembros o crea un grupo con «+».</p>}
                 <ul>{direct.map((c) => (
                   <li key={c.id}><div className={'channel talk' + (channel?.id === c.id ? ' active' : '')}>
                     <button onClick={() => open(c)} aria-current={channel?.id === c.id ? 'page' : undefined}>
-                      <span className="face"><Avatar id={c.peer!} name={c.name} online={online.has(c.peer!)} /><TypingDots who={writing[c.id]} /></span>
-                      <span className="name">{c.name}<small>{members.find((m) => m.id === c.peer)?.status}</small></span>
+                      <span className="face">{c.group ? <GroupFace /> : <Avatar id={c.peer!} name={c.name} online={online.has(c.peer!)} />}<TypingDots who={writing[c.id]} /></span>
+                      <span className="name">{c.name}<small>{c.group ? `${c.group.people.length + 1} ${c.group.people.length ? 'personas' : 'persona'}` : members.find((m) => m.id === c.peer)?.status}</small></span>
                       {!!unread[c.id]?.count && <b className="badge">{unread[c.id]!.count}</b>}
                     </button>
                   </div></li>
@@ -378,7 +394,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
       <main className={(calling && channel?.type === 'voice' ? 'calling' : '') + (chatOpen && calling ? ' with-chat' : '')} id="content" tabIndex={-1}>
         <div className="top">
           <button className="square menu" aria-label="Canales" onClick={() => setMenu(!menu)} aria-expanded={menu}><Icon name={menu ? 'close' : 'menu'} /></button>
-          {channel?.direct ? <Avatar id={channel.peer!} name={channel.name} online={online.has(channel.peer!)} />
+          {group ? <GroupFace /> : channel?.direct ? <Avatar id={channel.peer!} name={channel.name} online={online.has(channel.peer!)} />
             : channel && <Icon name={channel.private ? 'lock' : channel.type === 'text' ? 'hash' : 'voice'} size={22} />}
           <h2>{channel?.name ?? 'Sin canales'}</h2>
           {!connected && <span className="status" role="status">Reconectando…</span>}
@@ -388,7 +404,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           </button>}
           {channel && <button className="square" aria-label="Pizarra" title="Pizarra" aria-pressed={boardOpen}
             onClick={() => { setDrawing(boardOpen ? null : channel.id); if (narrow()) setPeople({ text: false, voice: false }) }}><Icon name="draw" /></button>}
-          {!!channel?.direct && callId !== channel.id && <button className="square" aria-label="Llamar" title="Llamar" onClick={() => startCall(channel)}><Icon name="phone" /></button>}
+          {!!channel?.peer && callId !== channel.id && <button className="square" aria-label="Llamar" title="Llamar" onClick={() => startCall(channel)}><Icon name="phone" /></button>}
           <button className="square" aria-label="Miembros" title="Miembros" aria-expanded={people[kind]}
             onClick={() => { setMenu(false); setPeople((p) => ({ ...p, [kind]: !p[kind] })) }}><Icon name="users" /></button>
           <button className="find" aria-label="Buscar" title="Buscar mensajes" onClick={() => setSearching(true)}><span>Buscar</span><Icon name="search" size={16} /></button>
@@ -408,7 +424,12 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           rooms={shared.filter((c) => c.type === 'voice' && c.id !== callId && (user.admin || c.manage))} />}
       </main>
       {people[kind] && <aside aria-label="Miembros">
-        {!!user.admin && <div className="manage">
+        {group && <div className="manage">
+          <button onClick={() => setEditing({ kind: 'add-people', id: channel.id })}>Añadir</button>
+          <button onClick={() => setEditing({ kind: 'group', id: channel.id })}>Editar</button>
+          <button onClick={() => leaveGroup(channel)}>Salir</button>
+        </div>}
+        {!group && !!user.admin && <div className="manage">
           <button onClick={() => attempt(async () => {
             const { code } = await api<{ code: string }>('/invites', { method: 'POST', body: { uses: 25 } })
             setInvite(`${location.origin}/#invite=${code}`)
@@ -416,13 +437,13 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           <button onClick={() => setEditing({ kind: 'teams' })}>Equipos</button>
           <button onClick={() => setEditing({ kind: 'log' })}>Registro</button>
         </div>}
-        {invite && <div className="invite">
+        {!group && invite && <div className="invite">
             <strong>Entra a {server.name}</strong>
             <small>Sirve para 25 personas durante 7 días.</small>
             <input readOnly value={invite} aria-label="Enlace de invitación" onFocus={(e) => e.target.select()} />
             <button onClick={() => navigator.clipboard.writeText(invite).then(() => setInvite(null), () => setNotice('Copia el enlace a mano.'))}>Copiar enlace</button>
           </div>}
-        <Members members={members} roles={roles} channels={channels} online={online} voice={presence.voice} self={user.id} admin={!!user.admin} positions={positions} leader={!!led.length}
+        <Members members={inGroup ?? members} roles={group ? [] : roles} channels={channels} online={online} voice={presence.voice} self={user.id} admin={!group && !!user.admin} positions={positions} leader={!group && !!led.length}
           onMessage={message} onManage={(member) => setEditing({ kind: 'member', member })} onRemove={(m) => {
             if (confirm(`¿Expulsar a ${m.name}? No podrá volver a entrar con esa cuenta.`)) attempt(() => api('/members/' + m.id, { method: 'DELETE' }))
           }} />
@@ -449,6 +470,9 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
       {editing?.kind === 'account' && <AccountDialog me={user} push={push} account={initial.user} onStyle={() => setEditing({ kind: 'style' })} onSignOut={() => api('/logout', { method: 'POST' }).finally(onSignedOut)} onClose={() => setEditing(null)} />}
       {editing?.kind === 'style' && <ProfileEditor me={user} teams={teamsOf(user, roles, positions)} onClose={() => setEditing(null)} />}
       {editing?.kind === 'log' && <LogDialog onClose={() => setEditing(null)} />}
+      {editing?.kind === 'new-group' && <NewGroupDialog people={members.filter((m) => m.id !== user.id)} onMade={madeGroup} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'group' && editedGroup && <GroupDialog channel={editedGroup} owner={editedGroup.group!.owner === user.id} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'add-people' && editedGroup && <AddPeopleDialog channel={editedGroup} people={members.filter((m) => m.id !== user.id && !editedGroup.group!.people.includes(m.id))} onClose={() => setEditing(null)} />}
       {editing?.kind === 'teams' && <TeamsDialog roles={roles} positions={positions} onClose={() => setEditing(null)} />}
       {editing?.kind === 'member' && (user.admin
         ? <MemberDialog member={members.find((m) => m.id === editing.member.id) ?? editing.member} self={editing.member.id === user.id} roles={roles} positions={positions} onClose={() => setEditing(null)} />

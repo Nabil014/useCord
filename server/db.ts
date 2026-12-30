@@ -129,6 +129,8 @@ export const migrations: string[] = [
      PRIMARY KEY (message_id, position));
    INSERT INTO message_files SELECT id, file_id, 0 FROM messages WHERE file_id IS NOT NULL;
    UPDATE messages SET file_id = NULL;`,
+  // 20. Private groups: conversations (`direct`) of several people. `name` is the one given to them, or ''; `max_people` 0 is no limit.
+  `ALTER TABLE channels ADD COLUMN grouped INTEGER NOT NULL DEFAULT 0;`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

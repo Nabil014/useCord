@@ -15,7 +15,7 @@ export function Forward({ message, channels, members, onClose }: Props) {
   useEffect(() => { ref.current!.showModal() }, [])
   // A person is listed once, with or without a conversation started.
   const places = [
-    ...channels.map((c) => ({ key: c.peer ?? c.id, name: c.type === 'text' && !c.direct ? '#' + c.name : c.name, icon: c.direct ? 'user' as const : c.type === 'voice' ? 'voice' as const : 'hash' as const, channel: c.id as string | null })),
+    ...channels.map((c) => ({ key: c.peer ?? c.id, name: c.type === 'text' && !c.direct ? '#' + c.name : c.name, icon: c.group ? 'users' as const : c.direct ? 'user' as const : c.type === 'voice' ? 'voice' as const : 'hash' as const, channel: c.id as string | null })),
     ...members.filter((m) => !channels.some((c) => c.peer === m.id)).map((m) => ({ key: m.id, name: m.name, icon: 'user' as const, channel: null })),
   ].filter((p) => fold(p.name).includes(fold(q.trim())))
   const send = async ({ key, channel }: { key: string; channel: string | null }) => {

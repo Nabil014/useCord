@@ -207,3 +207,13 @@ test('a voice room has its own chat, only for those who can see the room', async
   assert.equal((await api.call(outside, 'GET', path)).data[0].text, 'solo para quien ve la sala')
   assert.equal((await api.call(outside, 'POST', path, { text: 'hola' })).status, 201)
 })
+
+test('a group is closed to whoever is not in it, administrators included', async () => {
+  const third = await api.join('Fede')
+  const people = [outsideId, (await me(third)).user.id]
+  const id = (await api.call(inside, 'POST', '/api/groups', { people })).data.id
+  for (const [method, path, body] of [
+    ['GET', `/api/channels/${id}/messages`], ['PATCH', `/api/groups/${id}`, { name: 'mio' }],
+    ['POST', `/api/groups/${id}/people`, { people }], ['DELETE', `/api/groups/${id}/people/me`],
+  ] as const) assert.equal((await api.call(admin, method, path, body)).status, 404, `${method} ${path}`)
+})

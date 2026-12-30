@@ -195,6 +195,8 @@ main > .notice { margin: 10px 16px 0; }
 .channel .clock { padding: 0 6px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
 .channel small { display: block; overflow: hidden; text-overflow: ellipsis; }
 .talk > button:first-child { min-height: 46px; gap: 11px; }
+.group-face, .rail .group-face { background: var(--accent); color: var(--on-accent); }
+.group-face svg { width: 58%; height: 58%; }
 .topic { display: block; width: 100%; padding: 0 8px 4px 34px; background: none; text-align: left; font-size: 12px; font-weight: 500; color: var(--dim); overflow-wrap: anywhere; }
 .inside { margin: 0 0 6px; }
 .inside li { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 2px 8px 2px 34px; color: var(--dim); font-size: 14px; font-weight: 500; }
@@ -535,6 +537,11 @@ dialog .row.team select { margin-left: auto; width: auto; }
 dialog .row.position { flex-wrap: wrap; }
 dialog h3 { font-size: 15px; }
 dialog .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+/* People to tick: a short list that scrolls, so the buttons under it stay in sight. */
+.picker-field legend { padding: 0; }
+.picker { max-height: min(264px, 32dvh); overflow-y: auto; }
+.picker label.check { min-height: 44px; overflow-wrap: anywhere; }
+.picker .avatar { width: 30px; height: 30px; font-size: 13px; }
 /* Password fields: the eye sits over the right end of the input. */
 .password { position: relative; }
 .password input { width: 100%; height: 44px; padding-right: 46px; }

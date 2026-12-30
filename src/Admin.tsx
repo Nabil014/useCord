@@ -3,8 +3,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import type { Category, Channel, Member, Position, Role } from '../shared/schema.ts'
 import { api, messageOf } from './api.ts'
 
-export function Dialog({ title, onClose, onSave, danger, children }: {
-  title: string; onClose: () => void; onSave?: ((data: FormData) => Promise<unknown>) | undefined
+export function Dialog({ title, saveLabel = 'Guardar', onClose, onSave, danger, children }: {
+  saveLabel?: string; title: string; onClose: () => void; onSave?: ((data: FormData) => Promise<unknown>) | undefined
   danger?: { label: string; confirm: string; run: () => Promise<unknown> } | undefined; children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -28,7 +28,7 @@ export function Dialog({ title, onClose, onSave, danger, children }: {
         <div className="actions">
           {danger && <button type="button" className="delete" disabled={busy} onClick={() => { if (confirm(danger.confirm)) attempt(danger.run) }}>{danger.label}</button>}
           <button type="button" onClick={onClose}>{onSave ? 'Cancelar' : 'Cerrar'}</button>
-          {onSave && <button className="primary" disabled={busy}>Guardar</button>}
+          {onSave && <button className="primary" disabled={busy}>{saveLabel}</button>}
         </div>
       </form>
     </dialog>

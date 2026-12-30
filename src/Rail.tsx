@@ -1,5 +1,6 @@
 // The narrow bar on the left: private messages, whoever wrote to you, and the team.
 import type { Channel, ServerProfile, Unread } from '../shared/schema.ts'
+import { GroupFace } from './Groups.tsx'
 import { Icon, Mark } from './Icon.tsx'
 import { Avatar } from './Person.tsx'
 import { TypingDots } from './TypingDots.tsx'
@@ -22,7 +23,7 @@ export function Rail({ server, view, direct, unread, writing, inVoice, onView, o
         onClick={() => onView('direct')}><Icon name="chat" size={24} /><TypingDots who={hidden} /></button>
       {!!waiting.length && <ul aria-label="Mensajes sin leer">{waiting.map((c) => (
         <li key={c.id}><button aria-label={`${c.name}, ${unread[c.id]!.count} sin leer`} title={c.name} aria-description={writing[c.id]} onClick={() => onOpen(c)}>
-          <Avatar id={c.peer!} name={c.name} /><b className="badge">{unread[c.id]!.count}</b><TypingDots who={writing[c.id]} />
+          {c.group ? <GroupFace /> : <Avatar id={c.peer!} name={c.name} />}<b className="badge">{unread[c.id]!.count}</b><TypingDots who={writing[c.id]} />
         </button></li>
       ))}</ul>}
       <hr />
