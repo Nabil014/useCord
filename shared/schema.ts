@@ -71,6 +71,13 @@ export const channelChanges = z.object({
   name: title, private: z.boolean(), roles: roleIds, maxPeople, maxScreens,
 }).partial()
 export const named = z.object({ name: title })
+// A private group. An empty name shows who is in it instead.
+const groupName = z.string().trim().max(40, 'El nombre admite hasta 40 caracteres.')
+const groupMax = z.int().min(0, 'Límite no válido.').max(10_000, 'Límite no válido.')
+const groupPeople = z.array(id).max(1000).refine((ids) => new Set(ids).size === ids.length, 'Persona repetida.')
+export const newGroup = z.object({ name: groupName.default(''), people: groupPeople, max: groupMax.default(0) })
+export const groupChanges = z.object({ name: groupName, max: groupMax }).partial()
+export const addPeople = z.object({ people: groupPeople.refine((ids) => ids.length, 'Elige a alguien.') })
 /** `positions`: the role inside each team. Teams left out keep the one they had. */
 export const memberRoles = z.object({ roles: roleIds, positions: z.record(id, id.nullable()).optional() })
 export const newPosition = z.object({ name: title, manages: z.boolean().default(false) })
@@ -200,11 +207,15 @@ export interface Role { id: string; name: string }
 /** A role inside a team, such as "Team Leader". With `manages`, it runs that team's members, rooms and private channels. */
 export interface Position { id: string; name: string; manages: number }
 export interface Category { id: string; name: string }
+/** `people` are the others, oldest first; `owner` is the oldest of all, who sets the limit. `max` 0 is no limit. */
+export interface Group { title: string; people: string[]; owner: string; max: number }
 export interface Channel {
   id: string; name: string; type: ChannelType; categoryId: string | null
   private: number; temporary: number; maxPeople: number; maxScreens: number
-  /** A private conversation between two people; `name` and `peer` are the other one. */
+  /** A private conversation: between two people, where `name` and `peer` are the other one, or of a `group`. */
   direct: number; peer?: string
+  /** Several people; `name` is `title`, or their names if it has none. */
+  group?: Group
   /** Teams that can see a private channel. Only sent to those who can edit it. */
   roles?: string[]
   /** Whether you can edit and moderate it. */

@@ -119,6 +119,8 @@ Un canal privado lo ven los administradores y los miembros de sus equipos. Todo 
 
 Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, **ni siquiera los administradores**.
 
+Un grupo privado es lo mismo entre tres o más (`grouped = 1`); tampoco lo ven los administradores que no estén dentro. Se crea con «+» en «Mensajes privados». Cualquiera de sus miembros puede ponerle nombre, añadir gente (quien entra lee todo lo anterior) y salir. No tiene límite de personas, salvo que quien lo creó le ponga uno; si se va, eso pasa al miembro más antiguo. Cuando sale el último, el grupo se borra con sus mensajes y archivos. No se puede sacar a otra persona y todavía no tiene llamadas.
+
 **Si añades una ruta o un evento sobre un canal**, pásalo por esas funciones y añade el intento sin permiso en `test/permissions.test.ts`.
 
 - Al perder el acceso se saca a la persona de la llamada. Como un token ya entregado sigue valiendo un rato, una revisión cada 10 segundos la vuelve a sacar si regresa.
@@ -197,7 +199,7 @@ Lo que escribes sin enviar se guarda por conversación en ese navegador: sigue a
 
 ## Mensajes fijados
 
-Al pasar por un mensaje, la chincheta lo fija o lo quita. Mientras haya alguno, una barra sobre el chat muestra cuántos son y el último; al pulsarla sale la lista, y desde ella se salta al mensaje. En los canales y salas los fija quien los gestiona (`canManage`): los administradores y, en los de su equipo, su líder; queda en el «Registro». En un mensaje privado, cualquiera de los dos, sin registro. Todos los ven. Caben 50 por chat (`MAX_PINS`).
+Al pasar por un mensaje, la chincheta lo fija o lo quita. Mientras haya alguno, una barra sobre el chat muestra cuántos son y el último; al pulsarla sale la lista, y desde ella se salta al mensaje. En los canales y salas los fija quien los gestiona (`canManage`): los administradores y, en los de su equipo, su líder; queda en el «Registro». En un mensaje privado o un grupo, cualquiera de quienes están, sin registro. Todos los ven. Caben 50 por chat (`MAX_PINS`).
 
 ## Reenviar mensajes
 
