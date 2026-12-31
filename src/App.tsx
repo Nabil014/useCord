@@ -23,6 +23,7 @@ import { moveChannel, Sidebar, type Layout, type Live } from './Sidebar.tsx'
 import { clearNotices, isSubscribed, notify, usePush } from './push.ts'
 import { play } from './sounds.ts'
 import { ServerBanner, useTheme } from './Theme.tsx'
+import { summarize, summaryChanged, support } from './transcription/summary.ts'
 
 /** Heavy, so it is only downloaded when someone opens a whiteboard. Its fonts come from this server too. */
 const Board = lazy(() => {
@@ -88,7 +89,7 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
     ?? { ...initial.user, roles: [], positions: {}, status: '', availability: 'available' as const, avatar: 0, banner: 0, color: null, accent: null, lettering: 'normal' as const, frame: 'none' as const }
   const [editing, setEditing] = useState<Editing | null>(null)
   const known = useRef(initial.channels)
-  const [presence, setPresence] = useState<Omit<Presence, 't'>>({ online: [], voice: {}, muted: [], deaf: [], cameras: [], topics: {}, ages: {} })
+  const [presence, setPresence] = useState<Omit<Presence, 't'>>({ online: [], voice: {}, muted: [], deaf: [], cameras: [], topics: {}, ages: {}, transcribing: {} })
   /** When each room got its first person, on this computer's clock. */
   const [since, setSince] = useState<Record<string, number>>({})
   const [current, setCurrent] = useState(() => linked(initial.channels) ?? initial.channels.find((c) => c.type === 'text' && !c.direct)?.id)
@@ -117,6 +118,15 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
   const [people, setPeople] = useState(() => ({ text: !narrow(), voice: false }))
   /** The voice room whose chat is open. */
   const [roomChat, setRoomChat] = useState<string | null>(() => linked(initial.channels) ?? null)
+  /** The chat whose transcript you just ended, until its message arrives. */
+  const [preparing, setPreparing] = useState<string | null>(null)
+  const preparingNow = useRef(preparing)
+  preparingNow.current = preparing
+  useEffect(() => {
+    if (!preparing) return
+    const timer = setTimeout(() => setPreparing(null), 20_000) // If the notice of its end gets lost.
+    return () => clearTimeout(timer)
+  }, [preparing])
   /** The channel whose whiteboard is open. */
   const [drawing, setDrawing] = useState<string | null>(null)
   const socket = useRef<WebSocket | null>(null)
@@ -185,6 +195,14 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           setNotice('Un administrador te ha movido de sala.')
         }
         if (e.t === 'members') setMembers(e.members)
+        if (e.t === 'summary') summaryChanged(e.file)
+        if (e.t === 'transcript-done' && e.channelId === preparingNow.current) {
+          setPreparing(null)
+          // You ended it: your browser sums it up if it can right away. Otherwise the card offers to.
+          const { file } = e
+          if (file) support().then((s) => { if (s === 'ready') summarize(file).catch(() => {}) })
+          if (e.empty) setNotice('No se anotó nada, así que no hay transcripción.')
+        }
         if (e.t === 'presence') {
           setPresence(e)
           setSince(Object.fromEntries(Object.entries(e.ages).map(([id, age]) => [id, Date.now() - age])))
@@ -413,13 +431,14 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
         {boardOpen && <Suspense fallback={<p className="empty" role="status">Abriendo la pizarra…</p>}>
           <Board key={'board' + channel.id} channel={channel} members={members} subscribe={subscribe} tell={tell} />
         </Suspense>}
-        {channel && ((channel.type === 'text' && !boardOpen) || chatOpen) && <Chat key={'chat' + channel.id} channel={channel} channels={channels} user={user} members={members} maxUpload={maxUpload} subscribe={subscribe} tell={tell} typists={typists[channel.id] ?? []}
+        {channel && ((channel.type === 'text' && !boardOpen) || chatOpen) && <Chat key={'chat' + channel.id} channel={channel} channels={channels} user={user} members={members} maxUpload={maxUpload} subscribe={subscribe} tell={tell} typists={typists[channel.id] ?? []} preparing={preparing === channel.id}
           focus={focus?.channel === channel.id ? focus.message : undefined} />}
         {channel?.type === 'voice' && callId !== channel.id && !boardOpen && (
           <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
         )}
         {callId && <Call key={'call' + callId} channelId={callId} name={call?.name ?? ''} panel={panel} voice={voice} visible={calling && !(chatOpen && narrow())} // On a phone the chat takes the screen.
-          onShow={() => { setCurrent(callId); setRoomChat(null); setDrawing(null) }} onLeave={leave} user={user} subscribe={subscribe} onPeople={setTalking} entry={entry} onMedia={setMedia} deafened={presence.deaf} moderate={!!call?.manage}
+          onShow={() => { setCurrent(callId); setRoomChat(null); setDrawing(null) }} onLeave={leave} user={user} subscribe={subscribe} onPeople={setTalking} entry={entry} transcribing={presence.transcribing[callId]} nameOf={(id) => members.find((m) => m.id === id)?.name ?? 'Alguien'} onMedia={setMedia}
+          onTranscriptEnd={() => { setPreparing(callId); setCurrent(callId); setRoomChat(callId); setDrawing(null) }} deafened={presence.deaf} moderate={!!call?.manage}
           onMessage={(id) => { const m = members.find((x) => x.id === id); if (m) message(m) }}
           rooms={shared.filter((c) => c.type === 'voice' && c.id !== callId && (user.admin || c.manage))} />}
       </main>

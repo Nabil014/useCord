@@ -131,6 +131,18 @@ export const migrations: string[] = [
    UPDATE messages SET file_id = NULL;`,
   // 20. Private groups: conversations (`direct`) of several people. `name` is the one given to them, or ''; `max_people` 0 is no limit.
   `ALTER TABLE channels ADD COLUMN grouped INTEGER NOT NULL DEFAULT 0;`,
+  // 21. Transcripts of calls being taken. Once finished they become a message with a file, and leave these tables.
+  `CREATE TABLE transcripts (id TEXT PRIMARY KEY, channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES users(id), started INTEGER NOT NULL, ended INTEGER);
+   CREATE TABLE transcript_lines (transcript_id TEXT NOT NULL REFERENCES transcripts(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES users(id), at INTEGER NOT NULL, text TEXT NOT NULL);
+   CREATE INDEX transcript_lines_of ON transcript_lines (transcript_id, at);`,
+  // Moments someone marked as important while a call was being transcribed.
+  `CREATE TABLE transcript_marks (transcript_id TEXT NOT NULL REFERENCES transcripts(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES users(id), at INTEGER NOT NULL);`,
+  // The summary of a finished transcript. It goes when its file does.
+  `CREATE TABLE summaries (file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES users(id), body TEXT NOT NULL, created INTEGER NOT NULL);`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

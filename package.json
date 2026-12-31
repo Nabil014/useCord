@@ -9,6 +9,7 @@
   "scripts": {
     "setup": "node scripts/setup.ts",
     "sounds": "node scripts/sounds.ts",
+    "transcripcion": "node scripts/transcription.ts",
     "emojis": "node scripts/emojis.ts",
     "livekit": "docker compose up -d livekit",
     "build": "vite build",

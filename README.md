@@ -113,6 +113,28 @@ En el mismo diálogo se elige el **tema**, que cambia los colores de toda la app
 
 Los temas están en `THEMES` (`shared/schema.ts`), agrupados en `src/Theme.tsx`, y sus colores en `src/styles.css`, bajo `[data-theme]`. Los de useCord se llaman como su GIF de `public/banners/`; los de VS Code definen además los colores `--code-…`. Un tema nuevo tiene que ser oscuro, porque el color de cada persona está pensado para leerse sobre oscuro; `npm run test:e2e` mide el contraste de todos. Por eso algunos grises de VS Code son más claros que los originales.
 
+## Transcripción de llamadas
+
+Pasa a texto lo que se habla en una sala de voz o en una llamada privada, con [tinyasr](https://github.com/dkaraush/tinyasr) (Apache 2.0), sin pagar por uso. Se instala una vez en el servidor:
+
+```sh
+npm run transcripcion
+```
+
+Descarga el motor y el modelo de español (unos 36 MB) de una versión fija, comprueba sus huellas y los deja en `vendor/tinyasr`, fuera de git. Sin eso no aparece el botón y todo lo demás funciona igual. La imagen de Docker todavía no los incluye.
+
+- **Quién la empieza y la termina:** cualquiera que esté en la llamada, con el botón «Transcribir».
+- **Mientras dura:** un aviso con el tiempo y una onda que se mueve con tu voz, subtítulos sobre la llamada y un panel «En vivo» con todo lo dicho, para quien entra tarde o se despista. Solo lo reciben quienes están en la llamada.
+- **Marcar momento:** cualquiera señala que algo es importante; sale destacado y al principio de la transcripción.
+- **Consentimiento:** todos ven un aviso mientras dura, y de cada persona solo se anota si pulsa «Anotarme». Quien la empieza acepta al pulsar «Transcribir».
+- **Privacidad:** cada navegador transcribe su propio micrófono y envía solo el texto; no se guarda ni se envía audio para transcribir. Con el micrófono silenciado no se anota nada.
+- **Resultado:** al terminar, o al quedarse la sala vacía, queda un mensaje en ese chat, a nombre de quien la empezó, con sus primeras líneas, «Ver transcripción» y «Descargar». A quien pulsa «Terminar» se le abre el chat mientras se prepara. Lo ven quienes ven el chat y se borra como cualquier mensaje.
+- **Resumen:** lo escribe el modelo que trae Chrome (Gemini Nano), gratis y sin que el texto salga de la computadora. El navegador de quien pulsa «Terminar» lo hace solo y, una vez guardado, todos los que ven el chat tienen «Ver resumen» (decisiones, tareas y pendientes), desde cualquier navegador. Si no se hizo, quien tenga un Chrome compatible ve «Crear resumen». Hace falta Chrome de escritorio (Windows, macOS 13+, Linux o Chromebook Plus), unos 22 GB libres y 16 GB de RAM o más de 4 GB de memoria gráfica. Queda el primero que se guarda, y se borra con su mensaje.
+- **Teléfonos:** ven el aviso y el texto, y pueden marcar momentos, pero lo que dicen no se anota.
+- **Errores:** los nombres propios y la jerga fallan a menudo. No sirve para citar a nadie palabra por palabra.
+
+El código está en `src/transcription/` (motor, micrófono e interfaz), `server/transcripts.ts` y `shared/transcription.ts`. Las palabras que el motor debe esperar están en `src/transcription/words.ts`.
+
 ## Permisos
 
 Un canal privado lo ven los administradores y los miembros de sus equipos. Todo pasa por `visible` y `channelFor` en `server/app.ts`: la lista, los mensajes, los archivos, los eventos en vivo, la presencia y las llamadas. Lo que no puedes ver responde 404, igual que si no existiera.

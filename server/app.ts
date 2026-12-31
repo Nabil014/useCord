@@ -12,10 +12,12 @@ import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
 import { pieces } from '../shared/code.ts'
 import * as input from '../shared/schema.ts'
+import { TINYASR_PATH, TRANSCRIPT_MIME } from '../shared/transcription.ts'
 import type { Board, BoardElement, BoardSound, Category, Channel, LogEntry, Member, Attached, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
 import { verifyGoogle, type FindKey } from './google.ts'
 import { openDb } from './db.ts'
 import { createPush, type Device, type SendPush } from './push.ts'
+import { createTranscripts } from './transcripts.ts'
 import { newSecret, verify } from './totp.ts'
 
 const derive = promisify(scrypt)
@@ -45,6 +47,10 @@ export interface Options {
   soundGapMs?: number
   /** Who the push services can write to about this server: an https: or mailto: address. */
   pushContact?: string
+  /** Where `npm run transcripcion` left the engine and the models. Without them, calls are not transcribed. */
+  transcriptionDir?: string
+  /** How long a finished transcript waits for the last words, and an empty room for its people. */
+  transcriptGraceMs?: number
   /** Replaces the real delivery in the tests. */
   sendPush?: SendPush
 }
@@ -92,7 +98,8 @@ async function checkPassword(password: string, stored: string) {
 
 export async function createApp(options: Options) {
   const { dataDir, livekit, maxUpload = 200 * 1024 * 1024, secureCookie = false, trustProxy = false,
-    sweepMs = 10_000, temporaryGraceMs = 60_000, soundGapMs = 1000, pushContact = 'mailto:usecord@example.com' } = options
+    sweepMs = 10_000, temporaryGraceMs = 60_000, soundGapMs = 1000, pushContact = 'mailto:usecord@example.com',
+    transcriptionDir = resolve(import.meta.dirname, '../vendor/tinyasr'), transcriptGraceMs = 4000 } = options
   const moveMs = 3000
   const filesDir = resolve(dataDir, 'files')
   mkdirSync(filesDir, { recursive: true })
@@ -279,10 +286,12 @@ export async function createApp(options: Options) {
     const seen = Object.fromEntries([...topics].filter(([id]) => channelFor(userId, id)))
     const now = Date.now()
     const ages = Object.fromEntries([...occupied].filter(([id]) => channelFor(userId, id)).map(([id, since]) => [id, now - since]))
-    return { t: 'presence', online: [...online], voice, muted, deaf, cameras, topics: seen, ages }
+    const transcribing = Object.fromEntries(Object.entries(transcripts.active()).filter(([id]) => channelFor(userId, id)))
+    return { t: 'presence', online: [...online], voice, muted, deaf, cameras, topics: seen, ages, transcribing }
   }
   const inRoom = (id: string, userId?: string) => [...clients()].some((ws) => ws.readyState === 1 && ws.voice === id && (!userId || ws.userId === userId))
   const sendPresence = () => {
+    transcripts.watch()
     for (const id of topics.keys()) if (!inRoom(id)) topics.delete(id) // A room's status goes with its last person.
     for (const id of occupied.keys()) if (!inRoom(id)) occupied.delete(id)
     for (const ws of clients()) if (ws.readyState === 1 && ws.voice && !occupied.has(ws.voice)) occupied.set(ws.voice, Date.now())
@@ -348,6 +357,23 @@ export async function createApp(options: Options) {
     queue = next.catch(() => {})
     return next
   }
+
+  const transcripts = createTranscripts({
+    db, filesDir, engineDir: transcriptionDir, graceMs: transcriptGraceMs,
+    people: (channelId) => [...clients()].filter((ws) => ws.readyState === 1 && ws.voice === channelId).map((ws) => ws.userId),
+    need, parse,
+    changed: () => sendPresence(),
+    announce: (id) => { announce(id) },
+    tell: (channelId, event) => {
+      for (const ws of clients()) if (ws.voice === channelId && channelFor(ws.userId, channelId)) send(ws, event)
+    },
+    broadcast,
+    fileChannel: (userId, fileId) => {
+      const sent = one<{ channel: string }>(`SELECT m.channel_id channel FROM files f JOIN message_files mf ON mf.file_id = f.id
+        JOIN messages m ON m.id = mf.message_id WHERE f.id = ? AND f.mime = ?`, fileId, TRANSCRIPT_MIME)
+      return sent && channelFor(userId, sent.channel) ? sent.channel : undefined
+    },
+  })
 
   // ---- sessions ----
   const userFrom = (req: IncomingMessage): SessionUser | null => {
@@ -972,12 +998,13 @@ export async function createApp(options: Options) {
     }
   }
   /** Sends a message just saved to everyone who sees its channel. */
-  const publish = (res: Response, id: number | bigint) => {
+  const announce = (id: number | bigint) => {
     const message = messageById(id)
     broadcast({ t: 'message', message }, message.channelId)
-    res.status(201).json(message)
     pushMessage(message)
+    return message
   }
+  const publish = (res: Response, id: number | bigint) => { res.status(201).json(announce(id)) }
   const attach = (message: number | bigint, fileIds: string[]) =>
     fileIds.forEach((id, at) => run('INSERT INTO message_files VALUES (?,?,?)', message, id, at))
   const filesOf = (message: number) =>
@@ -1357,6 +1384,8 @@ export async function createApp(options: Options) {
     res.json({ ok: true })
   })
 
+  transcripts.routes(api, json, (userId, id) => room(userId, id).id)
+
   api.post('/voice/:id/token', async (req, res) => {
     const channel = room(req.user.id, parse(input.byId, req.params).id)
     const inside = await participants(channel.id)
@@ -1423,6 +1452,7 @@ export async function createApp(options: Options) {
   })
 
   api.use((_req, _res, next) => next(new HttpError(404, 'No existe.')))
+  app.use(TINYASR_PATH, express.static(transcriptionDir, { index: false }), (_req, res) => { res.sendStatus(404) })
   const dist = resolve(import.meta.dirname, '../dist')
   if (existsSync(dist)) {
     app.use(express.static(dist))
@@ -1491,6 +1521,7 @@ export async function createApp(options: Options) {
     sweeping = true
     try {
       await enforceRooms()
+      transcripts.watch()
       for (const { id } of all<{ id: string }>('SELECT id FROM channels WHERE temporary = 1')) {
         if ([...clients()].some((ws) => ws.voice === id)) { emptySince.delete(id); continue }
         const since = emptySince.get(id) ?? Date.now() // After a restart the wait starts again.
@@ -1507,6 +1538,7 @@ export async function createApp(options: Options) {
   const close = async () => {
     clearInterval(heartbeat)
     clearInterval(sweep)
+    transcripts.close()
     for (const ws of clients()) ws.terminate()
     server.closeAllConnections()
     await new Promise<unknown>((done) => server.close(done))

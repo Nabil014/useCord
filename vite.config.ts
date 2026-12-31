@@ -45,5 +45,5 @@ function excalidraw(): Plugin {
 export default defineConfig({
   plugins: [react(), mediapipe(), excalidraw()],
   build: { chunkSizeWarningLimit: 1200 },
-  server: { proxy: { '/api': 'http://127.0.0.1:3000', '/ws': { target: 'ws://127.0.0.1:3000', ws: true } } },
+  server: { proxy: { '/api': 'http://127.0.0.1:3000', '/transcripcion': 'http://127.0.0.1:3000', '/ws': { target: 'ws://127.0.0.1:3000', ws: true } } },
 })
