@@ -149,6 +149,27 @@ test('the people in the call follow it as it happens and mark what matters', asy
   a.close(); b.close(); away.close()
 })
 
+test('a summary is saved once, told to the chat, kept from others and deleted with its message', async () => {
+  const a = await enter(admin, room)
+  const { id } = (await start(admin, room)).data
+  await say(admin, room, id, 'Publicamos el lunes.')
+  await stop(admin, room)
+  await until(() => a.events.some((e) => e.t === 'transcript-done' && e.file))
+  const file = a.events.find((e) => e.t === 'transcript-done' && e.file).file as string
+  const url = `/api/files/${file}/summary`
+  assert.deepEqual((await api.call(beto, 'GET', url)).data, { summary: null })
+  const written = { resumen: 'Se publica el lunes.', decisiones: ['Publicar el lunes'], tareas: [], pendientes: [] }
+  assert.equal((await api.call(beto, 'POST', url, { resumen: '' })).status, 400)
+  assert.equal((await api.call(admin, 'POST', url, written)).status, 201)
+  await until(() => a.events.some((e) => e.t === 'summary' && e.file === file))
+  assert.equal((await api.call(beto, 'POST', url, { ...written, resumen: 'Otro.' })).status, 201)
+  assert.deepEqual((await api.call(beto, 'GET', url)).data, { summary: written, by: 'Ana' })
+  const message = (await messages(admin, room)).at(-1)!
+  assert.equal((await api.call(admin, 'DELETE', `/api/messages/${message.id}`)).status, 200)
+  assert.equal((await api.call(admin, 'GET', url)).status, 404)
+  a.close()
+})
+
 test('a private call is transcribed for its two people only', async () => {
   const other = await api.join('Caro')
   const dm = (await api.call(beto, 'POST', `/api/direct/${(await me(other)).user.id}`)).data.id
@@ -162,5 +183,6 @@ test('a private call is transcribed for its two people only', async () => {
   const message = (await messages(other, dm)).at(-1)!
   assert.equal((await api.call(other, 'GET', '/api/files/' + message.files[0]!.id)).status, 200)
   assert.equal((await api.call(admin, 'GET', '/api/files/' + message.files[0]!.id)).status, 404)
+  assert.equal((await api.call(admin, 'GET', `/api/files/${message.files[0]!.id}/summary`)).status, 404)
   a.close()
 })

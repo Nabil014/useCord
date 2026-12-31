@@ -12,7 +12,7 @@ import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
 import { pieces } from '../shared/code.ts'
 import * as input from '../shared/schema.ts'
-import { TINYASR_PATH } from '../shared/transcription.ts'
+import { TINYASR_PATH, TRANSCRIPT_MIME } from '../shared/transcription.ts'
 import type { Board, BoardElement, BoardSound, Category, Channel, LogEntry, Member, Attached, Message, Position, Presence, Role, ServerEvent, ServerProfile, Unread, User } from '../shared/schema.ts'
 import { verifyGoogle, type FindKey } from './google.ts'
 import { openDb } from './db.ts'
@@ -366,6 +366,12 @@ export async function createApp(options: Options) {
     announce: (id) => { announce(id) },
     tell: (channelId, event) => {
       for (const ws of clients()) if (ws.voice === channelId && channelFor(ws.userId, channelId)) send(ws, event)
+    },
+    broadcast,
+    fileChannel: (userId, fileId) => {
+      const sent = one<{ channel: string }>(`SELECT m.channel_id channel FROM files f JOIN message_files mf ON mf.file_id = f.id
+        JOIN messages m ON m.id = mf.message_id WHERE f.id = ? AND f.mime = ?`, fileId, TRANSCRIPT_MIME)
+      return sent && channelFor(userId, sent.channel) ? sent.channel : undefined
     },
   })
 

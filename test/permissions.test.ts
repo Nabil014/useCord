@@ -55,6 +55,7 @@ test('messages, files and calls are closed to outsiders', async () => {
     ['POST', `/api/voice/${secretVoice}/transcript/${crypto.randomUUID()}/lines`, { text: 'me cuelo' }],
     ['DELETE', `/api/voice/${secretVoice}/transcript`],
     ['GET', `/api/voice/${secretVoice}/transcript/${crypto.randomUUID()}`],
+    ['GET', `/api/files/${crypto.randomUUID()}/summary`],
     ['POST', `/api/voice/${secretVoice}/transcript/${crypto.randomUUID()}/marks`],
   ] as const
   for (const [method, path, body] of tries) {

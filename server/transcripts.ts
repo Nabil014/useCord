@@ -6,8 +6,8 @@ import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { RequestHandler, Router } from 'express'
 import type { z } from 'zod'
-import { byId, transcriptParams } from '../shared/schema.ts'
-import { MAX_LINES, TINYASR_FILES, TRANSCRIPT_MIME, transcriptLine, type LiveLine, type Mark, type Transcribing, type TranscriptEvent } from '../shared/transcription.ts'
+import { byId, transcriptParams, type ServerEvent } from '../shared/schema.ts'
+import { MAX_LINES, TINYASR_FILES, TRANSCRIPT_MIME, summary, transcriptLine, type LiveLine, type Mark, type Transcribing, type TranscriptEvent } from '../shared/transcription.ts'
 import type { openDb } from './db.ts'
 
 interface Deps {
@@ -25,6 +25,10 @@ interface Deps {
   announce: (messageId: number | bigint) => void
   /** To the people in that call. */
   tell: (channelId: string, event: TranscriptEvent) => void
+  /** To whoever can see that chat. */
+  broadcast: (event: ServerEvent, channelId: string) => void
+  /** The chat a transcript's file was sent to, if this person can see it. */
+  fileChannel: (userId: string, fileId: string) => string | undefined
 }
 interface Row { id: string; channel_id: string; user_id: string; started: number; ended: number | null }
 
@@ -36,7 +40,7 @@ function clock(ms: number) {
 }
 
 export function createTranscripts(deps: Deps) {
-  const { db, filesDir, engineDir, graceMs, people, parse, changed, announce, tell } = deps
+  const { db, filesDir, engineDir, graceMs, people, parse, changed, announce, tell, broadcast, fileChannel } = deps
   const need: Deps['need'] = deps.need
   const inCall = (channelId: string, userId: string) => people(channelId).includes(userId)
   const { one, all, run, together } = db
@@ -68,7 +72,7 @@ export function createTranscripts(deps: Deps) {
     const t = one<Row>('SELECT * FROM transcripts WHERE id = ?', id)
     if (!t) return // Its channel was deleted.
     const lines = lineRows(id)
-    const done = (empty: boolean) => tell(t.channel_id, { t: 'transcript-done', channelId: t.channel_id, transcript: id, empty })
+    const done = (empty: boolean, file?: string) => tell(t.channel_id, { t: 'transcript-done', channelId: t.channel_id, transcript: id, empty, file })
     if (!lines.length) { run('DELETE FROM transcripts WHERE id = ?', id); done(true); return }
     const names = [...new Set(lines.map((l) => l.name))]
     const length = (t.ended ?? Date.now()) - t.started
@@ -103,7 +107,7 @@ export function createTranscripts(deps: Deps) {
       return lastInsertRowid
     })
     announce(message)
-    done(false)
+    done(false, file)
   }
 
   /** Stops taking notes. The message waits a moment, for the words each browser still has to send. */
@@ -137,6 +141,30 @@ export function createTranscripts(deps: Deps) {
   function routes(api: Router, json: RequestHandler, room: (userId: string, id: string) => string) {
     const available = () => Object.keys(TINYASR_FILES).every((f) => existsSync(join(engineDir, f)))
     api.get('/transcription', (_req, res) => { res.json({ available: available() }) })
+
+    const seen = (userId: string, params: unknown) => {
+      const { id } = parse(byId, params)
+      const channel = fileChannel(userId, id)
+      need(channel, 404, 'Esa transcripción ya no existe.')
+      return { id, channel }
+    }
+    const saved = (fileId: string) => one<{ body: string; name: string }>(
+      'SELECT s.body, u.name FROM summaries s JOIN users u ON u.id = s.user_id WHERE s.file_id = ?', fileId)
+
+    api.get('/files/:id/summary', (req, res) => {
+      const row = saved(seen(req.user.id, req.params).id)
+      res.json(row ? { summary: JSON.parse(row.body), by: row.name } : { summary: null })
+    })
+
+    api.post('/files/:id/summary', json, (req, res) => {
+      const { id, channel } = seen(req.user.id, req.params)
+      const body = parse(summary, req.body)
+      if (!saved(id)) { // The first one stays: everyone reads the same.
+        run('INSERT INTO summaries VALUES (?,?,?,?)', id, req.user.id, JSON.stringify(body), Date.now())
+        broadcast({ t: 'summary', channelId: channel, file: id }, channel)
+      }
+      res.status(201).json({ ok: true })
+    })
 
     api.post('/voice/:id/transcript', (req, res) => {
       const channel = room(req.user.id, parse(byId, req.params).id)

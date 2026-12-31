@@ -128,7 +128,8 @@ Descarga el motor y el modelo de español (unos 36 MB) de una versión fija, com
 - **Marcar momento:** cualquiera señala que algo es importante; sale destacado y al principio de la transcripción.
 - **Consentimiento:** todos ven un aviso mientras dura, y de cada persona solo se anota si pulsa «Anotarme». Quien la empieza acepta al pulsar «Transcribir».
 - **Privacidad:** cada navegador transcribe su propio micrófono y envía solo el texto; no se guarda ni se envía audio para transcribir. Con el micrófono silenciado no se anota nada.
-- **Resultado:** al terminar, o al quedarse la sala vacía, queda un mensaje en ese chat, a nombre de quien la empezó, con sus primeras líneas, «Ver completa» y «Descargar». A quien pulsa «Terminar» se le abre el chat mientras se prepara. Lo ven quienes ven el chat y se borra como cualquier mensaje.
+- **Resultado:** al terminar, o al quedarse la sala vacía, queda un mensaje en ese chat, a nombre de quien la empezó, con sus primeras líneas, «Ver transcripción» y «Descargar». A quien pulsa «Terminar» se le abre el chat mientras se prepara. Lo ven quienes ven el chat y se borra como cualquier mensaje.
+- **Resumen:** lo escribe el modelo que trae Chrome (Gemini Nano), gratis y sin que el texto salga de la computadora. El navegador de quien pulsa «Terminar» lo hace solo y, una vez guardado, todos los que ven el chat tienen «Ver resumen» (decisiones, tareas y pendientes), desde cualquier navegador. Si no se hizo, quien tenga un Chrome compatible ve «Crear resumen». Hace falta Chrome de escritorio (Windows, macOS 13+, Linux o Chromebook Plus), unos 22 GB libres y 16 GB de RAM o más de 4 GB de memoria gráfica. Queda el primero que se guarda, y se borra con su mensaje.
 - **Teléfonos:** ven el aviso y el texto, y pueden marcar momentos, pero lo que dicen no se anota.
 - **Errores:** los nombres propios y la jerga fallan a menudo. No sirve para citar a nadie palabra por palabra.
 

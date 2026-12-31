@@ -34,7 +34,16 @@ export type TranscriptEvent =
   | { t: 'transcript-line'; channelId: string; transcript: string; line: LiveLine }
   | { t: 'transcript-mark'; channelId: string; transcript: string; mark: Mark }
   /** The message is in the chat, or nothing was said and there is none. */
-  | { t: 'transcript-done'; channelId: string; transcript: string; empty: boolean }
+  | { t: 'transcript-done'; channelId: string; transcript: string; empty: boolean; file?: string }
+
+const points = z.array(z.string().trim().min(1).max(500)).max(60)
+/** A transcript in short, written by the browser of someone who can see it. */
+export const summary = z.object({ resumen: z.string().trim().min(1).max(4000), decisiones: points, tareas: points, pendientes: points })
+export type Summary = z.infer<typeof summary>
+/** What the server has for a transcript, and whose browser wrote it. */
+export interface SavedSummary { summary: Summary | null; by?: string }
+/** Sent to whoever can see the chat. */
+export interface SummaryEvent { t: 'summary'; channelId: string; file: string }
 
 /** A transcript being taken in a room: who started it. */
 export interface Transcribing { id: string; by: string }

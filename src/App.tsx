@@ -23,6 +23,7 @@ import { moveChannel, Sidebar, type Layout, type Live } from './Sidebar.tsx'
 import { clearNotices, isSubscribed, notify, usePush } from './push.ts'
 import { play } from './sounds.ts'
 import { ServerBanner, useTheme } from './Theme.tsx'
+import { summarize, summaryChanged, support } from './transcription/summary.ts'
 
 /** Heavy, so it is only downloaded when someone opens a whiteboard. Its fonts come from this server too. */
 const Board = lazy(() => {
@@ -194,8 +195,12 @@ function Home({ initial, onSignedOut }: { initial: Me; onSignedOut: () => void }
           setNotice('Un administrador te ha movido de sala.')
         }
         if (e.t === 'members') setMembers(e.members)
+        if (e.t === 'summary') summaryChanged(e.file)
         if (e.t === 'transcript-done' && e.channelId === preparingNow.current) {
           setPreparing(null)
+          // You ended it: your browser sums it up if it can right away. Otherwise the card offers to.
+          const { file } = e
+          if (file) support().then((s) => { if (s === 'ready') summarize(file).catch(() => {}) })
           if (e.empty) setNotice('No se anotó nada, así que no hay transcripción.')
         }
         if (e.t === 'presence') {

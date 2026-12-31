@@ -1,6 +1,6 @@
 // The contract between the browser and the server: what each side may send.
 import { z } from 'zod'
-import type { Transcribing, TranscriptEvent } from './transcription.ts'
+import type { SummaryEvent, Transcribing, TranscriptEvent } from './transcription.ts'
 
 const id = z.uuid('Identificador no válido.')
 export const channelType = z.enum(['text', 'voice'], 'Tipo de canal no válido.')
@@ -260,6 +260,7 @@ export interface Me { server: ServerProfile; user: User & { twoStep: number; ema
 export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; cameras: string[]; topics: Record<string, string>; ages: Record<string, number>; transcribing: Record<string, Transcribing> }
 export type ServerEvent =
   | TranscriptEvent
+  | SummaryEvent
   | Presence
   | { t: 'server'; server: ServerProfile }
   | { t: 'channels'; channels: Channel[]; categories: Category[] }
