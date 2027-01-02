@@ -58,9 +58,11 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 
 | Ruta | Contenido |
 |---|---|
-| `shared/schema.ts` | Contrato cliente-servidor: validaciones Zod y tipos |
-| `server/app.ts` | API, WebSocket, sesiones, permisos y archivos |
-| `server/db.ts` | Conexión y migraciones |
+| `shared/schema.ts`, `shared/schema/` | Contrato cliente-servidor: validaciones Zod y tipos, un archivo por tema |
+| `server/app.ts` | Une el servidor: cabeceras, rutas públicas, sesión obligatoria y el resto de rutas |
+| `server/core/` | Lo que comparten las rutas: `context.ts` (lo reúne), `access.ts` (quién ve qué), `sessions.ts`, `realtime.ts` y `socket.ts` (WebSocket), `rooms.ts` (LiveKit), `http.ts` (validación y errores) |
+| `server/core/db.ts` | Conexión y migraciones |
+| `server/modules/` | Una carpeta por tema (`auth`, `channels`, `messages`, `voice`…): sus rutas en `routes.ts` y, si otros la usan, su lógica aparte |
 | `server/index.ts` | Arranque y variables de entorno |
 | `src/App.tsx` | Estructura, miembros y conexión en vivo |
 | `src/Sidebar.tsx` | Categorías, canales y orden arrastrando |
@@ -76,12 +78,12 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/Call.tsx` | Llamada, cámaras y pantalla compartida |
 | `src/CallDialogs.tsx` | Dispositivos, volumen y moderación |
 | `src/usePushToTalk.ts` | Pulsar para hablar |
-| `src/push.ts`, `public/sw.js`, `server/push.ts` | Avisos, también con la app cerrada |
+| `src/push.ts`, `public/sw.js`, `server/core/push.ts` | Avisos, también con la app cerrada |
 | `src/Soundboard.tsx`, `src/soundboard.ts` | Panel de sonidos y su audio |
 | `src/Login.tsx`, `src/Account.tsx` | Entrada, «Mi cuenta» y registro |
 | `src/Profile.tsx`, `src/ProfileEditor.tsx` | Tarjeta, perfil completo y su editor |
-| `server/totp.ts` | Códigos de verificación |
-| `server/google.ts` | Validación de la identidad de Google con `node:crypto` |
+| `server/modules/auth/totp.ts` | Códigos de verificación |
+| `server/modules/auth/google-token.ts` | Validación de la identidad de Google con `node:crypto` |
 | `src/layout.ts` | Qué cámaras se ven y en qué orden |
 | `test/` | Pruebas; `harness.ts` es la base de las de navegador |
 | `deploy/livekit.yaml`, `compose.yml` | LiveKit local, solo accesible desde tu máquina |
@@ -94,14 +96,14 @@ Variables del servidor: `PORT`, `HOST` (por defecto `127.0.0.1`), `DATA_DIR`, `M
 
 - **TypeScript sin compilación en el servidor:** Node ejecuta los `.ts` directamente. Importa con la extensión `.ts`, usa `import type` y no uses `enum` ni propiedades en el constructor.
 - **Toda entrada se valida** con un esquema de `shared/schema.ts`.
-- **Rutas nuevas:** regístralas después del middleware de sesión en `server/app.ts`, y comprueba el permiso en el servidor. Ocultar un botón no es un permiso.
+- **Rutas nuevas:** ponlas en la carpeta de su tema en `server/modules/` y, si es un archivo nuevo, añádelo a la lista de `server/app.ts` que va después de la sesión. Comprueba el permiso en el servidor. Ocultar un botón no es un permiso.
 - **Archivos subidos:** solo imágenes y videos de la lista `INLINE` se muestran en el navegador; el resto se descarga.
 - **Textos de la interfaz y errores en español.**
 - **Pruebas de navegador:** buscan botones y campos por su nombre accesible. Si cambias un texto o `aria-label`, actualiza las pruebas.
 
 ## Base de datos
 
-SQLite, incluido en Node. Para cambiar el esquema, añade un paso **al final** de `migrations` en `server/db.ts`. Nunca edites uno ya publicado.
+SQLite, incluido en Node. Para cambiar el esquema, añade un paso **al final** de `migrations` en `server/core/db.ts`. Nunca edites uno ya publicado.
 
 ⚠️ Las migraciones se numeran por posición. Si dos ramas añaden una a la vez, una base local puede saltarse un cambio. Coordina quién añade migraciones hasta que se registren por nombre.
 
@@ -133,11 +135,11 @@ Descarga el motor y el modelo de español (unos 36 MB) de una versión fija, com
 - **Teléfonos:** ven el aviso y el texto, y pueden marcar momentos, pero lo que dicen no se anota.
 - **Errores:** los nombres propios y la jerga fallan a menudo. No sirve para citar a nadie palabra por palabra.
 
-El código está en `src/transcription/` (motor, micrófono e interfaz), `server/transcripts.ts` y `shared/transcription.ts`. Las palabras que el motor debe esperar están en `src/transcription/words.ts`.
+El código está en `src/transcription/` (motor, micrófono e interfaz), `server/modules/transcription/transcripts.ts` y `shared/transcription.ts`. Las palabras que el motor debe esperar están en `src/transcription/words.ts`.
 
 ## Permisos
 
-Un canal privado lo ven los administradores y los miembros de sus equipos. Todo pasa por `visible` y `channelFor` en `server/app.ts`: la lista, los mensajes, los archivos, los eventos en vivo, la presencia y las llamadas. Lo que no puedes ver responde 404, igual que si no existiera.
+Un canal privado lo ven los administradores y los miembros de sus equipos. Todo pasa por `visible` y `channelFor` en `server/core/access.ts`: la lista, los mensajes, los archivos, los eventos en vivo, la presencia y las llamadas. Lo que no puedes ver responde 404, igual que si no existiera.
 
 Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, **ni siquiera los administradores**.
 
@@ -298,7 +300,7 @@ Con «Gestiona el equipo», esa persona puede, **solo para los equipos donde tie
 - crear y editar canales y salas privados (no borrarlos, abrirlos al público ni compartirlos con un equipo que no lleva);
 - silenciar, mover y sacar en esas salas (nunca a un administrador).
 
-Un canal compartido entre varios equipos solo lo gestiona quien lleva todos. Añadir a alguien a un equipo le da acceso también a los canales compartidos de ese equipo. Todo queda en el «Registro». El permiso se comprueba con `canManage` en `server/app.ts`.
+Un canal compartido entre varios equipos solo lo gestiona quien lleva todos. Añadir a alguien a un equipo le da acceso también a los canales compartidos de ese equipo. Todo queda en el «Registro». El permiso se comprueba con `canManage` en `server/core/access.ts`.
 
 ## Cuentas
 
@@ -333,10 +335,10 @@ Al pulsar el nombre de alguien sale su tarjeta. «Ver perfil completo» la ampl�
 
 Los banners están en `public/banners/`. `scripts/pixel-banners.ts` dibuja los cinco de píxeles y `scripts/banners.ts` los otros seis; para añadir otro, dibújalo en uno de los dos y ponle nombre y colores en `src/banners.ts`. Los estilos y los marcos están en `LETTERINGS` y `FRAMES` (`shared/schema.ts`), y se dibujan en `src/Person.tsx` y `src/styles.css`. Las letras son de Fontsource, con licencia OFL.
 
-- **Dos pasos:** códigos TOTP (`server/totp.ts`) y ocho códigos de respaldo de un solo uso. La clave se guarda sin cifrar en la base de datos, así que protege `data/` y sus copias.
+- **Dos pasos:** códigos TOTP (`server/modules/auth/totp.ts`) y ocho códigos de respaldo de un solo uso. La clave se guarda sin cifrar en la base de datos, así que protege `data/` y sus copias.
 - **Recuperación:** un administrador crea un enlace de un uso, válido 24 horas. No salta los dos pasos; si alguien pierde el teléfono, el administrador puede quitarlos.
 - **Aviso:** con esos dos poderes, un administrador puede entrar en la cuenta de otra persona y leer sus mensajes privados. Queda en el «Registro», y la persona nota que su contraseña ya no funciona.
-- Toda acción de administración nueva se anota con `log(...)` en `server/app.ts`, sin contraseñas, códigos ni texto de mensajes.
+- Toda acción de administración nueva se anota con `log(...)` (`server/core/directory.ts`), sin contraseñas, códigos ni texto de mensajes.
 
 `test/a11y.ts` revisa nombres de controles, contraste, tamaño táctil y desbordes. Pásalo por las pantallas nuevas.
 

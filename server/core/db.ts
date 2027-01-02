@@ -186,3 +186,5 @@ export function openDb(path: string) {
     close: () => db.close(),
   }
 }
+
+export type Db = ReturnType<typeof openDb>

@@ -1,6 +1,6 @@
 // Google's identity tokens: JWTs signed with RS256 (RFC 7515 and 7519).
 import { createPublicKey, verify, type KeyObject } from 'node:crypto'
-import { googleHeader, googleIdentity } from '../shared/schema.ts'
+import { googleHeader, googleIdentity } from '../../../shared/schema.ts'
 
 const CERTS = 'https://www.googleapis.com/oauth2/v3/certs'
 const FRESH = 600_000

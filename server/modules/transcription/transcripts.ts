@@ -6,9 +6,9 @@ import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { RequestHandler, Router } from 'express'
 import type { z } from 'zod'
-import { byId, transcriptParams, type ServerEvent } from '../shared/schema.ts'
-import { MAX_LINES, TINYASR_FILES, TRANSCRIPT_MIME, summary, transcriptLine, type LiveLine, type Mark, type Transcribing, type TranscriptEvent } from '../shared/transcription.ts'
-import type { openDb } from './db.ts'
+import { byId, transcriptParams, type ServerEvent } from '../../../shared/schema.ts'
+import { MAX_LINES, TINYASR_FILES, TRANSCRIPT_MIME, summary, transcriptLine, type LiveLine, type Mark, type Transcribing, type TranscriptEvent } from '../../../shared/transcription.ts'
+import type { openDb } from '../../core/db.ts'
 
 interface Deps {
   db: ReturnType<typeof openDb>

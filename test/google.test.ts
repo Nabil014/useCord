@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import { createHmac } from 'node:crypto'
 import { startApi } from './api-harness.ts'
 import { googleSigner } from './google-token.ts'
-import { googleKeyFinder, verifyGoogle } from '../server/google.ts'
-import { codeAt, stepOf } from '../server/totp.ts'
+import { googleKeyFinder, verifyGoogle } from '../server/modules/auth/google-token.ts'
+import { codeAt, stepOf } from '../server/modules/auth/totp.ts'
 
 test('local email is required, normalized, private and usable for login', async t => {
   const { call, admin, close } = await startApi()

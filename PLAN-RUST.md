@@ -199,7 +199,7 @@ Compartiendo una pestaña animada en la web (su coste está incluido; sola gasta
 No hace más ligera la app de cada persona: el ahorro es solo en el servidor. LiveKit no cambia; ya es un programa aparte, escrito en Go.
 
 - [ ] **R35. Base de datos y cuentas** (L). La misma SQLite y las mismas migraciones; función `fold` del buscador, sesiones, contraseñas `scrypt` compatibles, dos pasos y límites de intentos. *Listo:* abre una copia real y todos entran con su contraseña de siempre.
-- [ ] **R36. API y permisos** (L). Todas las rutas de `server/app.ts`, incluidos archivos de 200 MB y descargas por partes. *Listo:* pasan todas las pruebas de R8, en especial `permissions` y `leaders`.
+- [ ] **R36. API y permisos** (L). Todas las rutas de `server/modules/`, incluidos archivos de 200 MB y descargas por partes. *Listo:* pasan todas las pruebas de R8, en especial `permissions` y `leaders`.
 - [ ] **R37. Tiempo real y LiveKit** (M). Presencia, eventos por permiso, tokens, turnos de pantalla y expulsión de quien pierde el acceso.
 - [ ] **R38. Copias, monitor y cambio en producción** (M). Pasar `ops/` y el `Dockerfile`; `npm run test:deploy` debe pasar. Ensayar el cambio y la vuelta atrás con una copia.
 

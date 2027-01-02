@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createECDH, randomBytes } from 'node:crypto'
 import { after, before, beforeEach, test } from 'node:test'
 import { generateRequestDetails } from 'web-push'
-import type { Notice } from '../server/push.ts'
+import type { Notice } from '../server/core/push.ts'
 import type { Channel, Me } from '../shared/schema.ts'
 import { startApi, until, type Api } from './api-harness.ts'
 

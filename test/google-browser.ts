@@ -1,6 +1,6 @@
 // Run after building. Only the Google popup and its signing key are simulated.
 import assert from 'node:assert/strict'
-import { codeAt, stepOf } from '../server/totp.ts'
+import { codeAt, stepOf } from '../server/modules/auth/totp.ts'
 import { problems } from './a11y.ts'
 import { googleSigner } from './google-token.ts'
 import { start, step } from './harness.ts'

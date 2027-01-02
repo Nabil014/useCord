@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import type { LogEntry, Me } from '../shared/schema.ts'
-import { codeAt, stepOf, verify } from '../server/totp.ts'
+import { codeAt, stepOf, verify } from '../server/modules/auth/totp.ts'
 import { startApi, until, type Api } from './api-harness.ts'
 
 let api: Api, admin: string, beto: string, betoId: string, adminId: string

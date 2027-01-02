@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { THEMES } from '../shared/schema.ts'
-import { codeAt, stepOf } from '../server/totp.ts'
+import { codeAt, stepOf } from '../server/modules/auth/totp.ts'
 import { problems } from './a11y.ts'
 import { inRoom, playing, shots, start, step } from './harness.ts'
 
