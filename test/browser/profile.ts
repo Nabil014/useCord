@@ -37,6 +37,21 @@ await scenario(async (t) => {
   await ana.getByText('No molestar', { exact: true }).waitFor()
   step('foto, nombre y estado')
 
+  // Without a photo you have a drawn face, and can pick another one.
+  await account.getByRole('button', { name: 'Quitar foto' }).click()
+  await ana.locator('.member .avatar.dnd svg').waitFor()
+  await account.getByRole('button', { name: 'Elegir avatar' }).click()
+  const faces = beto.getByRole('dialog', { name: 'Elegir avatar' })
+  await faces.getByRole('button', { name: 'Ver otros' }).click()
+  await faces.getByRole('button', { name: 'Avatar 3', exact: true }).click()
+  assert.deepEqual(await problems(beto), [])
+  if (shots) await beto.screenshot({ path: join(shots, 'avatares.png') })
+  await faces.getByRole('button', { name: 'Usar este' }).click()
+  await faces.waitFor({ state: 'detached' })
+  await ana.locator('.member .avatar.dnd img').waitFor()
+  if (shots) await beto.screenshot({ path: join(shots, 'avatar-elegido.png') })
+  step('elegir un avatar dibujado')
+
   const frame = Buffer.from('21f9040032000000' + '2c00000000010001000002024401' + '00', 'hex')
   const gif = Buffer.concat([Buffer.from('GIF89a'), Buffer.from('01000100800000ff00000000ff', 'hex'),
     Buffer.from('21ff0b', 'hex'), Buffer.from('NETSCAPE2.0'), Buffer.from('0301000000', 'hex'), frame, frame, Buffer.from(';')])

@@ -16,13 +16,14 @@ import { TwoStep } from './TwoStep.tsx'
 /** Your card as others see it, with what changes your photo. The rest is in the profile editor. */
 function Photo({ me, onStyle }: { me: Member; onStyle: () => void }) {
   const theme = themeOf(me)
-  const { parts, reading, pick, adjust, remove } = usePhoto(me)
+  const { parts, reading, pick, pickFace, adjust, remove } = usePhoto(me)
   return (
     <div className={'photo mt-5 grid gap-3.5 overflow-hidden rounded-xl pb-4.5' + theme.className} style={theme.style}>
       <Identity member={me} />
       <div className="flex flex-wrap gap-2.5 px-(--pad)">
         <Button look="primary" onClick={onStyle}>Personalizar perfil</Button>
         <Button disabled={reading} onClick={pick}>Cambiar foto</Button>
+        <Button onClick={pickFace}>Elegir avatar</Button>
         {!!me.avatar && <>
           <Button disabled={reading} onClick={adjust}>Ajustar foto</Button>
           <Button disabled={reading} onClick={remove}>Quitar foto</Button>

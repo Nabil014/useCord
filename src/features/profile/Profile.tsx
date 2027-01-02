@@ -44,7 +44,7 @@ export function ProfileDialog({ me, teams, onStyle, onSettings, onClose }: { me:
   const [text, setText] = useState(me.status)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
-  const { parts, reading, pick } = usePhoto(me)
+  const { parts, reading, pick, pickFace } = usePhoto(me)
   const theme = themeOf(me)
   const save = async (body: Partial<Pick<Member, 'status' | 'availability'>>) => {
     setError('')
@@ -83,6 +83,7 @@ export function ProfileDialog({ me, teams, onStyle, onSettings, onClose }: { me:
       </div>
       <ErrorText className="px-(--pad)">{error}</ErrorText>
       <div className="grid border-t border-line px-2 pt-2">
+        <button data-slot="button" type="button" className={exit} onClick={pickFace}><Icon name="smile" size={18} />Elegir avatar<Icon name="right" size={16} className="ml-auto opacity-70" /></button>
         <button data-slot="button" type="button" className={exit} onClick={onStyle}><Icon name="edit" size={18} />Personalizar perfil<Icon name="right" size={16} className="ml-auto opacity-70" /></button>
         <button data-slot="button" type="button" className={exit} onClick={onSettings}><Icon name="settings" size={18} />Todos los ajustes<Icon name="right" size={16} className="ml-auto opacity-70" /></button>
       </div>
