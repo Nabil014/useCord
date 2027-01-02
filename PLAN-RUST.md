@@ -163,7 +163,7 @@ Compartiendo una pestaña animada en la web (su coste está incluido; sola gasta
 
 ## Etapa C. Chat y cuentas
 
-- [ ] **R11. Diseño base** (M). Colores, fuente Onest, iconos, botones, campos, menús y diálogos de `src/styles.css`, navegables con teclado.
+- [ ] **R11. Diseño base** (M). Colores, fuente Onest, iconos, botones, campos, menús y diálogos de `src/styles/`, navegables con teclado.
 - [ ] **R12. Entrada** (M). Dirección del servidor, acceso, invitación, recuperación y dos pasos.
 - [ ] **R13. Barra lateral** (M). Categorías, canales, privados, no leídos, quién está en cada sala, silenciado, ensordecido y estado de la sala.
 - [ ] **R14. Conversación** (L). Historial por partes, enlaces, menciones, respuestas, reacciones, editar y borrar. *Listo:* 10.000 mensajes sin tirones.
@@ -179,7 +179,7 @@ Compartiendo una pestaña animada en la web (su coste está incluido; sola gasta
 - [ ] **R21. Entrar y salir de salas** (M). Reconexión, límite de personas, salas temporales y chat de la sala.
 - [ ] **R22. Micrófono y altavoz** (M). Elegir dispositivo, cambiarlo en llamada, silenciar y ensordecer.
 - [ ] **R23. Volumen por persona** (M). Mezcla propia, sin romper la cancelación de eco.
-- [ ] **R24. Cámaras por páginas** (L). Pasar `src/layout.ts` con sus pruebas; dibujar en la tarjeta gráfica y pedir solo la calidad visible.
+- [ ] **R24. Cámaras por páginas** (L). Pasar `src/features/call/callLayout.ts` con sus pruebas; dibujar en la tarjeta gráfica y pedir solo la calidad visible.
 - [ ] **R25. Compartir pantalla o ventana** (L). Selector propio, las cuatro calidades actuales, permiso del servidor y permiso de grabación en Mac.
 - [ ] **R26. Sonido de la pantalla** (L). WASAPI en Windows y ScreenCaptureKit en Mac, sin que se oigan las voces de la propia llamada.
 - [ ] **R27. Ver pantallas** (M). Elegir entre varias, pantalla completa y ventana aparte.
@@ -189,7 +189,7 @@ Compartiendo una pestaña animada en la web (su coste está incluido; sola gasta
 
 - [ ] **R29. Pulsar para hablar en segundo plano** (M). Con permiso de accesibilidad en Mac. *Listo:* soltar la tecla siempre cierra el micrófono.
 - [ ] **R30. Avisos, bandeja e inicio con el sistema** (M). «No molestar» los calla.
-- [ ] **R31. Sonidos** (S). Los tonos de `src/sounds.ts`.
+- [ ] **R31. Sonidos** (S). Los tonos de `src/lib/sounds.ts`.
 - [ ] **R32. Accesibilidad** (M). NVDA en Windows y VoiceOver en Mac, contraste y uso completo con teclado.
 - [ ] **R33. Instaladores firmados y actualizaciones** (L). Windows y Mac (Apple e Intel). Necesita certificados de pago.
 - [ ] **R34. Pruebas de la app** (L). Equivalentes a `test/browser/`: dos apps en una llamada real, en Windows y Mac.

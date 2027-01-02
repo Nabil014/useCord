@@ -55,7 +55,7 @@ Dónde va una prueba nueva:
 
 | Qué prueba | Dónde |
 |---|---|
-| Una sola pieza | Junto a su código, con el mismo nombre: `src/drafts.ts` y `src/drafts.test.ts` |
+| Una sola pieza | Junto a su código, con el mismo nombre: `src/features/chat/drafts.ts` y `src/features/chat/drafts.test.ts` |
 | El servidor completo | `test/api/`, un archivo por tema |
 | La app en Chrome | `test/browser/`, un archivo por función |
 | Carga y mediciones | `test/performance/` |
@@ -79,31 +79,28 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `server/core/db.ts` | Conexión y migraciones |
 | `server/modules/` | Una carpeta por tema (`auth`, `channels`, `messages`, `voice`…): sus rutas en `routes.ts` y, si otros la usan, su lógica aparte |
 | `server/index.ts` | Arranque y variables de entorno |
-| `src/App.tsx` | Estructura, miembros y conexión en vivo |
-| `src/Sidebar.tsx` | Categorías, canales y orden arrastrando |
-| `src/Theme.tsx` | Tema del servidor y su selector |
-| `src/Admin.tsx` | Diálogos de canales, categorías y equipos |
-| `src/Chat.tsx` | Conversación y escritura |
-| `src/Message.tsx` | Un mensaje y sus acciones |
-| `src/EmojiPicker.tsx`, `src/emojis.ts` | Selector de emojis y su buscador |
-| `src/Board.tsx` | Pizarra (Excalidraw) y su sincronización |
-| `src/Search.tsx` | Buscador |
-| `src/Pins.tsx` | Barra y lista de mensajes fijados |
-| `src/Forward.tsx` | Elegir adónde reenviar un mensaje |
-| `src/Call.tsx` | Llamada, cámaras y pantalla compartida |
-| `src/CallDialogs.tsx` | Dispositivos, volumen y moderación |
-| `src/usePushToTalk.ts` | Pulsar para hablar |
-| `src/push.ts`, `public/sw.js`, `server/core/push.ts` | Avisos, también con la app cerrada |
-| `src/Soundboard.tsx`, `src/soundboard.ts` | Panel de sonidos y su audio |
-| `src/Login.tsx`, `src/Account.tsx` | Entrada, «Mi cuenta» y registro |
-| `src/Profile.tsx`, `src/ProfileEditor.tsx` | Tarjeta, perfil completo y su editor |
+| `src/app/` | Lo que une la web: sesión, conexión en vivo, diálogos y lo que va en el centro |
+| `src/layout/` | El menú, la barra superior y el panel de personas |
+| `src/features/` | Una carpeta por función: `chat`, `call`, `channels`, `profile`, `transcription`… |
+| `src/store/` | El estado compartido: los datos (`store.ts`), lo que se calcula de ellos (`selectors.ts`) y lo que los cambia (`actions.ts`) |
+| `src/ui/` | Piezas que se repiten: diálogo, avatar, iconos |
+| `src/lib/` | Utilidades sin pantalla: peticiones, fechas, sonidos |
+| `src/styles/` | Los estilos, un archivo por parte; `index.css` los une y su orden importa |
+| `public/sw.js`, `server/core/push.ts` | Avisos, también con la app cerrada |
 | `server/modules/auth/totp.ts` | Códigos de verificación |
 | `server/modules/auth/google-token.ts` | Validación de la identidad de Google con `node:crypto` |
-| `src/layout.ts` | Qué cámaras se ven y en qué orden |
 | `test/` | Pruebas del servidor, de navegador y de carga (ver [Pruebas](#pruebas)) |
 | `deploy/livekit.yaml`, `compose.yml` | LiveKit local, solo accesible desde tu máquina |
 | `compose.prod.yml`, `Dockerfile`, `deploy/` | Producción |
 | `ops/` | Copias, restauración y alertas |
+
+### Estructura de la web
+
+Cada carpeta de `src/` solo usa las que están antes en esta lista: `lib`, `ui`, `store`, `features`, `layout`, `app`. Una función usa otra solo por su `index.ts`, nunca por un archivo de dentro. Lo comprueba `src/structure.test.ts`, que se ejecuta con `npm test`.
+
+- **Una función nueva** tiene su carpeta en `src/features/`, con sus pruebas al lado, y exporta en `index.ts` lo que usan las demás.
+- **El estado que solo usa una pieza** se queda en ella. Va a `src/store/` cuando lo necesitan varias.
+- **Un componente** se mueve a `src/ui/` cuando lo usan dos funciones y no sabe nada de ninguna.
 
 Variables del servidor: `PORT`, `HOST` (por defecto `127.0.0.1`), `DATA_DIR`, `MAX_UPLOAD_MB`, `PUBLIC_HTTPS=1` (cookie segura detrás de un proxy), `PUSH_CONTACT` (dirección `https:` o `mailto:` para los servicios de avisos; en producción y con Tailscale se pone sola) y las `LIVEKIT_*` que genera `npm run setup`.
 
@@ -128,7 +125,7 @@ Un administrador puede pulsar el lápiz junto al nombre del servidor para cambia
 
 En el mismo diálogo se elige el **tema**, que cambia los colores de toda la app para todo el equipo. Hay seis de useCord (Clásico, Trasnoche, Órbita, Abisal, Cordillera y Cancha) y seis sacados de VS Code (Dark Modern, One Dark, Dracula, Monokai, Night Owl y Solarized). Al pulsar uno se ve puesto en tu pantalla; los demás no lo ven hasta que guardas, y «Cancelar» deja el que había. Sobre los canales, los de useCord menos Clásico muestran su banner, quieto salvo al pasar el puntero, y los de VS Code unas líneas de código con los colores de su sintaxis. La pantalla de entrada no cambia.
 
-Los temas están en `THEMES` (`shared/schema.ts`), agrupados en `src/Theme.tsx`, y sus colores en `src/styles.css`, bajo `[data-theme]`. Los de useCord se llaman como su GIF de `public/banners/`; los de VS Code definen además los colores `--code-…`. Un tema nuevo tiene que ser oscuro, porque el color de cada persona está pensado para leerse sobre oscuro; `npm run test:e2e` mide el contraste de todos. Por eso algunos grises de VS Code son más claros que los originales.
+Los temas están en `THEMES` (`shared/schema.ts`), agrupados en `src/features/server/Theme.tsx`, y sus colores en `src/styles/themes.css`, bajo `[data-theme]`. Los de useCord se llaman como su GIF de `public/banners/`; los de VS Code definen además los colores `--code-…`. Un tema nuevo tiene que ser oscuro, porque el color de cada persona está pensado para leerse sobre oscuro; `npm run test:e2e` mide el contraste de todos. Por eso algunos grises de VS Code son más claros que los originales.
 
 ## Transcripción de llamadas
 
@@ -150,7 +147,7 @@ Descarga el motor y el modelo de español (unos 36 MB) de una versión fija, com
 - **Teléfonos:** ven el aviso y el texto, y pueden marcar momentos, pero lo que dicen no se anota.
 - **Errores:** los nombres propios y la jerga fallan a menudo. No sirve para citar a nadie palabra por palabra.
 
-El código está en `src/transcription/` (motor, micrófono e interfaz), `server/modules/transcription/transcripts.ts` y `shared/transcription.ts`. Las palabras que el motor debe esperar están en `src/transcription/words.ts`.
+El código está en `src/features/transcription/` (motor, micrófono e interfaz), `server/modules/transcription/transcripts.ts` y `shared/transcription.ts`. Las palabras que el motor debe esperar están en `src/features/transcription/words.ts`.
 
 ## Permisos
 
@@ -171,7 +168,7 @@ Un grupo privado es lo mismo entre tres o más (`grouped = 1`); tampoco lo ven l
 ## Cámaras
 
 - **Vista previa:** se abre al encender la cámara, o desde la flecha junto a su botón («Vista previa de la cámara»). Deja elegir cámara y fondo (sin desenfoque, suave o fuerte), y nada se envía hasta confirmar.
-- **Desenfocar el fondo:** en la vista previa o en el menú de la flecha; se recuerda en ese navegador. Se procesa en el equipo de cada persona (`src/blur.ts`), y el motor y el modelo (`public/mediapipe/`) salen de nuestro servidor, no de un CDN. Si el navegador no lo soporta, la opción no aparece. Si falla al encender la cámara, la cámara no se publica.
+- **Desenfocar el fondo:** en la vista previa o en el menú de la flecha; se recuerda en ese navegador. Se procesa en el equipo de cada persona (`src/features/call/blur.ts`), y el motor y el modelo (`public/mediapipe/`) salen de nuestro servidor, no de un CDN. Si el navegador no lo soporta, la opción no aparece. Si falla al encender la cámara, la cámara no se publica.
 - **Cuadrícula y foco:** la cuadrícula muestra a las personas y las pantallas compartidas. Pulsa un recuadro para verlo en grande, tenga o no la cámara encendida; los demás quedan en una tira. Cuando alguien comparte pantalla, aparece como un recuadro más; no pasa al foco sola. Para volver, pulsa otra vez lo que tienes en foco (salvo en pantalla completa) o «Ver cuadrícula». Solo cambia tu vista.
 - **Acciones sobre cada persona:** al pasar el puntero por su recuadro (sin puntero, al tenerla en foco) puedes dejar de oírla, ocultar su video, enviarle un mensaje o ver su perfil. Dejar de oír y ocultar el video solo te afectan a ti y se recuerdan en ese navegador; al ocultarlo, su cámara deja de descargarse. Mover su volumen en «Personas» vuelve a oírla.
 - **Qué se descarga:** en la cuadrícula, las cámaras y pantallas de esa página. Con algo en foco, las demás pantallas solo muestran su nombre. Se oye una sola pantalla: la última que enfocaste.
@@ -220,7 +217,7 @@ No hace falta escribir los signos:
 - Atajos: ⌘B negrita, ⌘I cursiva, ⌘⇧X tachado y ⌘E código (Ctrl en Windows y Linux). También al editar un mensaje.
 - Dentro de una lista o una cita, Shift+Enter pone la siguiente marca; en una vacía, sale.
 
-Shift+Enter escribe una línea nueva sin enviar. Dentro del código y de los enlaces no se aplica nada, y el HTML se muestra como texto. No hay listas dentro de listas. El código está en `src/format.ts` (mostrar) y `src/compose.ts` (escribir).
+Shift+Enter escribe una línea nueva sin enviar. Dentro del código y de los enlaces no se aplica nada, y el HTML se muestra como texto. No hay listas dentro de listas. El código está en `src/features/chat/format.ts` (mostrar) y `src/features/chat/compose.ts` (escribir).
 
 ## Silenciar un canal
 
@@ -228,13 +225,13 @@ La campana junto a cada canal (aparece al pasar el puntero; en el teléfono, en 
 
 ## «Está escribiendo»
 
-Mientras alguien escribe en un canal, chat de sala o mensaje privado, los demás ven «Ana está escribiendo…» sobre la caja. Desaparece al enviar, al vaciar la caja, al salir del chat o tras unos segundos sin teclear. Se avisa como mucho una vez cada 3 segundos, solo a quien ve el chat, y no se guarda (`src/typing.ts`).
+Mientras alguien escribe en un canal, chat de sala o mensaje privado, los demás ven «Ana está escribiendo…» sobre la caja. Desaparece al enviar, al vaciar la caja, al salir del chat o tras unos segundos sin teclear. Se avisa como mucho una vez cada 3 segundos, solo a quien ve el chat, y no se guarda (`src/features/chat/typing.ts`).
 
 Si el chat no está abierto, el panel izquierdo lo marca con tres puntos: junto al nombre del canal, sobre el avatar en los mensajes privados y, si estás en los canales, en el botón «Mensajes privados». Al pasar el ratón dice quién es.
 
 ## Borradores
 
-Lo que escribes sin enviar se guarda por conversación en ese navegador: sigue ahí al cambiar de canal, abrir la pizarra o recargar (`src/drafts.ts`). Se borra al enviarlo y al cerrar sesión, para que no lo vea otra persona en el mismo equipo. Los archivos adjuntos no se guardan.
+Lo que escribes sin enviar se guarda por conversación en ese navegador: sigue ahí al cambiar de canal, abrir la pizarra o recargar (`src/features/chat/drafts.ts`). Se borra al enviarlo y al cerrar sesión, para que no lo vea otra persona en el mismo equipo. Los archivos adjuntos no se guardan.
 
 ## Mensajes fijados
 
@@ -253,11 +250,11 @@ El botón «Reenviar» de un mensaje lo envía a cualquier chat que veas: canale
 
 Al reaccionar salen ocho emojis a mano, y «Más emojis» abre la lista completa: por grupos, con buscador en español y tono de piel, que se recuerda en ese navegador. Intro elige el primer resultado. Un mensaje admite hasta 20 emojis distintos (`MAX_REACTIONS`).
 
-El servidor acepta cualquier emoji estándar, y solo uno (`isEmoji` en `shared/schema.ts`). La lista está en `src/emojiData.ts`, generada con `npm run emojis` desde emojibase-data (MIT); no la edites a mano. Llega hasta Emoji 16, porque Node 24 no conoce los posteriores. Cada sistema los dibuja a su manera, y Windows muestra las banderas como letras.
+El servidor acepta cualquier emoji estándar, y solo uno (`isEmoji` en `shared/schema.ts`). La lista está en `src/features/chat/emoji/emojiData.ts`, generada con `npm run emojis` desde emojibase-data (MIT); no la edites a mano. Llega hasta Emoji 16, porque Node 24 no conoce los posteriores. Cada sistema los dibuja a su manera, y Windows muestra las banderas como letras.
 
 ## Superreacciones
 
-Al reaccionar a un mensaje, el botón de la estrella convierte la reacción en superreacción: el emoji estalla en la pantalla de quien esté viendo ese mensaje, y queda con un borde de dos colores. Cualquiera puede usarlas, sin límite. Cada persona tiene una reacción por emoji, normal o súper: elegir la otra la cambia, y repetirla o pulsarla bajo el mensaje la quita. Solo estalla al ponerla, no al volver a abrir el chat. Quien tenga activado «reducir movimiento» en su sistema ve el borde, sin animación (`src/burst.ts`).
+Al reaccionar a un mensaje, el botón de la estrella convierte la reacción en superreacción: el emoji estalla en la pantalla de quien esté viendo ese mensaje, y queda con un borde de dos colores. Cualquiera puede usarlas, sin límite. Cada persona tiene una reacción por emoji, normal o súper: elegir la otra la cambia, y repetirla o pulsarla bajo el mensaje la quita. Solo estalla al ponerla, no al volver a abrir el chat. Quien tenga activado «reducir movimiento» en su sistema ve el borde, sin animación (`src/features/chat/burst.ts`).
 
 ## Código en el chat
 
@@ -304,7 +301,7 @@ Los iconos de la app instalada los dibuja `scripts/icons.ts`.
 
 `npm run sounds` descarga a `public/sounds/` los sonidos de Discord: ocho avisos y seis del panel. Ejecútalo en cada instalación antes de `npm run build`. Son de Discord, así que la carpeta no se sube al repositorio. Si falta alguno, la app usa un tono propio en su lugar.
 
-`src/sounds.ts` suena al entrar y salir, compartir pantalla, silenciar, recibir menciones o mensajes privados y en una llamada entrante. Se apagan en «Mi cuenta».
+`src/lib/sounds.ts` suena al entrar y salir, compartir pantalla, silenciar, recibir menciones o mensajes privados y en una llamada entrante. Se apagan en «Mi cuenta».
 
 ## Roles dentro de un equipo
 
@@ -348,7 +345,7 @@ Para una **foto animada**, elige un GIF o WebP animado de hasta 5 MB. Revisa la 
 
 Al pulsar el nombre de alguien sale su tarjeta. «Ver perfil completo» la amplía, con «Llamar» y, si está en una sala que puedes ver, «Unirse».
 
-Los banners están en `public/banners/`. `scripts/pixel-banners.ts` dibuja los cinco de píxeles y `scripts/banners.ts` los otros seis; para añadir otro, dibújalo en uno de los dos y ponle nombre y colores en `src/banners.ts`. Los estilos y los marcos están en `LETTERINGS` y `FRAMES` (`shared/schema.ts`), y se dibujan en `src/Person.tsx` y `src/styles.css`. Las letras son de Fontsource, con licencia OFL.
+Los banners están en `public/banners/`. `scripts/pixel-banners.ts` dibuja los cinco de píxeles y `scripts/banners.ts` los otros seis; para añadir otro, dibújalo en uno de los dos y ponle nombre y colores en `src/features/profile/banners.ts`. Los estilos y los marcos están en `LETTERINGS` y `FRAMES` (`shared/schema.ts`), y se dibujan en `src/features/profile/Identity.tsx` y `src/styles/profile.css`. Las letras son de Fontsource, con licencia OFL.
 
 - **Dos pasos:** códigos TOTP (`server/modules/auth/totp.ts`) y ocho códigos de respaldo de un solo uso. La clave se guarda sin cifrar en la base de datos, así que protege `data/` y sus copias.
 - **Recuperación:** un administrador crea un enlace de un uso, válido 24 horas. No salta los dos pasos; si alguien pierde el teléfono, el administrador puede quitarlos.

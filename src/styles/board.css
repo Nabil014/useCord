@@ -1,0 +1,6 @@
+/* The whiteboard fills the place of the conversation. */
+.whiteboard { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.whiteboard-canvas { flex: 1; min-height: 0; position: relative; }
+/* Embedded websites: the server refuses them too. */
+.whiteboard [data-testid=toolbar-embeddable] { display: none !important; }
+.whiteboard .excalidraw .ToolIcon__keybinding { color: #b8b8b8; }

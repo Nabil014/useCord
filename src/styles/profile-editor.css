@@ -1,0 +1,57 @@
+/* The profile editor: what the others see on the left, what changes it on the right. */
+dialog.editor { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; padding: 0; background: var(--side); }
+.editor[open] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); }
+.editor > * { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--high) transparent; }
+.showcase { display: grid; align-content: start; gap: 32px; padding-bottom: 36px; }
+.whole { display: grid; gap: 14px; }
+.showcase .in-chat { display: flex; flex-wrap: wrap; gap: 24px 32px; margin-inline: clamp(20px, 4vw, 48px); padding: 24px; border-radius: 16px; background: var(--main); color: var(--text); --dim: #b3b5c0; }
+.in-chat > div:first-child { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; }
+.in-chat h3 { font-size: 14px; font-weight: 600; color: var(--dim); }
+.in-chat > div > p { display: flex; gap: 14px; }
+.in-chat > div > p > span:last-child { display: grid; }
+.in-chat > div > p strong { font-weight: 600; color: var(--person); text-decoration: underline; text-underline-offset: 4px; }
+.in-chat .person-card { flex: 0 1 340px; min-width: 0; align-self: start; box-shadow: 0 18px 40px #08051280; }
+.editor form { align-content: start; gap: 24px; padding: 28px 28px 0; grid-template-rows: auto auto auto auto 1fr; }
+.editor header, .editor footer { display: flex; align-items: center; gap: 10px; }
+.editor header h2 { flex: 1; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.editor header button { min-height: 44px; display: flex; align-items: center; gap: 8px; }
+.editor header .icon { min-width: 44px; justify-content: center; }
+.editor [role=group] { display: grid; gap: 12px; }
+.options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.options.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.options button { min-width: 0; min-height: 56px; display: grid; place-items: center; gap: 6px; padding: 8px 4px; border-radius: 10px; background: var(--raised); font-size: 13px; }
+.options [aria-pressed=true] { box-shadow: 0 0 0 2px var(--side), 0 0 0 4px #fff; }
+.options .sample { padding: 5px 5px 7px; }
+.sample img, .sample canvas { display: block; width: 100%; aspect-ratio: 3 / 1; object-fit: cover; border-radius: 6px; }
+.options .upload { background: none; border: 1px dashed var(--field); align-content: center; }
+.options .lettered { grid-area: auto; --name: 21px; --l1: var(--link); max-width: 100%; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.editor .row button { font-size: 14px; min-height: 40px; }
+.editor footer { position: sticky; z-index: 1; bottom: 0; align-self: end; margin-inline: -28px; padding: 16px 28px; border-top: 1px solid var(--high); background: var(--side); }
+.editor footer p { flex: 1; min-width: 0; font-size: 14px; }
+.editor footer button { min-height: 44px; }
+.editor footer button:not(.primary) { background: none; }
+@media (max-width: 1080px) {
+  .editor[open] { grid-template-columns: minmax(0, 1fr); align-content: start; overflow-y: auto; }
+  .editor > * { overflow: visible; }
+  .showcase .in-chat { display: none; }
+  .editor form { padding: 24px 18px 0; }
+  .editor footer { margin-inline: -18px; padding-inline: 18px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .orbit { transform-origin: 60px 60px; animation: orbit 14s linear infinite; }
+}
+@keyframes orbit { to { transform: rotate(360deg); } }
+/* Names that open a profile look like the text they were. */
+button.who { background: none; padding: 0; text-align: left; color: inherit; font: inherit; border-radius: 6px; }
+.member .who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; font-weight: 400; }
+.inside .who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+article h3 .who { min-height: 0; }
+/* A finger needs a taller target; the negative margin keeps the line where it was. */
+@media (pointer: coarse) { article h3 .who { min-width: 40px; min-height: 40px; margin: -11px 0; } }
+button.face { display: contents; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tags li { font-size: 12px; font-weight: 600; background: var(--high); border-radius: 5px; padding: 2px 8px; }
+.themed .tags li { background: #ffffff21; }
+.secret { display: block; background: var(--rail); border-radius: 8px; padding: 12px; font-size: 16px; overflow-wrap: anywhere; user-select: all; }
+.codes { display: grid; gap: 10px; }
+.codes ul { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

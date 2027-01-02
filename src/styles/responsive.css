@@ -1,0 +1,60 @@
+/* Keyboard */
+.skip { position: fixed; z-index: 20; left: 12px; top: -60px; background: var(--accent); color: var(--on-accent); border-radius: 8px; padding: 10px 16px; font-weight: 700; }
+.skip:focus { top: 12px; }
+
+@media (max-width: 1180px) {
+  .home.people-open { grid-template-columns: 320px minmax(0, 1fr); }
+  aside { position: fixed; z-index: 5; top: 50px; right: 0; bottom: 0; width: min(300px, 100vw); box-shadow: -12px 0 40px #0009; }
+}
+@media (max-width: 760px) {
+  .login-card { max-width: 440px; grid-template-columns: minmax(0, 1fr); padding: 28px 22px; gap: 20px; }
+  .login-brand { order: -1; gap: 8px; }
+  .login-brand .logo { zoom: .65; }
+  .home, .home.people-open { grid-template-columns: minmax(0, 1fr); }
+  .home > nav { display: none; position: fixed; inset: 56px 0 0; z-index: 5; }
+  .menu-open > nav { display: grid; }
+  .home > main, .home > nav { padding-bottom: env(safe-area-inset-bottom); }
+  .top { min-height: 56px; gap: 2px; padding: 0 6px; }
+  .top > svg, .top > .avatar { margin-left: 4px; }
+  .top h2 { font-size: 17px; }
+  .menu { display: grid; }
+  .find { flex: none; width: 44px; height: 44px; margin: 0; background: none; justify-content: center; }
+  .find span { display: none; }
+  .find svg { width: 20px; height: 20px; }
+  aside { top: 56px; }
+  article { padding: 2px 14px 2px 68px; }
+  article .avatar { left: 14px; }
+  .composer { margin: 0 10px 12px; }
+  .picked { margin: 0 10px 6px; }
+  .call:not(.docked) { padding: 10px 10px 12px; }
+  .grid.strip { flex-basis: 80px; gap: 6px; }
+  .strip .tile { height: 80px; }
+  .controls { gap: 5px; }
+  .call:not(.docked) .controls .share { position: static; }
+  .call:not(.docked) .controls button:not(.menu button) { width: 44px; }
+  .call:not(.docked) .controls .danger { width: 52px; }
+  .account[open] { grid-template-columns: minmax(0, 1fr) auto; }
+  .sections { display: none; }
+  .settings { padding: 18px 0 40px 16px; }
+  .account .close { top: 12px; margin: 12px 12px 0 10px; }
+}
+@keyframes played { from { transform: scale(.3); opacity: 0; } 60% { transform: scale(1.2); } }
+@media (prefers-reduced-motion: no-preference) {
+  .played { animation: played .25s ease-out; }
+  button, .channel { transition: background-color .15s, filter .15s; }
+  .rail button { transition: border-radius .15s, background-color .15s; }
+}
+/* Fingers: bigger targets, and 16px fields so phones don't zoom in on them. */
+@media (hover: none) { .remove { opacity: 1; } .member-actions { position: static; } }
+@media (pointer: coarse) {
+  .call-panel .controls .split > .more { flex-basis: 44px; }
+  input, select, textarea { font-size: 16px; }
+  button, select, .square, .composer textarea { min-height: 44px; }
+  .square { min-width: 44px; }
+  .side footer { flex-wrap: wrap; height: auto; justify-content: space-between; padding-block: 4px; }
+  .side footer .me { flex-basis: 100%; }
+  .icon, .scroll header .icon { min-width: 44px; min-height: 44px; }
+  .channel > button:first-child, dialog label.check { min-height: 44px; }
+  .member-actions .icon { min-width: 40px; }
+}
+.member em { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }

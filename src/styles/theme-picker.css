@@ -1,0 +1,15 @@
+/* Choosing the theme: each option is a tiny server, with its banner, its channels and its button. */
+.themes { display: grid; gap: 10px; }
+.themes h3 { font-size: 15px; }
+.themes h4 { font-size: 13px; font-weight: 600; color: var(--dim); }
+@media (min-width: 761px) {
+  dialog:has(.themes) { width: min(760px, calc(100vw - 32px)); }
+  .themes .options { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+.themes .options button { padding: 5px 5px 8px; background: var(--side); color: var(--text); }
+.scene { position: relative; display: block; width: 100%; aspect-ratio: 8 / 5; border-radius: 6px; overflow: hidden; background: linear-gradient(90deg, var(--rail) 16%, var(--side) 16% 46%, var(--main) 46%); }
+.scene canvas { position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 3 / 1; object-fit: cover; }
+.scene .lines { position: absolute; inset: 0 0 auto; height: 53%; font-size: 4px; background: var(--main); border-bottom: 1px solid var(--line); }
+.scene i { position: absolute; height: 6%; border-radius: 3px; background: var(--dim); left: 21%; width: 18%; bottom: 32%; }
+.scene i:nth-of-type(2) { left: 52%; width: 34%; background: var(--text); }
+.scene i:nth-of-type(3) { left: 52%; width: 40%; height: 14%; bottom: 10%; background: var(--accent); }

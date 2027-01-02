@@ -7,6 +7,7 @@ useCord es una app web privada de equipo parecida a Discord. Antes de cambiar na
 - **Piezas:** React 19 y Vite (`src/`), Node 24 con Express y WebSocket (`server/`), SQLite, LiveKit en Docker. `shared/schema.ts` es el contrato entre cliente y servidor, con un archivo por tema en `shared/schema/`.
 - **TypeScript:** Node ejecuta los `.ts` sin compilar: importa con `.ts`, usa `import type` y no uses `enum`.
 - **Servidor por módulos:** cada tema tiene sus rutas en `server/modules/`, lo común está en `server/core/` y `server/app.ts` solo los une.
+- **Web por funciones:** cada función está en `src/features/` y usa otra solo por su `index.ts`; lo compartido, en `src/store/`, `src/ui/` y `src/lib/`. Ver «Estructura de la web» en el README.
 - **Idioma:** interfaz, errores, documentación, commits, issues y PR en español.
 - **Permisos:** se comprueban en el servidor. Una ruta o un evento sobre un canal pasa por `visible` o `channelFor` y lleva su prueba en `test/api/permissions.test.ts`.
 - **Pruebas:** las de una pieza van junto a su código (`drafts.test.ts`); las del servidor en `test/api/` y las de navegador en `test/browser/`, un archivo por tema.

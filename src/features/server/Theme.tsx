@@ -1,4 +1,4 @@
-// The look of the whole server, the same for everyone. The colors of each theme are in styles.css, under [data-theme].
+// The look of the whole server, the same for everyone. The colors of each theme are in src/styles/themes.css, under [data-theme].
 import { Fragment, useLayoutEffect, useState } from 'react'
 import { THEMES, type Theme } from '../../../shared/schema.ts'
 import { Moving } from '../../ui/Moving.tsx'

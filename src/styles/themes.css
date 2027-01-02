@@ -1,0 +1,62 @@
+:root {
+  color-scheme: dark;
+  --ink: #15120f; --live: #43c48a; --bad: #ff9aa2; --red: #d13c48;
+  font: 15px/1.4 "Onest Variable", "Segoe UI", system-ui, sans-serif;
+}
+/* The themes of the server. All dark, because the color of each person is made to be read over dark. */
+:root, [data-theme=classic] {
+  --rail: #121317; --side: #1a1b20; --main: #212229; --raised: #2a2c34; --high: #353741; --line: #2e3038; --stage: #0d0e11; --hover: #272830;
+  --text: #f1f1f5; --dim: #b3b5c0; --accent: #5f5cf0; --on-accent: #fff; --link: #a9a7ff; --mention: #3b3a68; --field: #6f727f;
+}
+[data-theme=trasnoche] {
+  --rail: #160b1f; --side: #21142d; --main: #2b1d37; --raised: #362843; --high: #463555; --line: #3d2e4a; --stage: #0d0514; --hover: #30223c;
+  --text: #f5f2f8; --dim: #bdb5c6; --accent: #faaa49; --on-accent: #24132f; --link: #efb87c; --mention: #623b01; --field: #80758b;
+}
+[data-theme=orbita] {
+  --rail: #0e0d27; --side: #171637; --main: #201f41; --raised: #2a2a4f; --high: #383862; --line: #303156; --stage: #07061a; --hover: #252547;
+  --text: #f2f3fa; --dim: #b5b7cd; --accent: #b52ca1; --on-accent: #fff; --link: #edacde; --mention: #603257; --field: #767894;
+}
+[data-theme=abisal] {
+  --rail: #001320; --side: #011e2d; --main: #092737; --raised: #143344; --high: #1f4256; --line: #1a394b; --stage: #000b14; --hover: #0f2d3d;
+  --text: #eff4f8; --dim: #acbcc6; --accent: #44d6d6; --on-accent: #06202e; --link: #6cd9d8; --mention: #005050; --field: #697e8b;
+}
+[data-theme=cordillera] {
+  --rail: #1e0913; --side: #2b111d; --main: #341a26; --raised: #412532; --high: #533240; --line: #482b38; --stage: #13040a; --hover: #3a202c;
+  --text: #f8f1f4; --dim: #c5b3ba; --accent: #cd285e; --on-accent: #fff; --link: #feaaa9; --mention: #6b3032; --field: #8a737c;
+}
+[data-theme=cancha] {
+  --rail: #05150c; --side: #0c2015; --main: #15291e; --raised: #1f3528; --high: #2c4436; --line: #253b2e; --stage: #020c06; --hover: #1a2f23;
+  --text: #f1f5f2; --dim: #b0bcb5; --accent: #12773d; --on-accent: #fff; --link: #95d7a2; --mention: #1c512b; --field: #6f7f75;
+}
+/* From VS Code: Dark Modern, Monokai and Solarized Dark come with it; One Dark Pro Darker (binaryify), Dracula (Zeno Rocha and others)
+   and Night Owl (Sarah Drasner) are extensions. A few greys are lighter than the original, to be readable at this size. */
+[data-theme=modern] {
+  --rail: #141414; --side: #181818; --main: #1f1f1f; --raised: #2b2b2b; --high: #37373d; --line: #313131; --stage: #0f0f0f; --hover: #262626;
+  --text: #d9d9d9; --dim: #a9a9a9; --accent: #0078d4; --on-accent: #fff; --link: #4daafc; --mention: #0b3d66; --field: #757575;
+  --code-key: #c586c0; --code-str: #ce9178; --code-fn: #dcdcaa; --code-type: #4ec9b0; --code-note: #6a9955;
+}
+[data-theme=onedark] {
+  --rail: #181a1f; --side: #1e2227; --main: #23272e; --raised: #2c313a; --high: #363c48; --line: #333842; --stage: #121418; --hover: #282d35;
+  --text: #d7dae0; --dim: #abb2bf; --accent: #426dc2; --on-accent: #fff; --link: #61afef; --mention: #2b4264; --field: #747b89;
+  --code-key: #d55fde; --code-str: #89ca78; --code-fn: #61afef; --code-type: #e5c07b; --code-note: #7f848e;
+}
+[data-theme=dracula] {
+  --rail: #191a21; --side: #21222c; --main: #282a36; --raised: #323443; --high: #44475a; --line: #3b3d4e; --stage: #121319; --hover: #2f3140;
+  --text: #f8f8f2; --dim: #bfc5dc; --accent: #bd93f9; --on-accent: #191a21; --link: #8be9fd; --mention: #503f74; --field: #7684b8;
+  --code-key: #ff79c6; --code-str: #f1fa8c; --code-fn: #50fa7b; --code-type: #8be9fd; --code-note: #6272a4;
+}
+[data-theme=monokai] {
+  --rail: #191a17; --side: #1e1f1c; --main: #272822; --raised: #34352f; --high: #49483e; --line: #3e3d32; --stage: #12130f; --hover: #2f302a;
+  --text: #f8f8f2; --dim: #c2bfab; --accent: #a6e22e; --on-accent: #1e1f1c; --link: #66d9ef; --mention: #44511c; --field: #8b8772;
+  --code-key: #f92672; --code-str: #e6db74; --code-fn: #a6e22e; --code-type: #66d9ef; --code-note: #88846f;
+}
+[data-theme=nightowl] {
+  --rail: #010d18; --side: #01121f; --main: #011627; --raised: #0b253a; --high: #1d3b53; --line: #122d42; --stage: #000a12; --hover: #0a2033;
+  --text: #d6deeb; --dim: #a3b8cc; --accent: #7e57c2; --on-accent: #fff; --link: #82aaff; --mention: #3d2f6b; --field: #5f7e97;
+  --code-key: #c792ea; --code-str: #ecc48d; --code-fn: #82aaff; --code-type: #c5e478; --code-note: #637777;
+}
+[data-theme=solarized] {
+  --rail: #001a22; --side: #00212b; --main: #002b36; --raised: #073642; --high: #0b4757; --line: #0a3f4c; --stage: #00131a; --hover: #03323e;
+  --text: #eee8d5; --dim: #a3b3b2; --accent: #2aa198; --on-accent: #001a22; --link: #5fb4ea; --mention: #3f4a05; --field: #657b83;
+  --code-key: #859900; --code-str: #2aa198; --code-fn: #268bd2; --code-type: #cb4b16; --code-note: #586e75;
+}

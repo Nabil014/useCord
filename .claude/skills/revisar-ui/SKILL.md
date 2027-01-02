@@ -18,7 +18,7 @@ Un cambio visible no está terminado porque las pruebas pasen. Míralo.
 
 - **Espacio:** nada toca ni se amontona con lo de al lado (avatares, cajas, bordes). Márgenes como los de su entorno.
 - **Nada salta:** lo que aparece y desaparece (avisos, errores, barras) no mueve lo que se está leyendo.
-- **Legibilidad:** letra de 12 px como mínimo, contraste de 4.5:1, colores de las variables del tema (`src/styles.css`), sin colores sueltos.
+- **Legibilidad:** letra de 12 px como mínimo, contraste de 4.5:1, colores de las variables del tema (`src/styles/themes.css`), sin colores sueltos.
 - **Temas:** se ve bien en el clásico y en algún otro.
 - **Estados:** vacío, cargando, error, texto muy largo y muchos elementos.
 - **Teléfono:** a 390 y 320 px, sin desbordes y con zonas táctiles de 44 px.
