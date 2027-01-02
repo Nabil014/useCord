@@ -24,7 +24,3 @@ nav > .banner > * { pointer-events: none; }
 /* A row of the member list shows what you can do with it when you point at it. */
 .remove { opacity: 0; }
 .member:hover .remove, .remove:focus-visible { opacity: 1; }
-/* The call's buttons beside your name. */
-@media (pointer: fine) { .voice .icon { min-width: 32px; min-height: 32px; } }
-.voice .icon.on { color: var(--live); }
-.voice .icon.off { color: var(--bad); background: #d13c4833; }

@@ -89,7 +89,7 @@ await scenario(async (t) => {
   await ana.locator('.stage').waitFor({ state: 'detached' })
   assert.equal(await ana.getByText(/^\d+ en la sala$/).count(), 0)
   const betoTile = ana.locator('.tile', { hasText: 'Beto' })
-  const tileBox = () => betoTile.evaluate((el) => [getComputedStyle(el, '::after').content, getComputedStyle(el).backgroundColor])
+  const tileBox = () => betoTile.evaluate((el) => getComputedStyle(el).backgroundColor)
   // The bar and the controls follow the pointer; the person's box is always there, and the same.
   const bars = (opacity: string) => ana.waitForFunction((want) => ['.calling > .top', '.calling .pager', '.calling .call > .controls']
     .every((s) => getComputedStyle(document.querySelector(s)!).opacity === want), opacity)
@@ -97,12 +97,11 @@ await scenario(async (t) => {
   await bars('1')
   if (shots) await ana.screenshot({ path: join(shots, 'call-hover.png') })
   const hovered = await tileBox()
-  assert.equal(hovered[0], 'none')
-  assert.notEqual(hovered[1], 'rgba(0, 0, 0, 0)')
+  assert.notEqual(hovered, 'rgba(0, 0, 0, 0)')
   await listed.hover()
   await bars('0')
   if (shots) await ana.screenshot({ path: join(shots, 'call-away.png') })
-  assert.deepEqual(await tileBox(), hovered)
+  assert.equal(await tileBox(), hovered)
   // An open menu stays although the pointer leaves.
   await ana.getByRole('main').getByRole('button', { name: 'Opciones de cámara' }).click()
   await listed.hover()

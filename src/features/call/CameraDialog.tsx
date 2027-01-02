@@ -2,6 +2,11 @@
 import type { LocalVideoTrack, Room } from 'livekit-client'
 import { useEffect, useRef, useState } from 'react'
 import { messageOf } from '../../lib/api.ts'
+import { Button } from '../../ui/Button.tsx'
+import { cn } from '../../ui/cn.ts'
+import { Select } from '../../ui/Field.tsx'
+import { frame } from '../../ui/Modal.tsx'
+import { ErrorText } from '../../ui/Text.tsx'
 import { BLUR, blurProcessor } from './blur.ts'
 
 export function CameraDialog({ room, live, blurs, initialBlur, onStart, onClose }: {
@@ -66,30 +71,26 @@ export function CameraDialog({ room, live, blurs, initialBlur, onStart, onClose 
   }
 
   return (
-    <dialog ref={dialog} className="camera" onClose={onClose} aria-label="Vista previa de la cámara">
-      <form onSubmit={(e) => { e.preventDefault(); start() }}>
-        <h2>Vista previa de la cámara</h2>
-        <div className="preview">
-          <video ref={video} className="mirror" autoPlay playsInline muted aria-label="Vista previa" />
-          {!track && !error && <p role="status">Abriendo la cámara…</p>}
+    <dialog ref={dialog} data-slot="modal" className={cn(frame(), 'camera w-[min(520px,calc(100vw-24px))]')} onClose={onClose} aria-label="Vista previa de la cámara">
+      <form className="grid gap-4 overflow-y-auto p-5" onSubmit={(e) => { e.preventDefault(); start() }}>
+        <h2 className="text-lg font-bold">Vista previa de la cámara</h2>
+        <div className="relative grid aspect-video place-items-center overflow-hidden rounded-lg bg-black">
+          <video ref={video} className="absolute inset-0 size-full -scale-x-100 object-cover" autoPlay playsInline muted aria-label="Vista previa" />
+          {!track && !error && <p className="relative text-sm text-white" role="status">Abriendo la cámara…</p>}
         </div>
-        {devices.length > 0 && <label>Cámara
-          <select value={chosen || using} onChange={(e) => setChosen(e.target.value)}>
-            {devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Cámara ${i + 1}`}</option>)}
-          </select>
-        </label>}
-        {blurs && <label>Fondo
-          <select value={blur} onChange={(e) => setBlur(Number(e.target.value))}>
-            <option value={BLUR.none}>Sin desenfoque</option>
-            <option value={BLUR.soft}>Desenfoque suave</option>
-            <option value={BLUR.strong}>Desenfoque fuerte</option>
-          </select>
-        </label>}
-        {error && <p className="error" role="alert">{error}</p>}
-        <div className="actions">
-          <button type="button" onClick={onClose}>Cancelar</button>
-          <button className="primary" disabled={!track || starting}>{live ? 'Aplicar cambios' : 'Activar cámara'}</button>
-        </div>
+        {devices.length > 0 && <Select label="Cámara" value={chosen || using} onChange={(e) => setChosen(e.target.value)}>
+          {devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Cámara ${i + 1}`}</option>)}
+        </Select>}
+        {blurs && <Select label="Fondo" value={blur} onChange={(e) => setBlur(Number(e.target.value))}>
+          <option value={BLUR.none}>Sin desenfoque</option>
+          <option value={BLUR.soft}>Desenfoque suave</option>
+          <option value={BLUR.strong}>Desenfoque fuerte</option>
+        </Select>}
+        <ErrorText>{error}</ErrorText>
+        <footer className="flex justify-end gap-2">
+          <Button size="sm" onClick={onClose}>Cancelar</Button>
+          <Button size="sm" type="submit" look="primary" disabled={!track || starting}>{live ? 'Aplicar cambios' : 'Activar cámara'}</Button>
+        </footer>
       </form>
     </dialog>
   )

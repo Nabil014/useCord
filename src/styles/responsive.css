@@ -3,31 +3,17 @@
 .skip:focus { top: 12px; }
 
 @media (max-width: 760px) {
-  article { padding: 2px 14px 2px 68px; }
-  article .avatar { left: 14px; }
-  .composer { margin: 0 10px 12px; }
-  .picked { margin: 0 10px 6px; }
-  .call:not(.docked) { padding: 10px 10px 12px; }
-  .tiles.strip { flex-basis: 80px; gap: 6px; }
-  .strip .tile { height: 80px; }
-  .controls { gap: 5px; }
-  .call:not(.docked) .controls .share { position: static; }
-  .call:not(.docked) .controls button:not(.menu button) { width: 44px; }
-  .call:not(.docked) .controls .danger { width: 52px; }
   .account[open] { grid-template-columns: minmax(0, 1fr) auto; }
   .sections { display: none; }
   .settings { padding: 18px 0 40px 16px; }
   .account .close { top: 12px; margin: 12px 12px 0 10px; }
 }
-@keyframes played { from { transform: scale(.3); opacity: 0; } 60% { transform: scale(1.2); } }
 @media (prefers-reduced-motion: no-preference) {
-  .played { animation: played .25s ease-out; }
   button:where(:not([data-slot])) { transition: background-color .15s, filter .15s; }
 }
 /* Fingers: bigger targets, and 16px fields so phones don't zoom in on them. */
 @media (hover: none) { .remove { opacity: 1; } .member-actions { position: static; } }
 @media (pointer: coarse) {
-  .call-panel .controls .split > .more { flex-basis: 44px; }
   input, select, textarea { font-size: 16px; }
   button, select, .square, .composer textarea { min-height: 44px; }
   .square { min-width: 44px; }

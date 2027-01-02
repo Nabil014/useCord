@@ -63,8 +63,6 @@ await scenario(async (t) => {
 
   // Any emoji: found by its name, in a skin tone, or from the whole list.
   const openPicker = async () => {
-    // After choosing one, Chrome can think the pointer already left the message it is still over: its buttons stay hidden until it moves away.
-    await beto.mouse.move(0, 0)
     await target.hover()
     await target.getByRole('button', { name: 'Reaccionar', exact: true }).click()
     await target.getByRole('button', { name: 'Más emojis' }).click()

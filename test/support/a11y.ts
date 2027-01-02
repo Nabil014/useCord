@@ -17,7 +17,7 @@ export async function problems(page: Page, { touch = false } = {}) {
     if (document.documentElement.scrollWidth > innerWidth) found.push(`se sale por la derecha: ${document.documentElement.scrollWidth} > ${innerWidth}`)
     for (const el of root.querySelectorAll<HTMLElement>('button, a[href], input:not([type=hidden]), select, textarea')) {
       const box = seen(el)
-      if (!box) continue
+      if (!box || el.closest('[aria-hidden=true]')) continue // Another button does the same for the keyboard.
       const labelled = el as HTMLInputElement
       const name = el.getAttribute('aria-label') || el.textContent?.trim() || labelled.labels?.[0]?.textContent?.trim()
         || el.getAttribute('title') || el.getAttribute('placeholder') || el.querySelector('img[alt]')?.getAttribute('alt')

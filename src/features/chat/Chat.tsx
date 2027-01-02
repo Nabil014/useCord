@@ -3,7 +3,10 @@ import { openBlock } from '../../../shared/code.ts'
 import { MAX_FILES, type Channel, type ClientEvent, type Member, type Message, type User } from '../../../shared/schema.ts'
 import { api, messageOf, size, upload } from '../../lib/api.ts'
 import type { AppEvent, Subscribe } from '../../lib/events.ts'
+import { Button, IconButton } from '../../ui/Button.tsx'
+import { cn } from '../../ui/cn.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { ErrorText } from '../../ui/Text.tsx'
 import { FormatBar } from './FormatBar.tsx'
 import { Forward } from './Forward.tsx'
 import { MessageView } from './Message.tsx'
@@ -15,6 +18,9 @@ import { change, changePins, lengthNote } from './messages.ts'
 import { typingText, useSayTyping } from './typing.ts'
 
 const day = new Intl.DateTimeFormat('es', { dateStyle: 'long' })
+
+/** What goes between the messages and the box: a reply, a file on its way. */
+const strip = 'mx-4 mb-1.5 flex items-center gap-2.5 rounded-lg border border-line bg-side px-3.5 py-2 text-sm wrap-anywhere max-md:mx-2.5'
 
 interface Props {
   channel: Channel; channels: Channel[]; user: User; members: Member[]; maxUpload: number; subscribe: Subscribe
@@ -201,44 +207,46 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
   }
 
   return (
-    <div className="chat" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files) }}>
+    <div className="chat flex min-h-0 flex-1 flex-col bg-surface" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files) }}>
       <Pins pins={pins} canPin={canPin} onPick={jump} />
-      <div className="messages" role="log" aria-label="Mensajes" tabIndex={0} ref={box} onScroll={track} onLoadCapture={() => { if (atEnd.current) box.current!.scrollTop = box.current!.scrollHeight }}>
-        {more && <button className="link" onClick={older}>Ver mensajes anteriores</button>}
-        {messages?.length === 0 && <p className="empty">Aún no hay mensajes. Escribe el primero.</p>}
+      <div className="messages flex flex-1 flex-col overflow-y-auto pt-3 pb-7 outline-offset-[-2px] [scrollbar-color:var(--high)_transparent] [scrollbar-width:thin] *:first:mt-auto" role="log" aria-label="Mensajes" tabIndex={0} ref={box} onScroll={track} onLoadCapture={() => { if (atEnd.current) box.current!.scrollTop = box.current!.scrollHeight }}>
+        {more && <Button size="sm" className="mb-2 self-center" onClick={older}>Ver mensajes anteriores</Button>}
+        {messages?.length === 0 && <div className="m-auto grid justify-items-center gap-2 p-6 text-center text-dim"><Icon name="chat" size={28} /><p>Aún no hay mensajes. Escribe el primero.</p></div>}
         {messages?.map((m, i) => {
           const prev = messages[i - 1]
           const newDay = !prev || day.format(prev.created) !== day.format(m.created)
           return <Fragment key={m.id}>
-            {newDay && <p className="day"><span>{day.format(m.created)}</span></p>}
+            {newDay && <p className="mx-4 mt-5 flex items-center gap-3 text-xs font-semibold text-dim before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line"><span>{day.format(m.created)}</span></p>}
             <MessageView m={m} same={!newDay && prev.userId === m.userId && m.created - prev.created < 300_000} user={user}
               canDelete={m.userId === user.id || (!!user.admin && !channel.direct)} canPin={canPin} focused={focused?.id === m.id} nameOf={nameOf}
               onReply={() => { setReplying(m); area.current?.focus() }} onForward={() => setForwarding(m)} onJump={jump} onResize={track} onError={(e) => setError(messageOf(e))} />
           </Fragment>
         })}
       </div>
-      {preparing && <p className="preparing" role="status"><span aria-hidden="true" />Preparando la transcripción…</p>}
-      <div className="typing"><p role="status">{typingText(typists.map(nameOf).filter(Boolean))}</p></div>
+      {preparing && <p className={cn(strip, 'mb-6 font-semibold')} role="status"><span aria-hidden="true" className="size-3.5 shrink-0 rounded-full border-2 border-line border-t-link motion-safe:animate-spin" />Preparando la transcripción…</p>}
+      {/* Its own room in the bottom padding of the messages: showing up neither moves them nor touches the last one. */}
+      <div className="relative h-0"><p role="status" className="absolute inset-x-4 bottom-1 truncate text-sm leading-4 text-dim">{typingText(typists.map(nameOf).filter(Boolean))}</p></div>
       {forwarding && <Forward message={forwarding} channels={channels.filter((c) => c.id !== channel.id)} members={members.filter((m) => m.id !== user.id && m.id !== channel.peer)} onClose={() => setForwarding(null)} />}
-      {replying && <p className="attached"><Icon name="reply" /><span>Respondiendo a <b>{replying.author}</b>: {(replying.text || replying.files[0]?.name || '').slice(0, 80)}</span>
-        <button className="icon" aria-label="Cancelar respuesta" onClick={() => setReplying(null)}><Icon name="close" size={16} /></button>
+      {replying && <p className={strip}><Icon name="reply" size={18} className="shrink-0" /><span className="min-w-0 flex-1">Respondiendo a <b className="font-semibold">{replying.author}</b>: {(replying.text || replying.files[0]?.name || '').slice(0, 80)}</span>
+        <IconButton icon="close" size={16} label="Cancelar respuesta" className="size-8" onClick={() => setReplying(null)} />
       </p>}
-      {!!options.length && <ul className="suggestions" role="listbox" aria-label="Personas para mencionar">{options.map((n, i) => (
+      {!!options.length && <ul className="mx-4 mb-1.5 rounded-lg border border-line bg-surface p-1 shadow-pop max-md:mx-2.5" role="listbox" aria-label="Personas para mencionar">{options.map((n, i) => (
         <li key={n} role="option" aria-selected={i === chosenOption}>
-          <button type="button" onMouseDown={(e) => { e.preventDefault(); mention(n) }}>@{n}</button>
+          <button data-slot="button" type="button" className={cn('min-h-9 w-full rounded-md px-3 text-left font-semibold hover:bg-raised pointer-coarse:min-h-11', i === chosenOption && 'bg-high')} onMouseDown={(e) => { e.preventDefault(); mention(n) }}>@{n}</button>
         </li>
       ))}</ul>}
-      {error && <p className="error" role="alert">{error}</p>}
-      {sending && <p className="attached"><Icon name="file" /><span>{sending.of > 1 && `${sending.at} de ${sending.of} · `}{sending.file.name} · {size(sending.file.size)}</span><progress aria-label={`Enviando ${sending.file.name}`} value={progress ?? 0} /></p>}
-      {!!files.length && <ul className="picked" aria-label="Archivos adjuntos">{files.map((f, at) => (
+      <ErrorText className="mx-4 mb-1.5 max-md:mx-2.5">{error}</ErrorText>
+      {sending && <p className={strip}><Icon name="file" size={18} className="shrink-0" /><span className="min-w-0 flex-1">{sending.of > 1 && `${sending.at} de ${sending.of} · `}{sending.file.name} · {size(sending.file.size)}</span><progress className="accent-live" aria-label={`Enviando ${sending.file.name}`} value={progress ?? 0} /></p>}
+      {/* One row that slides, so ten files don't cover the chat. The next one peeking in says there are more. */}
+      {!!files.length && <ul className="mx-4 mb-1.5 flex shrink-0 gap-2 overflow-x-auto pb-0.5 [scrollbar-width:thin] max-md:mx-2.5" aria-label="Archivos adjuntos">{files.map((f, at) => (
         <Picked key={`${at}-${f.name}-${f.lastModified}`} file={f} onRemove={() => setFiles((now) => now.filter((x) => x !== f))} />
       ))}</ul>}
-      {note && <p id="length-note" className={'length' + (note.over ? ' error' : '')}>{note.text}</p>}
-      <form className="composer" onSubmit={send}>
+      {note && <p id="length-note" className={cn('mx-4 mb-1.5 text-sm text-dim', note.over && 'font-medium text-bad')}>{note.text}</p>}
+      <form className="relative mx-4 mb-4 flex flex-wrap items-end gap-1 rounded-xl border border-field bg-surface p-1.5 focus-within:border-focus focus-within:outline focus-within:outline-focus max-md:mx-2.5 max-md:mb-2.5" onSubmit={send}>
         {(formats || (selected && !!text)) && <FormatBar box={() => area.current} pinned={formats} />}
-        <button type="button" className="square" aria-label="Adjuntar archivo" title="Adjuntar archivo" onClick={() => picker.current?.click()}><Icon name="plus" /></button>
+        <IconButton icon="plus" label="Adjuntar archivo" onClick={() => picker.current?.click()} />
         <input type="file" multiple hidden ref={picker} onChange={(e) => { choose(e.target.files ?? []); e.target.value = '' }} />
-        <textarea ref={area} value={text} rows={1} aria-label="Mensaje" aria-invalid={!!note?.over} aria-describedby={note ? 'length-note' : undefined} placeholder={`Mensaje ${channel.direct ? 'a' : 'en'} ${channel.name}`}
+        <textarea data-slot="input" className="field-sizing-content max-h-45 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-[7px] outline-none pointer-coarse:min-h-11 pointer-coarse:py-2.5" ref={area} value={text} rows={1} aria-label="Mensaje" aria-invalid={!!note?.over} aria-describedby={note ? 'length-note' : undefined} placeholder={`Mensaje ${channel.direct ? 'a' : 'en'} ${channel.name}`}
           onChange={(e) => { setText(e.target.value); typing(!!e.target.value.trim()); setCaret(e.target.selectionStart); setDismissed(-1) }}
           onSelect={(e) => { setCaret(e.currentTarget.selectionStart); setSelected(e.currentTarget.selectionStart !== e.currentTarget.selectionEnd) }}
           onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); choose(e.clipboardData.files) } }}
@@ -257,8 +265,9 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
             // With the formatting open one is composing: Enter breaks the line. ⌘/Ctrl+Enter always sends.
             if (e.metaKey || e.ctrlKey || (!e.shiftKey && !formats && !openBlock(text.slice(0, e.currentTarget.selectionStart)))) send(e)
           }} />
-        <button type="button" className="square" aria-label="Formato" title="Formato del texto" aria-pressed={formats} onClick={() => { keepFormats(!formats); area.current?.focus() }}><b aria-hidden="true">Aa</b></button>
-        <button className="square send" aria-label="Enviar" title={formats ? `Enviar (${MOD}Enter)` : 'Enviar'} disabled={progress !== null || !!note?.over || (!text.trim() && !files.length)}><Icon name="send" size={22} /></button>
+        <button data-slot="button" type="button" className="grid size-9 shrink-0 place-items-center rounded-md text-dim hover:bg-raised hover:text-ink aria-pressed:bg-mention aria-pressed:text-ink pointer-coarse:size-11" aria-label="Formato" title="Formato del texto" aria-pressed={formats} onClick={() => { keepFormats(!formats); area.current?.focus() }}><b aria-hidden="true">Aa</b></button>
+        <IconButton type="submit" icon="send" label="Enviar" title={formats ? `Enviar (${MOD}Enter)` : 'Enviar'} disabled={progress !== null || !!note?.over || (!text.trim() && !files.length)}
+          className="enabled:bg-accent enabled:text-on-accent enabled:hover:bg-accent/85 disabled:opacity-50" />
       </form>
     </div>
   )

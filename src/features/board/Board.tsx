@@ -12,6 +12,7 @@ import type { Subscribe } from '../../lib/events.ts'
 import { themeNow } from '../../store/selectors.ts'
 import { useApp } from '../../store/store.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { Empty } from '../../ui/Text.tsx'
 import '@excalidraw/excalidraw/index.css'
 
 // Excalidraw's own types don't resolve with this project's module settings: this is what is used of them.
@@ -277,7 +278,7 @@ export default function Board({ channel, members, subscribe, tell }: { channel: 
   return (
     <section className="whiteboard" aria-label={`Pizarra de ${channel.name}`}>
       {problem && <p className="notice" role="alert">{problem}<button className="icon" aria-label="Cerrar aviso" onClick={() => setProblem('')}><Icon name="close" size={16} /></button></p>}
-      {!start ? <p className="empty" role="status">{failed || 'Abriendo la pizarra…'}</p> : (
+      {!start ? <Empty role="status">{failed || 'Abriendo la pizarra…'}</Empty> : (
         <div className="whiteboard-canvas" ref={box}>
           <Excalidraw excalidrawAPI={(c: unknown) => { if (sync.current) sync.current.canvas = c as Canvas }}
             initialData={{ elements: start.elements as never, scrollToContent: true }}

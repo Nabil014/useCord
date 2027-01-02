@@ -34,7 +34,7 @@ function Stats({ track }: { track: LocalTrack | RemoteTrack }) {
     }, 2000)
     return () => clearInterval(timer)
   }, [track])
-  return text && <span className="quality">{text}</span>
+  return text && <span className="absolute top-2.5 right-2.5 rounded-md bg-rail px-3 py-1 text-xs font-semibold text-ink tabular-nums">{text}</span>
 }
 
 /** The shared screen, with the shape of what is shared: a window can have any, and change it while it is shared. */

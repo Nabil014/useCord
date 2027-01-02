@@ -6,9 +6,7 @@
 @import './base.css' layer(legacy);
 @import './sidebar.css' layer(legacy);
 @import './people.css' layer(legacy);
-@import './top-bar.css' layer(legacy);
 @import './chat.css' layer(legacy);
-@import './call.css' layer(legacy);
 @import './dialogs.css' layer(legacy);
 @import './account.css' layer(legacy);
 @import './profile.css' layer(legacy);
@@ -17,5 +15,7 @@
 @import './profile-editor.css' layer(legacy);
 @import './responsive.css' layer(legacy);
 @import './transcription.css' layer(legacy);
-/* Without a layer: the whiteboard's own styles have none, and would win. */
+/* Without a layer, to win over the utilities: a tile's parts shrink with it. */
+@import './call.css';
+/* Without one either: the whiteboard's own styles have none, and would win. */
 @import './board.css';

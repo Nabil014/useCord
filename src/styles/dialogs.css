@@ -1,10 +1,6 @@
 /* Dialogs */
 dialog { margin: auto; width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 0; border-radius: 12px; background: var(--main); color: var(--text); padding: 22px; box-shadow: 0 12px 48px #000c; }
 dialog::backdrop { background: #061a1ab3; }
-dialog.camera { width: min(520px, calc(100vw - 32px)); }
-.preview { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; display: grid; place-items: center; }
-.preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-.preview p { position: relative; color: var(--dim); font-size: 14px; }
 dialog form { display: grid; gap: 14px; }
 dialog h2 { font-size: 20px; overflow-wrap: anywhere; }
 dialog label { display: grid; gap: 7px; font-size: 14px; font-weight: 600; color: var(--dim); }
@@ -36,38 +32,4 @@ dialog .row input { flex: 1; min-width: 0; }
 dialog .error { padding: 0; }
 .actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .actions .delete { margin-right: auto; background: color-mix(in oklab, var(--red) 14%, var(--main)); color: var(--bad); }
-dialog.emoji-picker { width: min(440px, calc(100vw - 32px)); height: min(560px, calc(100dvh - 32px)); padding: 14px; overflow: hidden; }
-dialog.emoji-picker[open] { display: flex; flex-direction: column; gap: 10px; }
-.emoji-picker .row .icon { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
-.groups { display: flex; justify-content: space-between; overflow-x: auto; flex: none; scrollbar-width: none; }
-.groups .icon { flex: none; min-width: 40px; min-height: 40px; font-size: 18px; }
-.emoji-picker .all { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--high) transparent; }
-.emoji-picker section { content-visibility: auto; contain-intrinsic-size: auto 1200px; }
-.emoji-picker h3 { padding: 8px 4px; font-size: 13px; color: var(--dim); }
-.emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
-.emojis button { height: 44px; padding: 0; background: none; font-size: 26px; line-height: 1; }
-.emojis button:hover, .emojis button:focus-visible { background: var(--high); }
-.emoji-picker label { display: flex; align-items: center; justify-content: space-between; }
-.emoji-picker label select { width: auto; }
-dialog.search { width: min(640px, calc(100vw - 32px)); }
-.search .row { margin-bottom: 12px; }
-.search ul button { width: 100%; display: grid; text-align: left; font-weight: 400; margin-bottom: 6px; background: var(--raised); }
-.search ul span { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.pins .row, .forward .row { align-items: center; justify-content: space-between; }
-.forward .hint { margin-bottom: 8px; }
-.pins li { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-.pins li button { margin: 0; }
-.pins li button:first-child { flex: 1; min-width: 0; }
-.pins li .icon { flex: none; width: auto; background: none; }
-.forward > input { width: 100%; margin-bottom: 12px; }
-.forward li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
-.forward li span { flex: 1; min-width: 0; }
-.forward ul li button { display: block; width: auto; margin: 0; text-align: center; }
-.person { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 0; }
-.person strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-dialog label.volume { display: flex; align-items: center; gap: 8px; }
-dialog .volume input { width: 130px; accent-color: var(--accent); border: 0; padding: 0; }
-.volume small { width: 38px; text-align: right; }
-.moderate { display: flex; gap: 6px; width: 100%; justify-content: flex-end; }
-.moderate button, .moderate select { padding: 6px 10px; font-size: 13px; width: auto; }
 .entry { display: grid; padding: 6px 0; overflow-wrap: anywhere; }

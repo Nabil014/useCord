@@ -9,7 +9,10 @@ import { awaitTranscript, leaveCall, messageTo, open, setNotice, showCall } from
 import { callOf, channelOf, isBoardOpen, isCalling, isRoomChatOpen, readingOf, useSelf } from '../store/selectors.ts'
 import { get, set, useApp, usePick, type AppState } from '../store/store.ts'
 import { cn } from '../ui/cn.ts'
+import { Button } from '../ui/Button.tsx'
 import { Icon } from '../ui/Icon.tsx'
+import { Notice } from '../ui/Notice.tsx'
+import { Empty } from '../ui/Text.tsx'
 import { subscribe, tell } from './connection.ts'
 
 const onPeople = (talking: AppState['talking']) => set({ talking })
@@ -34,17 +37,20 @@ export function Content({ typists }: { typists: Record<string, string[]> }) {
     <main className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden outline-0 max-md:pb-[env(safe-area-inset-bottom)]', choosing && 'max-md:hidden',
       calling && channel?.type === 'voice' && 'calling bg-stage', chatOpen && calling && 'with-chat xl:grid xl:grid-cols-[minmax(0,1fr)_340px] xl:grid-rows-[auto_auto_minmax(0,1fr)]')} id="content" tabIndex={-1}>
       {!choosing && <TopBar />}
-      {notice && <p className="notice" role="alert">{notice}<button className="icon" aria-label="Cerrar aviso" onClick={() => setNotice('')}><Icon name="close" size={16} /></button></p>}
+      {notice && <Notice className="mx-4 mt-2.5" onClose={() => setNotice('')}>{notice}</Notice>}
       {choosing && <div className="m-auto grid justify-items-center gap-2 p-6 text-center text-dim"><Icon name="chat" size={32} /><p>Elige una conversación para leerla aquí.</p></div>}
-      {channel && boardOpen && <Suspense fallback={<p className="empty" role="status">Abriendo la pizarra…</p>}>
+      {callId && <CurrentCall key={'call' + callId} callId={callId} />}
+      {channel?.type === 'voice' && callId !== channel.id && !boardOpen && (
+        // With its chat open, a strip over it.
+        <Empty className={chatOpen ? 'm-0 flex shrink-0 items-center justify-center border-b border-line bg-side px-4 py-2.5' : undefined}>
+          <p>No estás en esta sala.</p><Button look="primary" size={chatOpen ? 'sm' : 'md'} onClick={() => open(channel)}>Entrar</Button>
+        </Empty>
+      )}
+      {channel && boardOpen && <Suspense fallback={<Empty role="status">Abriendo la pizarra…</Empty>}>
         <Board key={'board' + channel.id} channel={channel} members={members} subscribe={subscribe} tell={tell} />
       </Suspense>}
       {channel && reading && <Chat key={'chat' + channel.id} channel={channel} channels={channels} user={self} members={members} maxUpload={maxUpload} subscribe={subscribe} tell={tell}
         typists={typists[channel.id] ?? []} preparing={preparing === channel.id} focus={focus?.channel === channel.id ? focus.message : undefined} />}
-      {channel?.type === 'voice' && callId !== channel.id && !boardOpen && (
-        <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
-      )}
-      {callId && <CurrentCall key={'call' + callId} callId={callId} />}
     </main>
   )
 }

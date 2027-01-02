@@ -1,5 +1,7 @@
 // The notice everyone in the call sees while it is being written down, with what you can do about it.
 import { useState, type RefObject } from 'react'
+import { Button } from '../../ui/Button.tsx'
+import { cn } from '../../ui/cn.ts'
 import { clock } from './useLive.ts'
 import type { Transcription } from './useTranscription.ts'
 
@@ -21,11 +23,11 @@ export function TranscriptionBar({ transcription: t, by, elapsed, meter, muted, 
     t.mark()
   }
   return (
-    <section className={'transcribing' + (asking ? ' asking' : '')} aria-label="Transcripción">
-      <div className="state">
-        <span className="dot" aria-hidden="true" />
-        <b>Transcribiendo</b>
-        <time aria-label="Tiempo">{clock(elapsed)}</time>
+    <section className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-high py-2 pr-2.5 pl-3.5 text-sm', asking && 'outline-2 -outline-offset-2 outline-accent')} aria-label="Transcripción">
+      <div className="flex min-w-0 flex-[1_1_320px] flex-wrap items-center gap-x-2.5 gap-y-1">
+        <span className="size-2.5 shrink-0 rounded-full bg-red" aria-hidden="true" />
+        <b className="font-semibold">Transcribiendo</b>
+        <time className="text-sm text-ink tabular-nums" aria-label="Tiempo">{clock(elapsed)}</time>
         {writing && !t.loading && !muted && <span className="meter" ref={meter} aria-hidden="true"><i /><i /><i /><i /><i /></span>}
         <p role="status">
           {t.phone ? 'Desde el teléfono no se anota lo que dices.'
@@ -36,14 +38,14 @@ export function TranscriptionBar({ transcription: t, by, elapsed, meter, muted, 
                     : 'Te escuchamos. Habla con normalidad.'}
         </p>
       </div>
-      <div className="actions">
-        {!t.phone && t.accepted !== true && <button className="primary" onClick={() => t.reply(true)}>Anotarme</button>}
-        {asking ? <button onClick={() => t.reply(false)}>No</button> : <>
-          <button onClick={mark} title="Sale destacado en la transcripción">{marked ? '✓ Marcado' : '★ Marcar momento'}</button>
-          <button aria-pressed={text} onClick={onText}>{text ? 'Ocultar texto' : 'Ver texto'}</button>
-          {writing && <button onClick={() => t.reply(false)}>No anotarme</button>}
+      <div className="flex flex-wrap gap-2 max-md:grid max-md:w-full max-md:grid-cols-2 max-md:[&>:last-child:nth-child(odd)]:col-span-full">
+        {!t.phone && t.accepted !== true && <Button size="sm" look="primary" onClick={() => t.reply(true)}>Anotarme</Button>}
+        {asking ? <Button size="sm" onClick={() => t.reply(false)}>No</Button> : <>
+          <Button size="sm" onClick={mark} title="Sale destacado en la transcripción">{marked ? '✓ Marcado' : '★ Marcar momento'}</Button>
+          <Button size="sm" aria-pressed={text} onClick={onText}>{text ? 'Ocultar texto' : 'Ver texto'}</Button>
+          {writing && <Button size="sm" onClick={() => t.reply(false)}>No anotarme</Button>}
         </>}
-        <button onClick={t.stop}>Terminar</button>
+        <Button size="sm" onClick={t.stop}>Terminar</Button>
       </div>
     </section>
   )

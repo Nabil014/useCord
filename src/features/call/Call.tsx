@@ -7,17 +7,20 @@ import type { Transcribing } from '../../../shared/transcription.ts'
 import type { Live, Subscribe } from '../../lib/events.ts'
 import { ShowProfile } from '../../lib/people.ts'
 import { useDismiss } from '../../lib/useDismiss.ts'
-import { Icon } from '../../ui/Icon.tsx'
+import { Button, IconButton } from '../../ui/Button.tsx'
+import { cn } from '../../ui/cn.ts'
+import { Icon, type IconName } from '../../ui/Icon.tsx'
 import { named } from '../../ui/named.ts'
+import { Notice } from '../../ui/Notice.tsx'
 import { LivePanel, Subtitles, TranscriptionBar, useLive, useTranscription } from '../transcription/index.ts'
 import { DevicesDialog, PeopleDialog } from './CallDialogs.tsx'
 import { tileWidth } from './callLayout.ts'
 import { CameraDialog } from './CameraDialog.tsx'
-import { MediaButtons, VoiceButtons } from './Controls.tsx'
+import { CallButton, MediaButtons, VoiceButtons } from './Controls.tsx'
 import { Media, Screen } from './Media.tsx'
 import { AddSoundDialog, Soundboard } from './soundboard/Soundboard.tsx'
 import { useSoundboard } from './soundboard/useSoundboard.ts'
-import { ScreenTile, Tile } from './Tiles.tsx'
+import { corner, cover, ScreenTile, Tile } from './Tiles.tsx'
 import { useAct } from './useAct.ts'
 import { useCamera } from './useCamera.ts'
 import { useMicrophone } from './useMicrophone.ts'
@@ -26,6 +29,9 @@ import { useScreenShare } from './useScreenShare.ts'
 import { applyVolume, isOff, setOff } from './volumes.ts'
 
 const { Camera, Microphone, ScreenShare, ScreenShareAudio } = Track.Source
+
+/** Back to the call, from wherever you are. */
+const back = 'flex min-w-0 flex-1 items-center gap-2.5 rounded-md pl-0.5 text-left text-sm font-semibold text-live'
 
 interface CallProps {
   /** Places in the sidebar for the call's panel, and for the microphone and sound beside your name. */
@@ -139,16 +145,18 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
     setOff(what, id, !isOff(what, id))
     redraw() // The effects above apply it.
   }
+  const action = (icon: IconName, label: string, onClick: () => void, pressed?: boolean) =>
+    <button data-slot="button" type="button" className="grid size-7.5 place-items-center rounded-md bg-rail text-ink hover:bg-high aria-pressed:text-bad" {...named(label)} aria-pressed={pressed} onClick={onClick}><Icon name={icon} size={16} /></button>
   /** What you can do with someone, over their tile. */
   const personActions = (p: Participant) => {
     const id = p.identity, name = p.name || id
     const silenced = isOff('silenced', id), noVideo = isOff('novideo', id)
     return (
-      <div className="person-actions" role="group" aria-label={`Acciones para ${name}`}>
-        <button {...named(silenced ? `Volver a oír a ${name}` : `Dejar de oír a ${name}`)} aria-pressed={silenced} onClick={() => toggleOff('silenced', id)}><Icon name={silenced ? 'voiceOff' : 'voice'} size={16} /></button>
-        {(noVideo || p.isCameraEnabled) && <button {...named(noVideo ? `Mostrar el video de ${name}` : `Ocultar el video de ${name}`)} aria-pressed={noVideo} onClick={() => toggleOff('novideo', id)}><Icon name={noVideo ? 'camOff' : 'cam'} size={16} /></button>}
-        <button {...named(`Enviar mensaje a ${name}`)} onClick={() => onMessage(id)}><Icon name="chat" size={16} /></button>
-        <button {...named(`Ver perfil de ${name}`)} onClick={() => showProfile(id)}><Icon name="user" size={16} /></button>
+      <div className="person-actions absolute top-2 left-2 z-2 flex gap-1" role="group" aria-label={`Acciones para ${name}`}>
+        {action(silenced ? 'voiceOff' : 'voice', silenced ? `Volver a oír a ${name}` : `Dejar de oír a ${name}`, () => toggleOff('silenced', id), silenced)}
+        {(noVideo || p.isCameraEnabled) && action(noVideo ? 'camOff' : 'cam', noVideo ? `Mostrar el video de ${name}` : `Ocultar el video de ${name}`, () => toggleOff('novideo', id), noVideo)}
+        {action('chat', `Enviar mensaje a ${name}`, () => onMessage(id))}
+        {action('user', `Ver perfil de ${name}`, () => showProfile(id))}
       </div>
     )
   }
@@ -166,34 +174,36 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
   const [board, setBoard] = useState<'call' | 'side' | null>(null)
   const boardPlace = useRef<'call' | 'side'>('call')
   const boardBox = useDismiss<HTMLSpanElement>(!!board, () => setBoard(null))
-  const moreButtons = (place: 'call' | 'side', size = 23) => <>
-    <span ref={board === place ? boardBox : undefined}>
-      <button className={board === place ? 'on' : ''} {...named('Sonidos')} aria-expanded={board === place} onClick={() => setBoard(board === place ? null : place)}><Icon name="board" size={size} /></button>
-      {board === place && <Soundboard channelId={channelId} me={user.id} admin={!!user.admin} deaf={deaf} subscribe={subscribe} onAdd={() => { boardPlace.current = place; setBoard(null); setDialog('sound') }} />}
+  const moreButtons = (place: 'call' | 'side') => <>
+    <span className={place === 'side' ? 'flex min-w-0' : undefined} ref={board === place ? boardBox : undefined}>
+      <CallButton place={place} icon="board" label="Sonidos" tone={board === place ? 'on' : undefined} aria-expanded={board === place} onClick={() => setBoard(board === place ? null : place)} />
+      {board === place && <Soundboard side={place === 'side'} channelId={channelId} me={user.id} admin={!!user.admin} deaf={deaf} subscribe={subscribe} onAdd={() => { boardPlace.current = place; setBoard(null); setDialog('sound') }} />}
     </span>
-    <button {...named('Dispositivos')} onClick={() => setDialog('devices')}><Icon name="settings" size={size} /></button>
+    <CallButton place={place} icon="settings" label="Dispositivos" onClick={() => setDialog('devices')} />
   </>
 
   return (
-    <div className={'call' + (visible ? '' : ' docked')}>
+    <div className={cn('call flex flex-col', visible ? 'min-h-0 flex-1 gap-2.5 bg-stage px-4 pt-3.5 pb-4 max-md:px-2.5 max-md:pt-2.5 max-md:pb-3'
+      // On a phone the sidebar is hidden, so a bar over the conversation keeps the essentials.
+      : 'docked shrink-0 bg-side max-md:flex-row max-md:flex-wrap max-md:items-center max-md:gap-1.5 max-md:px-2.5 max-md:py-1.5')}>
       {!mic.deaf && audio.map((t) => <Media key={t.trackSid} track={t.track as RemoteTrack} />)}
-      {error && <p className="notice" role="alert">{error}<button className="icon" aria-label="Cerrar aviso" onClick={() => setError('')}><Icon name="close" size={16} /></button></p>}
+      {error && <Notice className={visible ? undefined : 'basis-full md:m-2'} onClose={() => setError('')}>{error}</Notice>}
       <TranscriptionBar transcription={transcription} by={transcribing ? nameOf(transcribing.by) : ''} elapsed={live.elapsed}
         meter={transcription.meter} muted={!mic.open} text={showText} onText={() => setShowText(!showText)} />
-      {!room.canPlaybackAudio && <button className="primary" onClick={() => room.startAudio()}>Activar el sonido</button>}
-      {!visible && <button className="back" onClick={onShow}><Icon name="bars" /><span>En llamada: {name}</span></button>}
-      {visible && state !== ConnectionState.Connected && <p className="status" role="status">{state === ConnectionState.Reconnecting ? 'Reconectando la llamada…' : 'Conectando…'}</p>}
-      <div className="floor" hidden={!visible}>
-      <div className="floor-main">
-      <div className={'view' + (staged ? ' sharing' : '')}>
+      {!room.canPlaybackAudio && <Button look="primary" className={visible ? undefined : 'md:m-2'} onClick={() => room.startAudio()}>Activar el sonido</Button>}
+      {!visible && <button data-slot="button" type="button" className={cn(back, 'min-h-11 md:hidden')} onClick={onShow}><Icon name="bars" /><span className="truncate">En llamada: {name}</span></button>}
+      {visible && state !== ConnectionState.Connected && <p className="text-sm font-semibold text-live" role="status">{state === ConnectionState.Reconnecting ? 'Reconectando la llamada…' : 'Conectando…'}</p>}
+      <div className="@container relative flex min-h-0 flex-1 gap-3" hidden={!visible}>
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
       {visible && focused && !shown && <div className="stage focused">{tile(focused)}</div>}
       {visible && shown && (
         <div className="stage" ref={stage}>
           <Screen key={screenPub?.trackSid} track={screenPub?.track as RemoteTrack | undefined}>
-          <button className="focus" {...named(`Quitar foco de la pantalla de ${shown.name}`)} aria-pressed onClick={() => setFocusKey(null)}><span><Icon name="close" size={16} /></span></button>
-          <div className="stage-bar">
-            <span>Pantalla de {shown.name}</span>
-            <button onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen())} {...named('Pantalla completa')}><Icon name="full" /></button>
+          <button data-slot="button" type="button" className={cn(cover, 'justify-start')} {...named(`Quitar foco de la pantalla de ${shown.name}`)} aria-pressed onClick={() => setFocusKey(null)}><span className={corner}><Icon name="close" size={16} /></span></button>
+          <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-2 flex items-center justify-between gap-2.5">
+            <span className="truncate rounded-md bg-rail px-3 py-1.5 text-sm font-semibold text-ink">Pantalla de {shown.name}</span>
+            <IconButton icon="full" label="Pantalla completa" className="pointer-events-auto size-10 bg-rail text-ink hover:bg-high" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen())} />
           </div>
           </Screen>
         </div>
@@ -207,31 +217,31 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
       </div>
       {visible && transcribing && showText && <LivePanel lines={live.lines} marks={live.marks} draft={transcription.draft} userId={user.id} nameOf={nameOf} onClose={() => setShowText(false)} />}
       </div>
-      {visible && <div className="pager">
-        <button title="Volumen y opciones de cada persona" data-people={everyone.length} onClick={() => setDialog('people')}>Personas</button>
-        {staged && <button onClick={() => setFocusKey(null)}>Ver cuadrícula</button>}
-        {pages > 1 && <><button disabled={at === 0} onClick={() => setPage(at - 1)}>Anterior</button><span>{at + 1} de {pages}</span><button disabled={at === pages - 1} onClick={() => setPage(at + 1)}>Siguiente</button></>}
-        <label>Cámaras por página <select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(0); localStorage.perPage = e.target.value }}>
+      {visible && <div className="pager flex flex-wrap items-center justify-center gap-3 text-sm text-dim">
+        <Button size="sm" title="Volumen y opciones de cada persona" data-people={everyone.length} onClick={() => setDialog('people')}><Icon name="users" size={16} />Personas</Button>
+        {staged && <Button size="sm" onClick={() => setFocusKey(null)}>Ver cuadrícula</Button>}
+        {pages > 1 && <><Button size="sm" disabled={at === 0} onClick={() => setPage(at - 1)}>Anterior</Button><span>{at + 1} de {pages}</span><Button size="sm" disabled={at === pages - 1} onClick={() => setPage(at + 1)}>Siguiente</Button></>}
+        <label className="flex items-center gap-2">Cámaras por página <select data-slot="input" className="h-9 rounded-md bg-raised px-2 text-ink pointer-coarse:h-11" value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(0); localStorage.perPage = e.target.value }}>
           {[4, 9, 16, 25].map((n) => <option key={n}>{n}</option>)}
         </select></label>
       </div>}
-      <div className="controls">
-        <VoiceButtons mic={mic} busy={busy} />
+      <div className={cn('controls relative flex items-center justify-center', visible ? 'flex-wrap gap-2 max-md:gap-1.5' : 'gap-1.5 md:hidden')}>
+        <VoiceButtons place={visible ? 'call' : 'bar'} mic={mic} busy={busy} />
         {visible && <>
-          <MediaButtons camera={camera} screen={screen} busy={busy} />
+          <MediaButtons place="call" camera={camera} screen={screen} busy={busy} />
           {moreButtons('call')}
-          {transcription.canStart && <button className="labelled" title="Pasar a texto lo que se hable" disabled={state !== ConnectionState.Connected} onClick={transcription.start}><Icon name="transcript" size={23} />Transcribir</button>}
+          {transcription.canStart && <Button className="h-12 rounded-xl px-4 text-sm" title="Pasar a texto lo que se hable" disabled={state !== ConnectionState.Connected} onClick={transcription.start}><Icon name="transcript" size={22} />Transcribir</Button>}
         </>}
-        <button className="danger" {...named('Salir')} onClick={() => onLeave()}><Icon name="hang" size={23} /></button>
+        <CallButton place={visible ? 'call' : 'bar'} icon="hang" tone="danger" label="Salir" className={visible ? 'w-17 max-md:w-13' : undefined} onClick={() => onLeave()} />
       </div>
-      {voice && createPortal(<VoiceButtons mic={mic} busy={busy} kind="icon " size={20} />, voice)}
+      {voice && createPortal(<VoiceButtons place="you" mic={mic} busy={busy} />, voice)}
       {panel && createPortal(
-        <section className="call-panel" aria-label="Llamada en curso">
-          <div className="room">
-            <button className="back" title="Ver la llamada" onClick={onShow}><Icon name="bars" /><span>{name}<small>{state === ConnectionState.Connected ? 'Voz conectada' : state === ConnectionState.Reconnecting ? 'Reconectando…' : 'Conectando…'}</small></span></button>
-            <button className="icon hang" {...named('Salir')} onClick={() => onLeave()}><Icon name="hang" /></button>
+        <section className="mx-2 mt-2 grid gap-2 rounded-lg bg-raised p-2" aria-label="Llamada en curso">
+          <div className="flex min-w-0 items-center gap-1">
+            <button data-slot="button" type="button" className={back} title="Ver la llamada" onClick={onShow}><Icon name="bars" /><span className="min-w-0 truncate">{name}<small className="block">{state === ConnectionState.Connected ? 'Voz conectada' : state === ConnectionState.Reconnecting ? 'Reconectando…' : 'Conectando…'}</small></span></button>
+            <IconButton icon="hang" label="Salir" className="text-bad hover:bg-red/25 hover:text-bad" onClick={() => onLeave()} />
           </div>
-          <div className="controls"><MediaButtons camera={camera} screen={screen} busy={busy} size={20} />{moreButtons('side', 20)}</div>
+          <div className="relative grid grid-cols-2 gap-1"><MediaButtons place="side" camera={camera} screen={screen} busy={busy} />{moreButtons('side')}</div>
         </section>, panel)}
       {dialog === 'camera' && <CameraDialog room={room} live={camera.on} blurs={camera.blurs} initialBlur={camera.blur} onStart={camera.start} onClose={() => setDialog(null)} />}
       {dialog === 'sound' && <AddSoundDialog onClose={() => { setDialog(null); setBoard(visible ? boardPlace.current : 'side') }} />}

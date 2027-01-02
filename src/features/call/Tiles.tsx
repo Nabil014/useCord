@@ -9,6 +9,11 @@ import { Media } from './Media.tsx'
 
 const { Camera, Microphone, ScreenShare } = Track.Source
 
+const caption = 'absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-md bg-rail px-2.5 py-1 text-sm font-semibold text-ink'
+/** The whole tile is the button that focuses it; what you see of it is a corner. */
+export const cover = 'group/focus absolute inset-0 z-1 flex items-start justify-end rounded-[inherit] p-2'
+export const corner = 'grid rounded-md bg-rail p-1.5 text-ink opacity-0 transition-opacity group-hover/focus:opacity-100 group-focus-visible/focus:opacity-100 group-aria-pressed/focus:opacity-100'
+
 /** Someone in the call, with their camera or their photo. */
 export function Tile({ participant: p, local, deaf, played, focused, onFocus, silenced, noVideo, actions }: {
   participant: Participant; local: boolean; deaf: boolean; played: string | undefined; focused: boolean; onFocus: () => void
@@ -22,9 +27,9 @@ export function Tile({ participant: p, local, deaf, played, focused, onFocus, si
   return (
     <figure className={'tile' + (p.isSpeaking || played ? ' speaking' : '')} style={personStyle(p.identity)}>
       {on && camera.track ? <Media track={camera.track as RemoteTrack} muted className={local ? 'mirror' : ''} /> : <Avatar id={p.identity} name={name} />}
-      <figcaption>{(!mic || mic.isMuted) && <span className="muted" role="img" aria-label="Sin micro"><Icon name="micOff" size={15} /></span>}{deaf && <span className="muted" role="img" aria-label="Ensordecido"><Icon name="deaf" size={15} /></span>}{silenced && <span className="muted" role="img" aria-label="No le oyes"><Icon name="voiceOff" size={15} /></span>}{noVideo && <span className="muted" role="img" aria-label="Video oculto para ti"><Icon name="camOff" size={15} /></span>}{name}{local && ' (tú)'}</figcaption>
+      <figcaption className={caption}>{(!mic || mic.isMuted) && <span className="grid shrink-0 text-bad" role="img" aria-label="Sin micro"><Icon name="micOff" size={15} /></span>}{deaf && <span className="grid shrink-0 text-bad" role="img" aria-label="Ensordecido"><Icon name="deaf" size={15} /></span>}{silenced && <span className="grid shrink-0 text-bad" role="img" aria-label="No le oyes"><Icon name="voiceOff" size={15} /></span>}{noVideo && <span className="grid shrink-0 text-bad" role="img" aria-label="Video oculto para ti"><Icon name="camOff" size={15} /></span>}<span className="truncate">{name}{local && ' (tú)'}</span></figcaption>
       {played && <span className="played" role="img" aria-label={`Sonido de ${name}`}>{played}</span>}
-      <button className="focus" {...named(focused ? `Quitar foco de ${name}` : `Enfocar a ${name}`)} aria-pressed={focused} onClick={onFocus}><span><Icon name={focused ? 'close' : 'full'} size={16} /></span></button>
+      <button data-slot="button" type="button" className={cover} {...named(focused ? `Quitar foco de ${name}` : `Enfocar a ${name}`)} aria-pressed={focused} onClick={onFocus}><span className={corner}><Icon name={focused ? 'close' : 'full'} size={16} /></span></button>
       {actions}
     </figure>
   )
@@ -56,9 +61,9 @@ export function ScreenTile({ participant: p, live, paused, onPause, onFocus }: {
   return (
     <figure className="tile shared" ref={box} style={personStyle(p.identity)}>
       {track ? <Media track={track as RemoteTrack} muted /> : paused ? <img src={paused} alt="" /> : <Icon name="screen" size={28} />}
-      {live && paused !== undefined && <span className="paused">En pausa · Pulsa para ver</span>}
-      <figcaption>Pantalla de {name}</figcaption>
-      <button className="focus" {...named(`Enfocar la pantalla de ${name}`)} onClick={onFocus}><span><Icon name="full" size={16} /></span></button>
+      {live && paused !== undefined && <span className="relative max-w-[calc(100%-16px)] rounded-md bg-rail px-3 py-1.5 text-center text-sm font-semibold text-ink">En pausa · Pulsa para ver</span>}
+      <figcaption className={caption}>Pantalla de {name}</figcaption>
+      <button data-slot="button" type="button" className={cover} {...named(`Enfocar la pantalla de ${name}`)} onClick={onFocus}><span className={corner}><Icon name="full" size={16} /></span></button>
     </figure>
   )
 }
