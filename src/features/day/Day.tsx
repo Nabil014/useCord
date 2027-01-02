@@ -7,6 +7,7 @@ import type { Subscribe } from '../../lib/events.ts'
 import { attempt, edit, jumpTo, putTask, showDay, showTeam } from '../../store/actions.ts'
 import { useSelf, waitingOf } from '../../store/selectors.ts'
 import { set, useApp, usePick } from '../../store/store.ts'
+import { talkTo } from '../../store/talk.ts'
 import { Button, IconButton } from '../../ui/Button.tsx'
 import { cn } from '../../ui/cn.ts'
 import { Icon } from '../../ui/Icon.tsx'
@@ -40,7 +41,7 @@ function TaskRow({ task, now }: { task: Task; now: number }) {
   )
 }
 
-function Mine({ now, subscribe, onTalk }: { now: number; subscribe: Subscribe; onTalk: (userId: string) => void }) {
+function Mine({ now, subscribe }: { now: number; subscribe: Subscribe }) {
   const { requests, tasks, members, announcements, channels } = usePick('requests', 'tasks', 'members', 'announcements', 'channels')
   const self = useSelf(), waiting = useApp(waitingOf)
   const report = useTeamDay(dayOf(now), subscribe).team?.reports.find((r) => r.userId === self.id)
@@ -51,7 +52,7 @@ function Mine({ now, subscribe, onTalk }: { now: number; subscribe: Subscribe; o
   const todo = tasks.filter((t) => !t.done || dayOf(t.done) === dayOf(now))
   const card = (r: HelpRequest) => {
     const other = r.from === self.id ? r.to : r.from
-    return <RequestCard key={r.id} request={r} me={self.id} now={now} onTalk={members.some((m) => m.id === other) ? () => onTalk(other) : undefined} />
+    return <RequestCard key={r.id} request={r} me={self.id} now={now} onTalk={members.some((m) => m.id === other) ? () => talkTo(other, r) : undefined} />
   }
   return <>
     <div className="grid justify-items-start gap-4">
@@ -85,8 +86,7 @@ function Mine({ now, subscribe, onTalk }: { now: number; subscribe: Subscribe; o
 
 const tab = 'min-h-9 rounded-md px-3 text-sm font-semibold text-dim hover:bg-hover hover:text-ink aria-[current=page]:bg-raised aria-[current=page]:text-ink pointer-coarse:min-h-11'
 
-/** `onTalk` starts a call with that person. */
-export function Day({ subscribe, onTalk, onPerson }: { subscribe: Subscribe; onTalk: (userId: string) => void; onPerson: (userId: string) => void }) {
+export function Day({ subscribe, onPerson }: { subscribe: Subscribe; onPerson: (userId: string) => void }) {
   const { connected, view } = usePick('connected', 'view')
   const [now, setNow] = useState(Date.now)
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(timer) }, [])
@@ -103,7 +103,7 @@ export function Day({ subscribe, onTalk, onPerson }: { subscribe: Subscribe; onT
     </header>
     <div key={view} className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto grid max-w-260 gap-8 px-5 py-7 max-md:px-4 max-md:py-5">
-        {mine ? <Mine now={now} subscribe={subscribe} onTalk={onTalk} /> : <Team subscribe={subscribe} onPerson={onPerson} />}
+        {mine ? <Mine now={now} subscribe={subscribe} /> : <Team subscribe={subscribe} onPerson={onPerson} />}
       </div>
     </div>
   </>

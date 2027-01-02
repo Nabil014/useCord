@@ -8,7 +8,7 @@ import type { Context } from '../../core/context.ts'
 const moveMs = 3000
 
 export function moderationRoutes(api: Router, ctx: Context) {
-  const { rooms, visible, isAdmin, canManage, log, tell, callable, room, participants } = ctx
+  const { rooms, visible, isAdmin, canManage, log, tell, callable, room, participants, guests } = ctx
 
   // ---- moderation. Private calls have no moderator. ----
   const moderated = async (req: Request) => {
@@ -32,6 +32,7 @@ export function moderationRoutes(api: Router, ctx: Context) {
   })
   api.delete('/voice/:id/participants/:user', async (req, res) => {
     const { channel, target } = await moderated(req)
+    guests.get(channel.id)?.delete(target.identity)
     await rooms.removeParticipant(channel.id, target.identity)
     log(req, 'Sacó a una persona de una sala', `${target.name} de ${channel.name}`)
     res.json({ ok: true })

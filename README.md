@@ -297,6 +297,26 @@ Lo primero que se ve al entrar: quién te espera, lo que pediste y tus pendiente
 
 El código está en `src/features/day/`, `server/modules/requests/`, `server/modules/tasks/` y `server/modules/reports/`. «No molestar» calla todos estos avisos.
 
+## Hablar con alguien
+
+Desde «Personas» (`/personas`), su perfil, su conversación o un pedido. Siempre se escribe para qué, y eso queda como pedido en su «Mi día» hasta que alguien diga que está resuelto. Lo que se puede hacer depende de dónde esté cada uno:
+
+| La otra persona | Qué se ofrece |
+| --- | --- |
+| En tu misma sala | Nada que elegir: enciende tu micrófono |
+| Disponible | Llamar; si estás en una sala, traerla a ella o hablar aparte, con un botón para volver después |
+| En una sala que puedes ver | Entrar a su sala |
+| En una sala privada de otro equipo | Tocar la puerta |
+| En otra llamada, o tú en una | En 15 min o dejar aviso |
+| En concentración | Dejar aviso. Un bloqueo puede sonar una vez |
+| En «No molestar», ausente o sin conexión | Dejar aviso |
+
+- Suena 30 segundos. Quien recibe la llamada puede hablar, dejarlo para dentro de 15 minutos, responder por escrito o ignorarla. Si ya está en otra llamada, el aviso es discreto.
+- Al pulsar una sala se ve quién está y de qué hablan, sin entrar. Si hay gente, se entra con el micrófono apagado.
+- **Puerta de una sala privada:** el nombre de la sala no se dice; solo que esa persona está «en una sala privada». Todos los que están dentro ven quién toca y el motivo, y cualquiera puede abrir. Quien entra así solo oye y habla: no ve el chat, la pizarra ni lo transcrito antes, y no puede traer a nadie. Si se está transcribiendo, lo ve y su voz también se anota. Su permiso vive en memoria y termina 30 segundos después de salir, o al reiniciar el servidor. Lo comprueba `test/api/talk.test.ts`.
+
+El código está en `server/modules/talk/`, `src/features/talk/`, `src/store/talk.ts` (la llamada) y `src/store/where.ts` (dónde está cada uno). En el servidor, lo escrito pasa por `channelFor` y la llamada por `hears` o `enter`, que también dejan pasar a quien le abrieron.
+
 ## Comunicados y llamar a todos
 
 Al crear o editar un canal de texto se escribe para qué sirve, que sale bajo su nombre, y quién puede escribir en él:
@@ -315,7 +335,7 @@ Quien está dentro de una sala de voz puede ponerle un estado (`PUT /api/voice/:
 
 ## Avisos
 
-Las menciones, los mensajes privados, los pedidos, los comunicados y las llamadas a todos avisan también con useCord cerrado, mediante Web Push. Cada persona lo activa en cada dispositivo, con «Activar avisos» en la barra lateral o en «Mi cuenta» → «Avisos», donde además puede ocultar el texto del mensaje, enviarse una prueba o desactivarlos. Por defecto el texto se ve, también en la pantalla bloqueada. Las llamadas privadas solo avisan con la página abierta.
+Las menciones, los mensajes privados, los pedidos, los comunicados y las llamadas avisan también con useCord cerrado, mediante Web Push. Cada persona lo activa en cada dispositivo, con «Activar avisos» en la barra lateral o en «Mi cuenta» → «Avisos», donde además puede ocultar el texto del mensaje, enviarse una prueba o desactivarlos. Por defecto el texto se ve, también en la pantalla bloqueada. 
 
 - **Quién avisa:** si la página está a la vista, ella misma; si está oculta o cerrada, el servidor. Se decide por dispositivo: tener el portátil abierto no calla el teléfono.
 - **Dónde llegan:** Android; iPhone y iPad desde iOS 16.4, solo si se añade a la pantalla de inicio (hay que volver a iniciar sesión ahí); y en un ordenador, mientras el navegador siga en segundo plano. Hace falta HTTPS, salvo en `localhost`.

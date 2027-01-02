@@ -4,7 +4,7 @@ import type { Context } from './context.ts'
 import type { Server } from 'node:http'
 
 /** The WebSocket of each window: what it says and when it stops answering. Returns how to stop watching. */
-export function listen(server: Server, { userFrom, wss, clients, send, toBoard, openBoard, sendPresence, channelFor, callable }: Context) {
+export function listen(server: Server, { userFrom, wss, clients, send, toBoard, openBoard, sendPresence, channelFor, callable, hears }: Context) {
   server.on('upgrade', (req, socket, head) => {
     let sameOrigin = false
     try { sameOrigin = new URL(req.headers.origin ?? '').host === req.headers.host } catch { /* missing or malformed */ }
@@ -34,7 +34,7 @@ export function listen(server: Server, { userFrom, wss, clients, send, toBoard, 
           return
         }
         const { channelId } = event.data
-        const ok = channelId && callable(ws.userId, channelId)
+        const ok = channelId && (callable(ws.userId, channelId) ?? (hears(ws.userId, channelId)?.type === 'voice'))
         ws.voice = ok ? channelId : null
         ws.muted = !!ok && event.data.muted
         ws.deaf = !!ok && event.data.deaf

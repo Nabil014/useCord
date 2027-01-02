@@ -1,3 +1,4 @@
 export { Call } from './Call.tsx'
-export { IncomingCall } from './IncomingCall.tsx'
-export { CallAllDialog, CallAllRinging } from './CallAll.tsx'
+export { Ringing } from './Ringing.tsx'
+export { RoomView } from './RoomView.tsx'
+export { CallAllDialog } from './CallAll.tsx'

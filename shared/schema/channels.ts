@@ -55,5 +55,7 @@ export interface Channel {
   roles?: string[]
   /** Whether you can edit and moderate it. */
   manage?: boolean
+  /** You were let in to talk: you hear it, but its chat and its whiteboard aren't yours to see. */
+  guest?: boolean
 }
 export interface Unread { count: number; mentions: number }

@@ -67,7 +67,7 @@ await scenario(async (t) => {
   await snap(ana, 'grupo-nuevo')
   await newGroup.getByRole('button', { name: 'Crear grupo' }).click()
   await ana.getByRole('main').getByRole('heading', { name: 'Dina, Eloy' }).waitFor()
-  assert.equal(await ana.getByRole('button', { name: 'Llamar', exact: true }).count(), 0)
+  assert.equal(await ana.getByRole('button', { name: 'Hablar', exact: true }).count(), 0)
   await ana.getByLabel('Mensaje', { exact: true }).fill('Hola a los dos')
   await ana.getByRole('button', { name: 'Enviar', exact: true }).click()
   await dina.getByRole('button', { name: 'Ana, Eloy, 1 sin leer' }).click()

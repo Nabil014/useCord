@@ -8,11 +8,13 @@ import { AddPeopleDialog, GroupDialog, NewGroupDialog } from '../features/groups
 import { MemberCard, ProfileDialog, ProfileEditor } from '../features/profile/index.ts'
 import type { Push } from '../features/push/index.ts'
 import { ServerDialog } from '../features/server/index.ts'
+import { TalkDialog } from '../features/talk/index.ts'
 import { api } from '../lib/api.ts'
 import { teamsOf } from '../lib/teams.ts'
-import { addChannel, closeDialog, edit, messageTo, open, openGroup, putRequest, startCall } from '../store/actions.ts'
+import { addChannel, closeDialog, edit, messageTo, open, openGroup, putRequest } from '../store/actions.ts'
 import { themeNow, useLed, useOnline, useSelf } from '../store/selectors.ts'
 import { get, set, useApp, usePick, type Editing } from '../store/store.ts'
+import { talkTo } from '../store/talk.ts'
 
 const close = closeDialog
 
@@ -27,7 +29,7 @@ function Person({ id }: { id: string }) {
     room={room && { name: room.direct ? 'En llamada' : `En ${room.name}`, since: since[room.id],
       onJoin: room.direct || room.id === callId ? undefined : () => { close(); open(room) } }}
     onMessage={() => { set({ editing: null, menu: false }); messageTo(person) }}
-    onCall={() => { set({ editing: null, menu: false }); messageTo(person, startCall) }} onClose={close} />
+    onCall={() => talkTo(id)} onClose={close} />
 }
 
 /** Who is in a group, or its name. It closes by itself if you are taken out of it. */
@@ -64,6 +66,7 @@ export function Dialogs({ push, onSignedOut }: { push: Push; onSignedOut: () => 
     case 'style': return <ProfileEditor me={self} teams={teamsOf(self, roles, positions)} onClose={close} />
     case 'log': return <LogDialog onClose={close} />
     case 'ask': return <AskDialog people={members.filter((m) => m.id !== self.id)} to={editing.to} onSent={putRequest} onClose={close} />
+    case 'talk': { const person = members.find((m) => m.id === editing.to); return person ? <TalkDialog key={person.id} person={person} request={editing.request} onClose={close} /> : null }
     case 'task': return <TaskDialog task={editing.task} onClose={close} />
     case 'report': return <ReportDialog report={editing.report} did={didToday(get().tasks, get().requests, self.id)} onClose={close} />
     case 'call-all': return <CallAllDialog channel={editing.channel} onCalled={(room) => { addChannel(room); open(room) }} onClose={close} />

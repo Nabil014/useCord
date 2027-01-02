@@ -5,7 +5,7 @@ import type { BoardElement } from './board.ts'
 import type { Category, Channel } from './channels.ts'
 import { id, coordinate } from './common.ts'
 import type { Message } from './messages.ts'
-import type { HelpRequest, Task } from './requests.ts'
+import type { HelpRequest, TalkHow, Task } from './requests.ts'
 import type { Member, Role, Position, ServerProfile } from './team.ts'
 import type { BoardSound } from './voice.ts'
 
@@ -22,8 +22,9 @@ export const clientEvent = z.discriminatedUnion('t', [
   z.object({ t: z.literal('typing'), channelId: id, typing: z.boolean() }),
 ])
 export type ClientEvent = z.input<typeof clientEvent>
-/** `muted`, `deaf`, `cameras`, `topics` (each room's status) and `ages` (how long, in ms, each room has had people) only cover rooms you can see. */
-export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; cameras: string[]; topics: Record<string, string>; ages: Record<string, number>; transcribing: Record<string, Transcribing> }
+/** `muted`, `deaf`, `cameras`, `topics` (each room's status) and `ages` (how long, in ms, each room has had people) only cover rooms you can see.
+ * `busy` is who talks where you can't see: in a room, whose name isn't told, or in a private call. */
+export interface Presence { t: 'presence'; online: string[]; voice: Record<string, string>; muted: string[]; deaf: string[]; cameras: string[]; topics: Record<string, string>; ages: Record<string, number>; transcribing: Record<string, Transcribing>; busy: Record<string, 'room' | 'call'> }
 export type ServerEvent =
   | TranscriptEvent
   | SummaryEvent
@@ -48,7 +49,12 @@ export type ServerEvent =
   | { t: 'pointer'; channelId: string; key: string; userId: string; x: number; y: number; laser: boolean; down: boolean }
   | { t: 'pointer-gone'; channelId: string; key: string }
   /** `due`: you put it off, and it is time. */
-  | { t: 'request'; request: HelpRequest; due?: boolean }
+  /** `how`: they want to talk about it now, and for an invitation, where. */
+  | { t: 'request'; request: HelpRequest; due?: boolean; how?: TalkHow; channelId?: string }
+  /** Someone asks to be let in to the room you are in, and someone else answered. */
+  | { t: 'knock'; channelId: string; userId: string; name: string; text: string }
+  | { t: 'knock-over'; channelId: string; userId: string }
+  | { t: 'door'; channelId: string; open: boolean }
   | { t: 'task'; task: Task }
   | { t: 'task-deleted'; id: string }
   /** Someone has read a channel of announcements up to there. */

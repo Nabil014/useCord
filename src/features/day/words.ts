@@ -19,6 +19,7 @@ export function stateOf(r: HelpRequest, me: string) {
 /** What just happened with a request, when it is your turn. Nothing if there is nothing for you to do. */
 export function newsOf(r: HelpRequest, me: string) {
   if (r.to === me) return r.status !== 'waiting' ? '' : r.replies.length ? `${r.fromName} te volvió a escribir`
+    : r.later ? `${r.fromName} quiere hablar contigo en 15 min`
     : { review: `${r.fromName} te pide una revisión`, question: `${r.fromName} tiene una duda`, blocker: `${r.fromName} está bloqueado` }[r.kind]
   return { answered: `${r.toName} te respondió`, changes: `${r.toName} pide cambios`, approved: `${r.toName} lo aprobó`, waiting: '', reviewing: '', done: '' }[r.status]
 }

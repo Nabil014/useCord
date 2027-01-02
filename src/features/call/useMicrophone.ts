@@ -38,6 +38,7 @@ export function useMicrophone({ room, entry, joined, tried, act }: {
   }, 'el micrófono')
   // With push to talk the microphone is closed most of the time: that isn't being muted.
   const muted = deaf || (!ptt.enabled && (tried ? !me.isMicrophoneEnabled : entry.muted))
-  return { open: me.isMicrophoneEnabled, muted, deaf, toggle, toggleDeaf, ptt, changePtt, talk }
+  // Until `ready` it is still opening: a click would undo it.
+  return { ready: tried, open: me.isMicrophoneEnabled, muted, deaf, toggle, toggleDeaf, ptt, changePtt, talk }
 }
 export type Microphone = ReturnType<typeof useMicrophone>

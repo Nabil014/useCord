@@ -42,6 +42,10 @@ interface CallProps {
   onPeople: (people: Record<string, Live>) => void
   /** Your own microphone, sound and camera, for those outside the room. */
   entry: { muted: boolean; deaf: boolean }
+  /** When it changes, your microphone is turned on. */
+  speak: number
+  /** You were let in: you can talk, and little more. */
+  guest: boolean
   onMedia: (media: { muted: boolean; deaf: boolean; camera: boolean }) => void
   /** Who has their sound off. */
   deafened: string[]
@@ -58,7 +62,7 @@ interface CallProps {
   onTranscriptEnd: () => void
 }
 
-export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, user, subscribe, onPeople, entry, onMedia, deafened, moderate, rooms, onMessage, transcribing, nameOf, onTranscriptEnd }: CallProps) {
+export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, user, subscribe, onPeople, entry, speak, guest, onMedia, deafened, moderate, rooms, onMessage, transcribing, nameOf, onTranscriptEnd }: CallProps) {
   const showProfile = useContext(ShowProfile)
   const [error, setError] = useState('')
   const [dialog, setDialog] = useState<'devices' | 'people' | 'camera' | 'sound' | null>(null)
@@ -69,6 +73,8 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
   const me = room.localParticipant
   const { busy, act } = useAct(setError, redraw)
   const mic = useMicrophone({ room, entry, joined, tried, act })
+  const spoken = useRef(speak)
+  useEffect(() => { if (spoken.current !== speak && !mic.open) { spoken.current = speak; mic.toggle() } }, [speak])
   const camera = useCamera({ room, act, redraw, onPreview: () => setDialog('camera') })
   const screen = useScreenShare({ room, channelId, act })
   const played = useSoundboard({ channelId, userId: user.id, deaf: mic.deaf, subscribe })
@@ -230,7 +236,7 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
         {visible && <>
           <MediaButtons place="call" camera={camera} screen={screen} busy={busy} />
           {moreButtons('call')}
-          {transcription.canStart && <Button className="h-12 rounded-xl px-4 text-sm" title="Pasar a texto lo que se hable" disabled={state !== ConnectionState.Connected} onClick={transcription.start}><Icon name="transcript" size={22} />Transcribir</Button>}
+          {transcription.canStart && !guest && <Button className="h-12 rounded-xl px-4 text-sm" title="Pasar a texto lo que se hable" disabled={state !== ConnectionState.Connected} onClick={transcription.start}><Icon name="transcript" size={22} />Transcribir</Button>}
         </>}
         <CallButton place={visible ? 'call' : 'bar'} icon="hang" tone="danger" label="Salir" className={visible ? 'w-17 max-md:w-13' : undefined} onClick={() => onLeave()} />
       </div>

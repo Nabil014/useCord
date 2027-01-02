@@ -5,7 +5,7 @@ import { didToday, isReportTime } from './report.ts'
 
 const now = +new Date(2027, 0, 4, 18), yesterday = now - 86_400_000
 const task = (text: string, done: number | null): Task => ({ id: text, userId: 'a', text, due: null, created: 0, done, by: null, byName: null })
-const ask = (r: Partial<HelpRequest>): HelpRequest => ({ id: '1', kind: 'review', from: 'b', fromName: 'Beto', to: 'a', toName: 'Ana', text: 'El\nmenú', link: null, status: 'done', created: now, updated: now, later: null, replies: [], ...r })
+const ask = (r: Partial<HelpRequest>): HelpRequest => ({ id: '1', kind: 'review', from: 'b', fromName: 'Beto', to: 'a', toName: 'Ana', text: 'El\nmenú', link: null, status: 'done', created: now, updated: now, later: null, called: null, replies: [], ...r })
 
 test('el reporte se arma con lo de hoy', () => {
   assert.deepEqual(didToday([task('Demo', now), task('Ayer', yesterday), task('Falta', null)], [

@@ -205,6 +205,7 @@ Cada integración se conecta y desconecta en «Integraciones». La app funciona 
 | Votaciones | Pendiente (issue #36) |
 | Canales de texto, mensajes privados y `@todos` | Ya existen |
 | Comunicados con «Enterado» y llamar a todos | Ya existen |
+| Personas, hablar con motivo, asomarse a una sala y tocar la puerta | Ya existen. Una sala privada de otro equipo no sale en la lista: se llega a ella por la persona |
 | Resumen, tablero, ficha, pendientes y «Qué me perdí» | Por construir. Hay un primer resumen en la rama del issue #60 |
 | Notas, decisiones, plantillas, temporizador y emojis flotantes | Por construir |
 | Mi día, pedidos, pendientes, reporte del día, concentración y vista de equipo | Ya existen |

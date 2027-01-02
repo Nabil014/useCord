@@ -138,7 +138,7 @@ export function createTranscripts(deps: Deps) {
   // Ones that were closing when the server stopped.
   for (const { id } of all<{ id: string }>('SELECT id FROM transcripts WHERE ended IS NOT NULL')) closing.set(id, setTimeout(() => publish(id), graceMs))
 
-  function routes(api: Router, json: RequestHandler, room: (userId: string, id: string) => string) {
+  function routes(api: Router, json: RequestHandler, room: (userId: string, id: string) => string, enter: typeof room) {
     const available = () => Object.keys(TINYASR_FILES).every((f) => existsSync(join(engineDir, f)))
     api.get('/transcription', (_req, res) => { res.json({ available: available() }) })
 
@@ -181,7 +181,7 @@ export function createTranscripts(deps: Deps) {
 
     api.post('/voice/:id/transcript/:transcript/lines', json, (req, res) => {
       const { id, transcript } = parse(transcriptParams, req.params)
-      const channel = room(req.user.id, id)
+      const channel = enter(req.user.id, id) // Who was let in is written down too, and is told so.
       const { text, ago } = parse(transcriptLine, req.body)
       const t = one<Row>('SELECT * FROM transcripts WHERE id = ? AND channel_id = ?', transcript, channel)
       need(t, 404, 'Esa transcripción ya terminó.')

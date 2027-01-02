@@ -4,13 +4,14 @@ import { useLocation } from 'wouter'
 import { toast } from 'sonner'
 import type { TeamDay } from '../../shared/schema.ts'
 import { isReportTime } from '../features/day/index.ts'
-import { clearNotices, notify } from '../features/push/index.ts'
+import { clearNotices, isSubscribed, notify } from '../features/push/index.ts'
 import { api } from '../lib/api.ts'
 import { dayOf } from '../lib/dates.ts'
 import { narrow } from '../lib/screen.ts'
 import { edit, goTo, visit } from '../store/actions.ts'
 import { addressOf, isQuiet, readingOf, ringingOf, waitingOf } from '../store/selectors.ts'
 import { get, set, useApp } from '../store/store.ts'
+import { followTalk } from '../store/talk.ts'
 
 /** Clicking a notice opens its chat in the tab that is already open. */
 function useNoticeClicks() {
@@ -66,7 +67,7 @@ function useRinging() {
     set((s) => ({ ignored: s.ignored.filter((id) => s.channels.some((c) => c.id === id && presence.voice[c.peer!] === id)) }))
   }, [presence])
   useEffect(() => {
-    if (!ringing || isQuiet(get()) || !document.hidden) return
+    if (!ringing || isQuiet(get()) || !document.hidden || isSubscribed()) return // If it can, the server sends it.
     return notify(get().account.id, `${ringing.name} te está llamando`, '', 'call' + ringing.id, ringing.id, () => {})
   }, [ringing?.id])
 }
@@ -106,6 +107,7 @@ export function useAppEffects() {
   useRinging()
   useEscape()
   useReportReminder()
+  useEffect(followTalk, [])
   const preparing = useApp((s) => s.preparing)
   useEffect(() => {
     if (!preparing) return

@@ -30,6 +30,7 @@ await scenario(async (t) => {
     await ana.getByRole('button', { name: 'Gestionar a Beto' }).click({ force: true })
     await ana.getByRole('dialog').getByLabel('Desarrollo', { exact: true }).setChecked(on)
     await ana.getByRole('button', { name: 'Guardar' }).click()
+    await ana.getByRole('dialog').waitFor({ state: 'detached' }) // The next click would be lost under it.
   }
   await access(true)
   await beto.getByRole('button', { name: /env \(privado\)/ }).first().click()

@@ -73,7 +73,9 @@ await scenario(async (t) => {
   await mobile.setViewportSize({ width: 390, height: 844 })
   await mobile.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }).tap()
   await mobile.getByRole('button', { name: /Sala principal/ }).first().tap()
-  await mobile.getByRole('main').getByRole('button', { name: 'Silenciar' }).waitFor()
+  await check('sala')
+  await mobile.getByRole('main').getByRole('button', { name: 'Entrar', exact: true }).tap()
+  await mobile.getByRole('main').getByRole('button', { name: 'Activar micro' }).or(mobile.getByRole('main').getByRole('button', { name: 'Silenciar' })).waitFor()
   await check('llamada')
   await mobile.getByRole('main').getByRole('button', { name: 'Sonidos', exact: true }).tap()
   await check('sonidos')
@@ -117,9 +119,9 @@ await scenario(async (t) => {
   await inRoom(ana, 2)
   await whole()
   assert.equal(await theirs.getByRole('button', { name: 'Unirse' }).count(), 0) // Already there.
-  await theirs.getByRole('button', { name: 'Llamar' }).click()
-  await ana.getByRole('main').getByRole('heading', { name: 'Beto' }).first().waitFor()
-  await inRoom(ana, 1)
+  await theirs.getByRole('button', { name: 'Hablar' }).click() // Together already: it turns the microphone on.
+  await ana.getByText('Estás en la misma sala que').waitFor()
+  await ana.getByRole('main').getByRole('button', { name: 'Silenciar' }).waitFor()
   await hang(ana)
   await mobile.getByRole('main').getByRole('button', { name: 'Salir', exact: true }).tap()
   await check('chat-320')

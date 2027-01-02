@@ -114,7 +114,7 @@ export function MemberCard({ member: m, online, room, teams, onMessage, onCall, 
         </section>}
         <div className="flex flex-wrap gap-2">
           <Button look="primary" className="flex-auto px-3.5" onClick={onMessage}>Enviar mensaje</Button>
-          {full ? <Button className="flex-auto px-3.5" onClick={onCall}><Icon name="phone" size={18} />Llamar</Button>
+          {full ? <Button className="flex-auto px-3.5" onClick={onCall}><Icon name="phone" size={18} />Hablar</Button>
             : <Button className="flex-auto px-3.5" onClick={() => { shut.current!.focus(); setFull(true) }}>Ver perfil completo</Button>}
         </div>
       </div>

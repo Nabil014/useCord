@@ -29,6 +29,7 @@ import { serverRoutes } from './modules/server/routes.ts'
 import { reportRoutes } from './modules/reports/routes.ts'
 import { requestRoutes, startReminders } from './modules/requests/routes.ts'
 import { soundboardRoutes } from './modules/soundboard/routes.ts'
+import { talkRoutes } from './modules/talk/routes.ts'
 import { taskRoutes } from './modules/tasks/routes.ts'
 import { positionRoutes } from './modules/teams/positions.ts'
 import { teamRoutes } from './modules/teams/routes.ts'
@@ -39,7 +40,7 @@ export type { Options } from './core/options.ts'
 
 export async function createApp(options: Options) {
   const ctx = await createContext(options)
-  const { db, push, clients, room, transcripts, userFrom } = ctx
+  const { db, push, clients, room, enter, transcripts, userFrom } = ctx
   const firstInvite = seed(db)
 
   const app = express()
@@ -67,9 +68,9 @@ export async function createApp(options: Options) {
   for (const routes of [
     accountRoutes, appearanceRoutes, twoFactorRoutes, pushRoutes, serverRoutes, adminRoutes, memberRoutes, teamRoutes, positionRoutes,
     channelRoutes, categoryRoutes, personalRoutes, messageRoutes, announcementRoutes, conversationRoutes, fileRoutes,
-    requestRoutes, taskRoutes, reportRoutes, boardRoutes, soundboardRoutes, voiceRoutes, moderationRoutes,
+    requestRoutes, talkRoutes, taskRoutes, reportRoutes, boardRoutes, soundboardRoutes, voiceRoutes, moderationRoutes,
   ]) routes(api, ctx)
-  transcripts.routes(api, json, (userId, id) => room(userId, id).id)
+  transcripts.routes(api, json, (userId, id) => room(userId, id).id, (userId, id) => enter(userId, id).id)
   api.use((_req, _res, next) => next(new HttpError(404, 'No existe.')))
 
   app.use(TINYASR_PATH, express.static(ctx.transcriptionDir, { index: false }), (_req, res) => { res.sendStatus(404) })

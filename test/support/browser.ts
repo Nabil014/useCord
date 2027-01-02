@@ -67,9 +67,14 @@ export async function start(args: string[] = [], options: Partial<Options> = {})
     const me = await (await page.request.get(base + '/api/me')).json()
     return (me.channels as { id: string; type: string }[]).find((c) => c.type === 'voice')!.id
   }
+  /** In the room, with the microphone on: if there is someone in it, it starts off. */
   const join_ = async (page: Page) => {
     await page.getByRole('button', { name: /Sala principal/ }).first().click()
-    await page.getByRole('main').getByRole('button', { name: 'Silenciar' }).waitFor()
+    await page.getByRole('main').getByRole('button', { name: 'Entrar', exact: true }).click()
+    const main = page.getByRole('main'), on = main.getByRole('button', { name: 'Silenciar', exact: true }), off = main.getByRole('button', { name: 'Activar micro', exact: true })
+    await on.or(off).and(page.locator(':enabled')).waitFor()
+    if (await off.isVisible()) await off.click()
+    await on.waitFor()
   }
   const dump = async () => {
     for (const p of pages) console.log('--- pantalla:', (await p.locator('main').innerText().catch(() => '')).slice(0, 600))

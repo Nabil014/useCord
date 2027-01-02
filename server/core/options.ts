@@ -12,6 +12,8 @@ export interface Options {
   /** How often rooms are checked, and how long a temporary one may stay empty. */
   sweepMs?: number
   temporaryGraceMs?: number
+  /** How long who was let in to a private room may be out of it before the door closes. */
+  guestGraceMs?: number
   /** How long each person waits between two sounds of the soundboard. */
   soundGapMs?: number
   /** Who the push services can write to about this server: an https: or mailto: address. */

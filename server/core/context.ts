@@ -48,7 +48,7 @@ export async function createContext(options: Options) {
   const files = createFiles(db, filesDir)
   const channels = createChannels({ db, realtime, rooms, removeFile: files.removeFile })
 
-  const { channelFor } = access
+  const { channelFor, hears } = access
   const { clients, send } = realtime
   const transcripts: ReturnType<typeof createTranscripts> = createTranscripts({
     db, filesDir, engineDir: transcriptionDir, graceMs: transcriptGraceMs,
@@ -57,7 +57,7 @@ export async function createContext(options: Options) {
     changed: () => realtime.sendPresence(),
     announce: (id) => { announcer.announce(id) },
     tell: (channelId, event) => {
-      for (const ws of clients()) if (ws.voice === channelId && channelFor(ws.userId, channelId)) send(ws, event)
+      for (const ws of clients()) if (ws.voice === channelId && hears(ws.userId, channelId)) send(ws, event)
     },
     broadcast: realtime.broadcast,
     fileChannel: (userId, fileId) => {

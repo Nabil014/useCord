@@ -9,7 +9,7 @@ const SCREEN_SOURCES = [TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO
 const permission = (sources: TrackSource[]) => ({ canSubscribe: true, canPublish: true, canPublishData: false, canPublishSources: sources })
 
 export function voiceRoutes(api: Router, ctx: Context) {
-  const { livekit, rooms, topics, inRoom, sendPresence, room, participants } = ctx
+  const { livekit, rooms, topics, inRoom, sendPresence, room, enter, participants } = ctx
 
   api.put('/voice/:id/status', json, (req, res) => {
     const channel = room(req.user.id, parse(input.byId, req.params).id)
@@ -31,7 +31,7 @@ export function voiceRoutes(api: Router, ctx: Context) {
   }
 
   api.post('/voice/:id/token', async (req, res) => {
-    const channel = room(req.user.id, parse(input.byId, req.params).id)
+    const channel = enter(req.user.id, parse(input.byId, req.params).id)
     const inside = await participants(channel.id)
     need(inside.length < channel.maxPeople || inside.some((p) => p.identity === req.user.id), 409, 'La sala está llena.')
     const token = new AccessToken(livekit.key, livekit.secret, { identity: req.user.id, name: req.user.name, ttl: '1m' })
@@ -40,7 +40,7 @@ export function voiceRoutes(api: Router, ctx: Context) {
     res.json({ url: livekit.url, token: await token.toJwt() })
   })
   api.post('/voice/:id/screen', async (req, res) => {
-    const channel = room(req.user.id, parse(input.byId, req.params).id)
+    const channel = enter(req.user.id, parse(input.byId, req.params).id)
     await inTurn(async () => {
       const inside = await participants(channel.id)
       need(inside.some((p) => p.identity === req.user.id), 409, 'Primero entra en la sala.')
@@ -52,7 +52,7 @@ export function voiceRoutes(api: Router, ctx: Context) {
     res.json({ ok: true })
   })
   api.delete('/voice/:id/screen', async (req, res) => {
-    const channel = room(req.user.id, parse(input.byId, req.params).id)
+    const channel = enter(req.user.id, parse(input.byId, req.params).id)
     await rooms.updateParticipant(channel.id, req.user.id, { permission: permission(BASE_SOURCES) }).catch(() => {}) // Already gone.
     res.json({ ok: true })
   })

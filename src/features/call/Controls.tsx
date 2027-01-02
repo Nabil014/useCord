@@ -37,7 +37,7 @@ export function VoiceButtons({ mic, busy, place }: { mic: Microphone; busy: bool
     {ptt.enabled
       ? <CallButton place={place} icon={open ? 'mic' : 'micOff'} tone={open ? 'on' : 'off'} label={`Mantén para hablar (${keyName(ptt.key)})`} aria-pressed={open} disabled={deaf}
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); talk(true) }} onPointerUp={() => talk(false)} onPointerCancel={() => talk(false)} />
-      : <CallButton place={place} icon={open ? 'mic' : 'micOff'} tone={open ? undefined : 'off'} label={open ? 'Silenciar' : 'Activar micro'} disabled={busy} onClick={mic.toggle} />}
+      : <CallButton place={place} icon={open ? 'mic' : 'micOff'} tone={open ? undefined : 'off'} label={open ? 'Silenciar' : 'Activar micro'} disabled={busy || !mic.ready} onClick={mic.toggle} />}
     <CallButton place={place} icon={deaf ? 'deaf' : 'headphones'} tone={deaf ? 'off' : undefined} label={deaf ? 'Dejar de ensordecer' : 'Ensordecer'} disabled={busy} onClick={mic.toggleDeaf} />
   </>
 }

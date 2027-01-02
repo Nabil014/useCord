@@ -1,17 +1,17 @@
 // The app once you are in: the left side, what you are looking at, the people, and what opens over them.
 import { useMemo } from 'react'
-import { CallAllRinging, IncomingCall } from '../features/call/index.ts'
 import { typingText, useTypists } from '../features/chat/index.ts'
 import { usePush } from '../features/push/index.ts'
 import { Search } from '../features/search/index.ts'
+import { Rings } from '../features/talk/index.ts'
 import { useTheme } from '../features/server/index.ts'
 import { PeoplePanel } from '../layout/PeoplePanel.tsx'
 import { DirectList } from '../layout/DirectList.tsx'
 import { SidePanel } from '../layout/SidePanel.tsx'
 import { Toasts } from '../ui/Toasts.tsx'
 import { assignPeople, ShowProfile } from '../lib/people.ts'
-import { dropCall, edit, jumpTo, open, startCall } from '../store/actions.ts'
-import { channelOf, isDay, isQuiet, readingOf, ringingOf, themeNow } from '../store/selectors.ts'
+import { edit, jumpTo } from '../store/actions.ts'
+import { channelOf, isDay, readingOf, themeNow } from '../store/selectors.ts'
 import { get, set, useApp, usePick } from '../store/store.ts'
 import { subscribe, useConnection } from './connection.ts'
 import { Content } from './Content.tsx'
@@ -21,7 +21,7 @@ import { useAppEffects } from './effects.ts'
 const showProfile = (id: string) => edit(id === get().account.id ? { kind: 'profile' } : { kind: 'person', id })
 
 export function Home({ onSignedOut }: { onSignedOut: () => void }) {
-  const { account, members, channels, people, searching, view, calls } = usePick('account', 'members', 'channels', 'people', 'searching', 'view', 'calls')
+  const { account, members, channels, people, searching, view } = usePick('account', 'members', 'channels', 'people', 'searching', 'view')
   // Before anything is drawn. Everything below is drawn again with it when a photo or a name changes.
   useMemo(() => assignPeople(members), [members])
   useTheme(useApp(themeNow))
@@ -30,7 +30,6 @@ export function Home({ onSignedOut }: { onSignedOut: () => void }) {
   const push = usePush(account.id)
   const day = useApp(isDay)
   const kind = useApp(channelOf)?.type ?? 'text', reading = useApp(readingOf)
-  const ringing = useApp(ringingOf), quiet = useApp(isQuiet)
 
   const typists = useTypists(subscribe)
   // What the side panel says about the chats that aren't on screen; the open one says it over its own box.
@@ -50,9 +49,7 @@ export function Home({ onSignedOut }: { onSignedOut: () => void }) {
           <Content typists={typists} />
           {!day && people[kind] && <PeoplePanel />}
         </div>
-        {ringing && <IncomingCall silent={quiet} from={ringing} onAnswer={() => startCall(ringing)} onIgnore={() => set((s) => ({ ignored: [...s.ignored, ringing.id] }))} />}
-        {!ringing && calls[0] && <CallAllRinging key={calls[0].message.id} {...calls[0]} onIgnore={() => dropCall(calls[0]!.message.id)}
-          onJoin={() => { const { message } = calls[0]!, room = channels.find((c) => c.id === message.callId); dropCall(message.id); if (room) open(room) }} />}
+        <Rings />
         {searching && <Search channels={channels} onClose={() => set({ searching: false })} onPick={(m) => jumpTo(m.channelId, m.id)} />}
         <Dialogs push={push} onSignedOut={onSignedOut} />
       </div>

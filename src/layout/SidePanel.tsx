@@ -4,7 +4,7 @@ import { ChannelList } from '../features/channels/index.ts'
 import type { Push } from '../features/push/index.ts'
 import { ServerBanner } from '../features/server/index.ts'
 import { api } from '../lib/api.ts'
-import { attempt, edit, open, showChat, toggleMute } from '../store/actions.ts'
+import { attempt, edit, look, showChat, toggleMute } from '../store/actions.ts'
 import { channelOf, themeNow, useLed, useSelf } from '../store/selectors.ts'
 import { set, useApp, usePick } from '../store/store.ts'
 import { cn } from '../ui/cn.ts'
@@ -38,7 +38,7 @@ export function SidePanel({ writing, push }: { writing: Record<string, string>; 
         <ChannelList categories={categories} channels={channels.filter((c) => !c.direct)} admin={!!self.admin} leader={!!led.length} current={current} callId={callId}
           unread={unread} writing={writing} silenced={muted} onMute={toggleMute} inside={(id) => members.filter((m) => presence.voice[m.id] === id)}
           live={talking} muted={presence.muted} deaf={presence.deaf} cameras={presence.cameras} topics={presence.topics} since={since}
-          onTopic={(channel) => edit({ kind: 'topic', channel })} onOpen={open} onChat={showChat}
+          onTopic={(channel) => edit({ kind: 'topic', channel })} onOpen={look} onChat={showChat}
           onLayout={(layout) => attempt(() => api('/layout', { method: 'PUT', body: layout }))}
           onEdit={(channel) => edit({ kind: 'channel', channel, categoryId: channel.categoryId })}
           onAdd={(type, categoryId) => edit({ kind: 'channel', categoryId, type })}

@@ -2,15 +2,18 @@
 // The data comes from the server; `actions.ts` changes the rest. Components read only what they need.
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
-import type { Category, Channel, HelpRequest, Me, Member, Message, Position, ServerEvent, Presence, Report, Role, ServerProfile, Task, Theme, Unread } from '../../shared/schema.ts'
+import type { Category, Channel, HelpRequest, Me, Member, Message, Position, Presence, Report, Role, ServerProfile, TalkHow, Task, Theme, Unread } from '../../shared/schema.ts'
 import type { Live } from '../lib/events.ts'
-import { channelIn, MESSAGES, TEAM } from '../lib/address.ts'
+import { channelIn, MESSAGES, PEOPLE, TEAM } from '../lib/address.ts'
 import { narrow } from '../lib/screen.ts'
 
-/** What the page is about: your day, how the team's is going, its channels and rooms, or your private messages. */
-export type View = 'day' | 'crew' | 'team' | 'direct'
+/** What the page is about: your day, how the team's is going, who can talk, its channels and rooms, or your private messages. */
+export type View = 'day' | 'crew' | 'people' | 'team' | 'direct'
 
-export type CallAll = Omit<Extract<ServerEvent, { t: 'call-all' }>, 't'>
+/** Something that rings besides a private call. `room` is where it would take you, and `place` its name. */
+export interface Ring { id: string; kind: 'all' | 'invite' | 'knock'; from: { id: string; name: string }; reason: string; room: string; place: string; urgent?: boolean; request?: string }
+/** What you went to talk about, with whom and where. `met`: they were there too. `back`: the room you left for it. */
+export interface Talk { request: string; to: string; name: string; how: TalkHow; room: string | null; met: boolean; back: string | null }
 
 /** The dialog that is open. */
 export type Editing =
@@ -29,6 +32,7 @@ export type Editing =
   | { kind: 'log' }
   | { kind: 'call-all'; channel: Channel }
   | { kind: 'ask'; to?: string }
+  | { kind: 'talk'; to: string; request: HelpRequest | undefined }
   | { kind: 'task'; task?: Task }
   | { kind: 'report'; report?: Report | undefined }
   | { kind: 'member'; member: Member }
@@ -50,8 +54,9 @@ export interface AppState {
   tasks: Task[]
   /** Announcements you haven't confirmed. */
   announcements: Message[]
-  /** Calls to everyone that are ringing for you, the first one on screen. */
-  calls: CallAll[]
+  /** What rings for you, the first one on screen. */
+  rings: Ring[]
+  talk: Talk | null
   presence: Omit<Presence, 't'>
   /** When each room got its first person, on this computer's clock. */
   since: Record<string, number>
@@ -76,6 +81,10 @@ export interface AppState {
   callId: string | null
   /** How you will enter the next call. */
   entry: { muted: boolean; deaf: boolean }
+  /** You came into a room with people: your microphone starts off. */
+  hush: boolean
+  /** Goes up each time you want to be heard: it turns your microphone on. */
+  speak: number
   /** Your microphone, sound and camera in that call, for everyone's channel list. */
   media: { muted: boolean; deaf: boolean; camera: boolean }
   /** What your call knows about each person in it. */
@@ -106,10 +115,10 @@ const fresh = (me: Me): AppState => {
   newcomer: { ...me.user, roles: [], positions: {}, status: '', availability: 'available', focus: null, avatar: 0, banner: 0, color: null, accent: null, lettering: 'normal', frame: 'none' },
   maxUpload: me.maxUpload,
   trial: undefined,
-  presence: { online: [], voice: {}, muted: [], deaf: [], cameras: [], topics: {}, ages: {}, transcribing: {} },
+  presence: { online: [], voice: {}, muted: [], deaf: [], cameras: [], topics: {}, ages: {}, transcribing: {}, busy: {} },
   since: {},
   connected: false,
-  view: first?.direct || (!first && location.pathname === MESSAGES) ? 'direct' : first ? 'team' : location.pathname === TEAM ? 'crew' : 'day',
+  view: first?.direct || (!first && location.pathname === MESSAGES) ? 'direct' : first ? 'team' : location.pathname === TEAM ? 'crew' : location.pathname === PEOPLE ? 'people' : 'day',
   current: first?.id ?? me.channels.find((c) => c.type === 'text' && !c.direct)?.id,
   focus: null,
   roomChat: first?.id ?? null,
@@ -122,12 +131,15 @@ const fresh = (me: Me): AppState => {
   invite: null,
   callId: null,
   entry: { muted: false, deaf: false },
+  hush: false,
+  speak: 0,
   media: { muted: false, deaf: false, camera: false },
   talking: {},
   panelSlot: null, voiceSlot: null,
   preparing: null,
   ignored: [],
-  calls: [],
+  rings: [],
+  talk: null,
   }
 }
 

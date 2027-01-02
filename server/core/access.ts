@@ -13,6 +13,14 @@ export function createAccess({ one, all }: Db) {
   const CHANNEL = `SELECT c.id, c.name, c.type, c.category_id categoryId, c.private, c.temporary,
     c.max_people maxPeople, c.max_screens maxScreens, c.direct, c.grouped, c.purpose, c.mode FROM channels c`
   const channelFor = (userId: string, id: string) => one<Channel>(`${CHANNEL} WHERE c.id = ? AND ${SEES}`, id, userId)
+  /** Who was let in to a private room to talk, and when they were last there. It isn't written down: it ends when they leave. */
+  const guests = new Map<string, Map<string, number>>()
+  const letIn = (userId: string, id: string) => { guests.set(id, (guests.get(id) ?? new Map<string, number>()).set(userId, Date.now())) }
+  const guestIn = (userId: string, id: string) => guests.get(id)?.has(userId)
+    ? one<Channel>(`${CHANNEL} WHERE c.id = ? AND c.type = 'voice' AND EXISTS (SELECT 1 FROM users WHERE id = ? AND disabled = 0)`, id, userId) : undefined
+  /** For the call itself: who is there, hearing and talking. Anything written goes through `channelFor`. */
+  const hears = (userId: string, id: string) => channelFor(userId, id) ?? guestIn(userId, id)
+  const isPrivateCall = (id: string) => !!one('SELECT 1 FROM channels WHERE id = ? AND direct = 1', id)
   function visible(userId: string, id: string, type?: Channel['type']) {
     const channel = channelFor(userId, id)
     need(channel && (!type || channel.type === type), 404, 'Ese canal ya no existe.') // Same answer as a missing one.
@@ -36,6 +44,10 @@ export function createAccess({ one, all }: Db) {
     const led = teamsLedBy(userId)
     for (const c of list) if (canManage(userId, c, led)) Object.assign(c, { manage: true, roles: teamsOf(c.id) })
     for (const c of list) if (c.direct) asSeen(c, userId)
+    for (const id of guests.keys()) {
+      const c = list.some((x) => x.id === id) ? undefined : guestIn(userId, id)
+      if (c) list.push({ ...c, categoryId: null, purpose: '', guest: true })
+    }
     return list
   }
   const peerOf = (channelId: string, userId: string) => one<{ peer: string; name: string }>(
@@ -64,6 +76,6 @@ export function createAccess({ one, all }: Db) {
     return { channels, categories }
   }
 
-  return { SEES, channelFor, visible, isAdmin, teamsLedBy, teamsOf, canManage, channelsFor, groupPeople, asSeen, layoutFor }
+  return { SEES, guests, letIn, hears, isPrivateCall, channelFor, visible, isAdmin, teamsLedBy, teamsOf, canManage, channelsFor, groupPeople, asSeen, layoutFor }
 }
 export type Access = ReturnType<typeof createAccess>

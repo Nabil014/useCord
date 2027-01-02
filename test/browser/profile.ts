@@ -171,7 +171,7 @@ await scenario(async (t) => {
   if (shots) await ana.screenshot({ path: join(shots, 'perfil-ajeno.png') })
   assert.deepEqual(await problems(ana), [])
   await other.getByRole('button', { name: 'Ver perfil completo' }).click()
-  await other.getByRole('button', { name: 'Llamar' }).waitFor()
+  await other.getByRole('button', { name: 'Hablar' }).waitFor()
   await other.locator('.lettered.gothic').waitFor()
   assert.deepEqual(await problems(ana), [])
   if (shots) await ana.screenshot({ path: join(shots, 'perfil-completo.png') })

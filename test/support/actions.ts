@@ -103,3 +103,15 @@ export async function reviewed(page: Page, name: string) {
   await page.setViewportSize(size)
   assert.deepEqual(bad, [])
 }
+
+/** «Personas», and wanting to talk to someone from it. */
+export const people = (p: Page) => p.getByRole('navigation', { name: 'Canales' }).getByRole('button', { name: 'Personas', exact: true }).click()
+export const talk = async (p: Page, name: string, why: string, way?: string) => {
+  await people(p)
+  await p.getByRole('main').getByRole('button', { name: new RegExp(`^(Hablar con|Dejar aviso a) ${name}$`) }).click()
+  const dialog = p.getByRole('dialog', { name: `Hablar con ${name}` })
+  await dialog.getByLabel('¿Para qué?').fill(why)
+  if (way) await dialog.getByRole('button', { name: way, exact: true }).first().click()
+  return dialog
+}
+export const mic = (p: Page, name: 'Silenciar' | 'Activar micro') => p.getByRole('main').getByRole('button', { name, exact: true }).waitFor()

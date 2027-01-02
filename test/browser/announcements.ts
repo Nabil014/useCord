@@ -59,7 +59,7 @@ await scenario(async (t) => {
   await caro.getByRole('log').getByText(/Llamada en marcha/).waitFor() // It waits in the channel.
   await reviewed(caro, 'unirme')
   await ring(beto).getByRole('button', { name: 'Unirme' }).click()
-  await beto.getByRole('main').getByRole('button', { name: 'Silenciar' }).waitFor()
+  await beto.getByRole('main').getByRole('button', { name: 'Activar micro' }).waitFor() // There were people: off.
   await caro.getByRole('log').getByText('Llamada en marcha · 2 personas').waitFor()
   await hang(ana)
   await hang(beto)

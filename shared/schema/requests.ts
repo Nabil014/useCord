@@ -17,7 +17,16 @@ const link = z.url({ protocol: /^https?$/, error: 'El enlace debe empezar por ht
 export const newRequest = z.object({
   kind: z.enum(Object.keys(REQUEST_KINDS) as RequestKind[], 'Tipo de pedido no válido.'),
   to: id, text: words, link: link.nullable().default(null),
+  /** To talk about it in 15 minutes: both are reminded. */
+  later: z.boolean().default(false),
 })
+/** Ringing, bringing them to your room, going to theirs, or asking to be let in. About a `request` that exists, or a new one with `text`. */
+export const talk = z.object({
+  how: z.enum(['call', 'invite', 'join', 'knock'], 'Acción no válida.'), to: id, request: id.optional(),
+  kind: z.enum(['question', 'blocker'], 'Tipo de pedido no válido.').default('question'), text: words.optional(),
+})
+export type TalkHow = z.infer<typeof talk>['how']
+export const door = z.object({ user: id, open: z.boolean() })
 /** `reply` passes the turn to the other one. Only the one asked can review or put it off. */
 export const requestAction = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reply'), text: words }),
@@ -35,6 +44,8 @@ export interface HelpRequest {
   created: number; updated: number
   /** When both agreed to look at it, if they put it off. */
   later: number | null
+  /** The last time someone tried to talk about it. */
+  called: number | null
   replies: { userId: string; text: string; created: number }[]
 }
 /** Who has to do something now. */

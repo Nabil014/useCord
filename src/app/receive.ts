@@ -1,13 +1,14 @@
 // What each event from the server changes in the shared state.
-import type { ServerEvent } from '../../shared/schema.ts'
+import type { HelpRequest, ServerEvent, TalkHow } from '../../shared/schema.ts'
 import { toast } from 'sonner'
 import { newsOf } from '../features/day/index.ts'
 import { isSubscribed, notify } from '../features/push/index.ts'
 import { summarize, summaryChanged, support } from '../features/transcription/index.ts'
 import { play } from '../lib/sounds.ts'
-import { dropAnnouncement, dropCall, dropTask, goTo, open, putAnnouncement, putRequest, putTask, setNotice, showDay, updateChannels } from '../store/actions.ts'
+import { addRing, dropAnnouncement, dropRing, dropTask, goTo, open, putAnnouncement, putRequest, putTask, setNotice, showDay, updateChannels } from '../store/actions.ts'
 import { isQuiet, readingOf, selfOf, waitingOf } from '../store/selectors.ts'
 import { get, set } from '../store/store.ts'
+import { answeredInstead } from '../store/talk.ts'
 
 type Arrived<T extends ServerEvent['t']> = Extract<ServerEvent, { t: T }>
 
@@ -29,9 +30,11 @@ function unseen({ message }: Arrived<'message'>) {
 }
 
 /** Something asked of you, or an answer: it stays in your day, and is told when it is your turn. */
-function requestChanged({ request, due }: Arrived<'request'>) {
+function requestChanged({ request, due, how, channelId }: Arrived<'request'>) {
   const s = get(), me = s.account.id, before = s.requests.find((r) => r.id === request.id)
   putRequest(request)
+  answeredInstead(request, before)
+  if (how && request.called !== before?.called) return wantsToTalk(request, how, channelId)
   const news = due ? `Han pasado los 15 minutos de ${request.from === me ? request.toName : request.fromName}` : before?.updated === request.updated ? '' : newsOf(request, me)
   // Only a blocker gets to who is concentrating.
   const urgent = request.kind === 'blocker' && request.to === me && selfOf(s).availability !== 'dnd'
@@ -41,6 +44,24 @@ function requestChanged({ request, due }: Arrived<'request'>) {
   if (document.hidden) return void notify(me, news, request.text.slice(0, 140), request.id, null, showDay)
   // In your day it is already on screen.
   if (s.view !== 'day') toast(news, { id: request.id, description: request.text.slice(0, 140), action: { label: 'Ver', onClick: showDay } })
+}
+
+/** Now: a private call rings when they enter the conversation, and at the door of your room everyone is told. */
+function wantsToTalk(request: HelpRequest, how: TalkHow, channelId: string | undefined) {
+  const s = get(), mine = request.from === s.account.id, from = mine ? { id: request.to, name: request.toName } : { id: request.from, name: request.fromName }
+  if (how === 'join') { play('message'); toast(`${from.name} entra a hablar contigo`, { description: request.text }) }
+  if (how !== 'invite' || isQuiet(s)) return
+  const room = s.channels.find((c) => c.id === channelId)
+  if (room) addRing({ id: request.id, kind: 'invite', from, reason: request.text, room: room.id, place: room.name, ...(!mine && { request: request.id }) })
+}
+
+/** What you knocked on was opened, or not. */
+function doorAnswered({ channelId, open: opened }: Arrived<'door'>) {
+  const { talk, channels } = get(), room = channels.find((c) => c.id === channelId)
+  if (!opened || !room) return void toast('Ahora no pueden abrir', { id: 'hablar', description: 'Tu pedido queda en su Mi día.' })
+  toast.dismiss('hablar')
+  open(room)
+  if (talk) set({ talk: { ...talk, room: room.id } })
 }
 
 /** Someone calls everyone. In another call it is only told; concentrating, only if it is urgent. */
@@ -53,8 +74,7 @@ function everyoneCalled({ message, channel, urgent }: Arrived<'call-all'>) {
     play('message')
     return void toast(title, { id: roomId, duration: 30_000, description: message.text, action: { label: 'Unirme', onClick: join } })
   }
-  set({ calls: [...s.calls, { message, channel, urgent }] })
-  setTimeout(() => dropCall(message.id), 30_000)
+  addRing({ id: 'call' + message.id, kind: 'all', from: { id: message.userId, name: message.author }, reason: message.text, room: roomId, place: channel, urgent })
   if (document.hidden && !isSubscribed()) notify(me.id, title, message.text, roomId, message.channelId, () => goTo(message.channelId))
 }
 
@@ -83,12 +103,15 @@ export function receive(e: ServerEvent) {
     case 'presence': return set({ presence: e, since: Object.fromEntries(Object.entries(e.ages).map(([id, age]) => [id, Date.now() - age])) })
     case 'message': return unseen(e)
     case 'message-updated': if (e.message.acks.includes(get().account.id)) dropAnnouncement(e.message.id); return
-    case 'message-deleted': dropCall(e.id); return dropAnnouncement(e.id)
+    case 'message-deleted': dropRing('call' + e.id); return dropAnnouncement(e.id)
     case 'call-all': return everyoneCalled(e)
     case 'channel-muted': return set((s) => ({ muted: [...s.muted.filter((id) => id !== e.channelId), ...(e.muted ? [e.channelId] : [])] }))
     case 'muted': if (e.channelId === callId) setNotice('Un administrador te ha silenciado.'); return
-    case 'move': if (e.from === callId) set({ callId: e.channelId, current: e.channelId, notice: 'Un administrador te ha movido de sala.' }); return
+    case 'move': if (e.from === callId) set({ callId: e.channelId, hush: get().media.muted, current: e.channelId, notice: 'Un administrador te ha movido de sala.' }); return
     case 'request': return requestChanged(e)
+    case 'knock': if (e.channelId === callId) addRing({ id: 'door' + e.userId, kind: 'knock', from: { id: e.userId, name: e.name }, reason: e.text, room: e.channelId, place: '' }); return
+    case 'knock-over': return dropRing('door' + e.userId)
+    case 'door': return doorAnswered(e)
     case 'focus-over': return focusOver()
     case 'task': return putTask(e.task)
     case 'task-deleted': return dropTask(e.id)

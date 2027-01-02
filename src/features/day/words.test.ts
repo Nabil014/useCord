@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import type { HelpRequest } from '../../../shared/schema.ts'
 import { dueText, linkName, newsOf } from './words.ts'
 
-const r: HelpRequest = { id: '1', kind: 'review', from: 'a', fromName: 'Ana', to: 'b', toName: 'Beto', text: '', link: null, status: 'waiting', created: 0, updated: 0, later: null, replies: [] }
+const r: HelpRequest = { id: '1', kind: 'review', from: 'a', fromName: 'Ana', to: 'b', toName: 'Beto', text: '', link: null, status: 'waiting', created: 0, updated: 0, later: null, called: null, replies: [] }
 
 test('solo avisa a quien le toca', () => {
   assert.equal(newsOf(r, 'b'), 'Ana te pide una revisión')

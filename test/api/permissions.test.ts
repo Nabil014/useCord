@@ -53,6 +53,7 @@ test('messages, files and calls are closed to outsiders', async () => {
     ['GET', `/api/files/${file}`],
     ['POST', `/api/voice/${secretVoice}/token`],
     ['POST', `/api/voice/${secretVoice}/screen`],
+    ['POST', `/api/voice/${secretVoice}/door`, { user: crypto.randomUUID(), open: true }],
     ['DELETE', `/api/voice/${secretVoice}/screen`],
     ['POST', `/api/voice/${secretVoice}/transcript`],
     ['POST', `/api/voice/${secretVoice}/transcript/${crypto.randomUUID()}/lines`, { text: 'me cuelo' }],

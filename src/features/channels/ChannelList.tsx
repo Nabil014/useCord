@@ -87,12 +87,12 @@ export function ChannelList({ categories, channels, admin, leader, current, call
             <Badge unread={unread[c.id]} silenced={quiet} />
             {room && since[c.id] !== undefined && <RoomClock since={since[c.id]!} />}
           </button>
-          <div className={actions}>
+          {!c.guest && <div className={actions}>
             <IconButton icon={quiet ? 'bellOff' : 'bell'} size={16} className={cn(action, !open && '[@media(hover:none)]:hidden')} label={`Silenciar avisos de ${c.name}`} aria-pressed={quiet}
               title={quiet ? 'Silenciado: pulsa para volver a avisar' : 'Silenciar avisos'} onClick={() => onMute(c)} />
             {room && <IconButton icon="chat" size={16} className={action} label={`Abrir chat de ${c.name}`} title="Abrir chat" onClick={() => onChat(c)} />}
             {(admin || c.manage) && <IconButton icon="edit" size={16} className={cn(action, !open && '[@media(hover:none)]:hidden')} label={`Editar ${c.name}`} title="Editar" onClick={() => onEdit(c)} />}
-          </div>
+          </div>}
         </div>
         {room && (callId === c.id
           ? <button data-slot="button" type="button" className="block w-full rounded-md py-1 pr-2 pl-9 text-left text-xs text-dim wrap-anywhere hover:text-ink pointer-coarse:min-h-11" aria-label={topics[c.id] ? `Cambiar estado: ${topics[c.id]}` : undefined} onClick={() => onTopic(c)}>{topics[c.id] ?? 'Poner estado'}</button>

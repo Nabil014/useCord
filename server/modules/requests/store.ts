@@ -1,14 +1,16 @@
-import type { HelpRequest, Task } from '../../../shared/schema.ts'
-import { RECENT_MS } from '../../../shared/schema.ts'
+import { randomUUID } from 'node:crypto'
+import type { HelpRequest, RequestKind, Task } from '../../../shared/schema.ts'
+import { LATER_MS, MAX_OPEN_REQUESTS, RECENT_MS } from '../../../shared/schema.ts'
+import { need } from '../../core/http.ts'
 import type { Db } from '../../core/db.ts'
 
-const REQUEST = `SELECT r.id, r.kind, r.from_id "from", f.name fromName, r.to_id "to", t.name toName, r.text, r.link, r.status, r.created, r.updated, r.later
+const REQUEST = `SELECT r.id, r.kind, r.from_id "from", f.name fromName, r.to_id "to", t.name toName, r.text, r.link, r.status, r.created, r.updated, r.later, r.called
   FROM requests r JOIN users f ON f.id = r.from_id JOIN users t ON t.id = r.to_id`
 const TASK = `SELECT t.id, t.user_id userId, t.text, t.due, t.created, t.done, CASE WHEN t.created_by = t.user_id THEN NULL ELSE t.created_by END "by",
   CASE WHEN t.created_by = t.user_id THEN NULL ELSE u.name END byName FROM tasks t JOIN users u ON u.id = t.created_by`
 
 /** What people need from each other and what each one has to do. Both are only for the people in them. */
-export function createWork({ all, one }: Db) {
+export function createWork({ all, one, run }: Db) {
   const withReplies = (list: HelpRequest[]) => list.map((r) => ({ ...r,
     replies: all<HelpRequest['replies'][number]>('SELECT user_id userId, text, created FROM request_replies WHERE request_id = ? ORDER BY id', r.id) }))
   const requestFor = (userId: string, id: string) =>
@@ -18,5 +20,13 @@ export function createWork({ all, one }: Db) {
   const taskById = (id: string) => one<Task>(`${TASK} WHERE t.id = ?`, id)
   const tasksOf = (userId: string) => all<Task>(
     `${TASK} WHERE t.user_id = ? AND (t.done IS NULL OR t.done > ?) ORDER BY t.due IS NULL, t.due, t.created`, userId, Date.now() - RECENT_MS)
-  return { requestFor, requestsOf, taskById, tasksOf }
+  const createRequest = (from: string, { kind, to, text, link = null, later = false }: { kind: RequestKind; to: string; text: string; link?: string | null; later?: boolean }) => {
+    const { n } = one<{ n: number }>("SELECT count(*) n FROM requests WHERE from_id = ? AND status != 'done'", from)!
+    need(n < MAX_OPEN_REQUESTS, 409, `Solo puedes tener ${MAX_OPEN_REQUESTS} pedidos abiertos. Cierra alguno antes.`)
+    const id = randomUUID(), now = Date.now()
+    run(`INSERT INTO requests (id, kind, from_id, to_id, text, link, status, created, updated, later) VALUES (?,?,?,?,?,?,'waiting',?,?,?)`,
+      id, kind, from, to, text, link, now, now, later ? now + LATER_MS : null)
+    return id
+  }
+  return { createRequest, requestFor, requestsOf, taskById, tasksOf }
 }

@@ -9,7 +9,7 @@ import type { Context } from '../../core/context.ts'
 const MAX_SOUNDS = 48
 
 export function soundboardRoutes(api: Router, ctx: Context) {
-  const { one, all, run, nameOf, log, clients, send, broadcast, room } = ctx
+  const { one, all, run, nameOf, log, clients, send, broadcast, enter } = ctx
   const { soundGapMs = 1000 } = ctx.options
 
   // ---- soundboard. Every app in the room plays the sound by itself; nothing goes through LiveKit. ----
@@ -44,7 +44,7 @@ export function soundboardRoutes(api: Router, ctx: Context) {
   const lastSound = new Map<string, number>()
   api.post('/voice/:id/sounds/:sound', (req, res) => {
     const { id, sound } = parse(input.playSound, req.params)
-    const channel = room(req.user.id, id)
+    const channel = enter(req.user.id, id)
     const inside = [...clients()].filter((ws) => ws.readyState === 1 && ws.voice === channel.id)
     need(inside.some((ws) => ws.userId === req.user.id && !ws.deaf), 403, 'Para usar el panel, entra en la sala con el sonido activado.')
     const found = sound in input.BOARD ? input.BOARD[sound as input.BoardId] : one<{ emoji: string }>('SELECT emoji FROM sounds WHERE id = ?', sound)

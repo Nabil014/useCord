@@ -173,6 +173,8 @@ export const migrations: string[] = [
    CREATE TABLE acks (
      message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
      created INTEGER NOT NULL, PRIMARY KEY (message_id, user_id)) WITHOUT ROWID;`,
+  // When someone last tried to talk about it.
+  `ALTER TABLE requests ADD COLUMN called INTEGER;`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {
