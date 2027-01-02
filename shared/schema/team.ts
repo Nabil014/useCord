@@ -18,6 +18,7 @@ export interface Role { id: string; name: string }
 export interface Position { id: string; name: string; manages: number }
 /** How the server looks for everyone. */
 export const THEMES = {
+  oficina: 'Oficina',
   classic: 'Clásico', trasnoche: 'Trasnoche', orbita: 'Órbita', abisal: 'Abisal', cordillera: 'Cordillera', cancha: 'Cancha',
   modern: 'Dark Modern', onedark: 'One Dark', dracula: 'Dracula', monokai: 'Monokai', nightowl: 'Night Owl', solarized: 'Solarized',
 }

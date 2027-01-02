@@ -26,22 +26,36 @@ export async function problems(page: Page, { touch = false } = {}) {
       if (touch && !inline && (box.height < 40 || box.width < 40)) found.push(`pequeño para el dedo (${Math.round(box.width)}×${Math.round(box.height)}): ${show(el)}`)
     }
     // Contrast, WCAG AA.
-    const parse = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number)
+    // Drawn, not read: a mixed color comes as oklab().
+    const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })!
+    const parse = (c: string) => {
+      pen.clearRect(0, 0, 1, 1)
+      pen.fillStyle = c
+      pen.fillRect(0, 0, 1, 1)
+      const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data
+      return [r!, g!, b!, a! / 255]
+    }
     const light = ([r, g, b]: number[]) => [r!, g!, b!].map((v) => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
       .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i]!, 0)
-    const background = (el: Element): number[] => {
+    /** What is behind: one color, or those a gradient goes through. */
+    const backgrounds = (el: Element): number[][] => {
       for (let at: Element | null = el; at; at = at.parentElement) {
-        const [r, g, b, a = 1] = parse(getComputedStyle(at).backgroundColor)
-        if (a >= 1) return [r!, g!, b!]
+        const style = getComputedStyle(at)
+        // Painted inside the letters, it isn't behind them.
+        const image = style.backgroundClip === 'text' ? '' : style.backgroundImage
+        const stops = (image.match(/(?:rgba?|oklab|oklch|color)\([^()]*\)/g) ?? []).map(parse)
+        if (stops.length && stops.every((c) => c[3]! >= 1)) return stops
+        const color = parse(style.backgroundColor)
+        if (color[3]! >= 1) return [color]
       }
-      return parse(getComputedStyle(document.body).backgroundColor)
+      return [parse(getComputedStyle(document.body).backgroundColor)]
     }
     for (const el of root.querySelectorAll<HTMLElement>('*')) {
       const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())
       if (!own || el.closest('[aria-hidden=true], option, :disabled') || !seen(el)) continue
       const style = getComputedStyle(el)
-      const [a, b] = [light(parse(style.color)), light(background(el))]
-      const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
+      const a = light(parse(style.color))
+      const ratio = Math.min(...backgrounds(el).map(light).map((b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05)))
       const large = parseFloat(style.fontSize) >= 24 || (parseFloat(style.fontSize) >= 18.66 && Number(style.fontWeight) >= 700)
       if (ratio < (large ? 3 : 4.5)) found.push(`contraste ${ratio.toFixed(1)}: ${show(el)}`)
     }

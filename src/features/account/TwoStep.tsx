@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from '../../lib/api.ts'
-import { Password } from '../../ui/Password.tsx'
+import { Password } from '../../ui/Field.tsx'
 import { Section } from '../../ui/Section.tsx'
 import { GoogleButton } from '../auth/index.ts'
 

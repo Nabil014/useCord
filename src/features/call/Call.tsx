@@ -198,7 +198,7 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
           </Screen>
         </div>
       )}
-      <div className={'grid' + (staged ? ' strip' : '')} ref={grid} hidden={!onPage.length}
+      <div className={'tiles' + (staged ? ' strip' : '')} ref={grid} hidden={!onPage.length}
         style={{ '--cols': onPage.length, '--tile': tileWidth(onPage.length, area.width, area.height) + 'px' } as CSSProperties}>
         {visible && onPage.map(tile)}
       </div>

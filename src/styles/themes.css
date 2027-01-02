@@ -1,10 +1,25 @@
-:root {
-  color-scheme: dark;
-  --ink: #15120f; --live: #43c48a; --bad: #ff9aa2; --red: #d13c48;
-  font: 15px/1.4 "Onest Variable", "Segoe UI", system-ui, sans-serif;
+/* The colors of each theme. `tailwind.css` turns them into utilities: `bg-surface`, `text-dim`, `border-line`. */
+:root { font: 15px/1.45 "Onest Variable", "Segoe UI", system-ui, sans-serif; --ink: #15120f; }
+/* What only the light theme changes. */
+:root, [data-theme] { color-scheme: dark; --live: #43c48a; --bad: #ff9aa2; --red: #d13c48; --focus: #fff; --person-mix: 100%; }
+/* Names take the color of their person, mixed with ink where the page is light. */
+[style*="--person"] { --person-text: color-mix(in oklab, var(--person) var(--person-mix), #0c1f1e); }
+
+/* Ours: a dark frame with the menu, and light pages inside. A call is dark too, but not the dialogs it opens. */
+:root:not([data-theme]), [data-theme=oficina], [data-theme=oficina] :where(dialog, .on-page, .in-chat) {
+  color-scheme: light; --live: #0a6b4c; --bad: #b3202b; --red: #d2343f; --focus: #0a6b4c; --person-mix: 42%;
+  --rail: #fff; --side: #f5f8f7; --main: #fff; --raised: #e9f0ee; --high: #dce7e3; --line: #e1e8e6; --stage: #061a1a; --hover: #f5f8f7;
+  --shell: #0b2b2b; --text: #10201f; --dim: #526260; --accent: #5ee6a8; --on-accent: #06291e; --link: #0a6b4c; --mention: #d9f5e7; --field: #81918e;
 }
-/* The themes of the server. All dark, because the color of each person is made to be read over dark. */
-:root, [data-theme=classic] {
+[data-theme=oficina] :where(.on-shell, .call, .calling > .top) {
+  color-scheme: dark; --live: #5ee6a8; --bad: #ff9ca2; --focus: #5ee6a8; --person-mix: 100%;
+  --rail: #061a1a; --side: #0b2b2b; --main: #0b2b2b; --raised: #133a39; --high: #1c4a48; --line: #1c4a48; --stage: #061a1a; --hover: #133a39;
+  --text: #f0f7f5; --dim: #a5c2bd; --link: #5ee6a8; --mention: #1c4a48; --field: #6f918c;
+}
+:where(.on-shell, .call, .calling > .top, dialog, .on-page, .in-chat) { color: var(--text); }
+
+/* The rest are dark all over. */
+[data-theme=classic] {
   --rail: #121317; --side: #1a1b20; --main: #212229; --raised: #2a2c34; --high: #353741; --line: #2e3038; --stage: #0d0e11; --hover: #272830;
   --text: #f1f1f5; --dim: #b3b5c0; --accent: #5f5cf0; --on-accent: #fff; --link: #a9a7ff; --mention: #3b3a68; --field: #6f727f;
 }

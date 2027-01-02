@@ -1,12 +1,11 @@
 /* Members */
-aside { min-height: 0; overflow-y: auto; background: var(--side); padding: 10px 8px; scrollbar-width: thin; scrollbar-color: var(--high) transparent; }
 .manage { display: flex; gap: 6px; }
 .manage button { flex: 1; padding: 7px 4px; font-size: 13px; background: var(--raised); }
 .group h3 { font-size: 13px; font-weight: 600; color: var(--dim); padding: 16px 8px 5px; overflow-wrap: anywhere; }
 .member { position: relative; display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 4px 8px; border-radius: 7px; }
 .member:hover { background: var(--raised); }
 .member .who > span:nth-child(2) { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
-.member strong { font-weight: 600; color: var(--person); }
+.member strong { font-weight: 600; color: var(--person-text); }
 .member small { display: block; }
 .member em { font-style: normal; font-size: 11px; font-weight: 600; background: var(--high); border-radius: 5px; padding: 1px 5px; margin-left: 6px; }
 .member em.admin { background: var(--accent); color: var(--on-accent); }

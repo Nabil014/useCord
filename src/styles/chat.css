@@ -6,14 +6,12 @@
 .dots { flex: none; display: inline-flex; gap: 3px; color: var(--dim); }
 .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .face { position: relative; flex: none; display: grid; }
-.face .dots, .rail .dots { position: absolute; right: -6px; padding: 4px; border-radius: 9px; background: var(--high); color: var(--text); box-shadow: 0 0 0 3px var(--side); }
+.face .dots { position: absolute; right: -6px; padding: 4px; border-radius: 9px; background: var(--high); color: var(--text); box-shadow: 0 0 0 3px var(--side); }
 /* Smaller than the photo it sits on, so that the initial still shows. */
 .face .dots { bottom: -5px; right: -5px; gap: 2px; padding: 3px 4px; }
 .face .dots i { width: 4px; height: 4px; }
 /* The dots take the place of the online one, which would peek out from behind. */
 .face:has(.dots) .avatar::after { display: none; }
-/* At the top: the unread count already sits at the bottom. */
-.rail .dots { top: -3px; box-shadow: 0 0 0 3px var(--rail); }
 @media (prefers-reduced-motion: no-preference) {
   .dots i { animation: typing-dot 1.4s ease-in-out infinite; }
   .dots i:nth-child(2) { animation-delay: .2s; }
@@ -29,11 +27,11 @@
 article { position: relative; padding: 2px 48px 2px 72px; }
 article:not(.same) { margin-top: 15px; }
 article:hover, article:focus-within { background: var(--hover); }
-article.for-me { background: #33302f; }
+article.for-me { background: color-mix(in oklab, var(--mention) 38%, var(--main)); }
 article.focused { background: var(--high); }
 article .avatar { position: absolute; left: 16px; top: 4px; width: 42px; height: 42px; font-size: 18px; }
 article:has(> .quote) .avatar { top: 27px; }
-article h3 { font-size: 15px; font-weight: 600; color: var(--person); }
+article h3 { font-size: 15px; font-weight: 600; color: var(--person-text); }
 article time { margin-left: 4px; }
 article p, article .text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 90ch; line-height: 1.45; }
 article img, article video { max-width: min(480px, 100%); max-height: 360px; border-radius: 10px; display: block; margin: 6px 0; }
@@ -54,7 +52,7 @@ article .text ol { list-style: decimal; }
 .edit .length { flex: 1 1 100%; margin: 0; }
 .quote { position: relative; display: block; max-width: 100%; background: none; border-radius: 0; padding: 0; margin-bottom: 4px; color: var(--dim); font-size: 13px; font-weight: 400; text-align: left; }
 article .quote { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-article:has(> .quote)::before { content: ""; position: absolute; left: 36px; top: 11px; width: 30px; height: 12px; border: solid #5d606e; border-width: 2px 0 0 2px; border-top-left-radius: 7px; }
+article:has(> .quote)::before { content: ""; position: absolute; left: 36px; top: 11px; width: 30px; height: 12px; border: solid var(--field); border-width: 2px 0 0 2px; border-top-left-radius: 7px; }
 .edit { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
 .edit textarea { flex: 1 1 100%; min-height: 64px; max-height: 60dvh; field-sizing: content; resize: vertical; border: 1px solid var(--field); background: var(--raised); }
 article .pinned, article .forwarded { display: flex; align-items: center; gap: 4px; color: var(--dim); font-size: 12px; }

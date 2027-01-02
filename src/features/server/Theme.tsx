@@ -4,12 +4,12 @@ import { THEMES, type Theme } from '../../../shared/schema.ts'
 import { Moving } from '../../ui/Moving.tsx'
 
 const GROUPS: { title: string; themes: Theme[] }[] = [
-  { title: 'De useCord', themes: ['classic', 'trasnoche', 'orbita', 'abisal', 'cordillera', 'cancha'] },
+  { title: 'De useCord', themes: ['oficina', 'classic', 'trasnoche', 'orbita', 'abisal', 'cordillera', 'cancha'] },
   { title: 'De VS Code', themes: ['modern', 'onedark', 'dracula', 'monokai', 'nightowl', 'solarized'] },
 ]
 const fromEditor = (theme: Theme) => GROUPS[1]!.themes.includes(theme)
 /** Ours, except the plain one, take their colors from a banner of the same name, and show it. */
-const bannerFor = (theme: Theme) => (theme === 'classic' || fromEditor(theme) ? '' : `/banners/${theme}.gif`)
+const bannerFor = (theme: Theme) => (theme === 'oficina' || theme === 'classic' || fromEditor(theme) ? '' : `/banners/${theme}.gif`)
 
 /** A bit of code with the colors of the editor. Only decoration. */
 const Lines = () => (
@@ -25,7 +25,7 @@ const Lines = () => (
 export function useTheme(theme: Theme) {
   useLayoutEffect(() => {
     const root = document.documentElement, bar = document.querySelector<HTMLMetaElement>('meta[name=theme-color]')
-    const paint = () => { if (bar) bar.content = getComputedStyle(root).getPropertyValue('--rail').trim() }
+    const paint = () => { if (bar) bar.content = getComputedStyle(root).getPropertyValue(theme === 'oficina' ? '--shell' : '--rail').trim() }
     root.dataset.theme = theme
     paint()
     return () => { delete root.dataset.theme; paint() }

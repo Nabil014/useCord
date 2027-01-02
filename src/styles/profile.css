@@ -4,7 +4,7 @@
 .photo + form { border: 0; margin-top: 0; }
 dialog.person-card, .person-card { background: var(--side); }
 /* Dark enough for white text over any two colors, even white. */
-.themed { --dim: #e9e6f2; --bad: #ffd0d4;
+.themed { color-scheme: dark; --text: #fff; --focus: #fff; --dim: #e9e6f2; --bad: #ffd0d4;
   --shade: color-mix(in oklab, oklch(from var(--one) min(l, .68) c h) 52%, #0d0620);
   --base: color-mix(in oklab, oklch(from var(--two) min(l, .68) c h) 50%, #0d0620); color: #fff; }
 .themed, dialog.themed, .person-card.themed { background: linear-gradient(var(--shade), var(--base)); }

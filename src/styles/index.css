@@ -1,18 +1,21 @@
-/* Every style of the app. The order counts: a later file wins over an earlier one with the same weight. */
-@import './themes.css';
-@import './base.css';
-@import './login.css';
-@import './sidebar.css';
-@import './people.css';
-@import './top-bar.css';
-@import './chat.css';
-@import './call.css';
+/* Tailwind, and under it what is left of the styles before version 2: any utility wins over them. */
+@layer theme, base, legacy, components, utilities;
+@import './tailwind.css';
+@import './themes.css' layer(legacy);
+/* The order counts: a later file wins over an earlier one with the same weight. */
+@import './base.css' layer(legacy);
+@import './sidebar.css' layer(legacy);
+@import './people.css' layer(legacy);
+@import './top-bar.css' layer(legacy);
+@import './chat.css' layer(legacy);
+@import './call.css' layer(legacy);
+@import './dialogs.css' layer(legacy);
+@import './account.css' layer(legacy);
+@import './profile.css' layer(legacy);
+@import './theme-picker.css' layer(legacy);
+@import './profile-card.css' layer(legacy);
+@import './profile-editor.css' layer(legacy);
+@import './responsive.css' layer(legacy);
+@import './transcription.css' layer(legacy);
+/* Without a layer: the whiteboard's own styles have none, and would win. */
 @import './board.css';
-@import './dialogs.css';
-@import './account.css';
-@import './profile.css';
-@import './theme-picker.css';
-@import './profile-card.css';
-@import './profile-editor.css';
-@import './responsive.css';
-@import './transcription.css';

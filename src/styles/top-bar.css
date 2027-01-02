@@ -1,10 +1,1 @@
-.top { flex: none; min-height: 50px; display: flex; align-items: center; gap: 6px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--rail); }
-.top > svg { flex: none; color: var(--dim); }
-.top .avatar { width: 26px; height: 26px; font-size: 13px; }
-.top .avatar.online::after { width: 13px; height: 13px; border-color: var(--main); }
-.top h2 { flex: 1; min-width: 0; margin-left: 4px; font-size: 16px; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top .square { color: var(--dim); }
-.top .square:hover, .top [aria-expanded=true], .top [aria-pressed=true] { color: var(--text); }
-.find { flex: 0 0 180px; display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 9px; background: var(--side); color: var(--dim); font-size: 14px; font-weight: 400; margin-left: 4px; }
-.menu { display: none; }
 .empty { margin: auto; text-align: center; color: var(--dim); display: grid; gap: 14px; }

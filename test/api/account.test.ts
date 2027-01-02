@@ -30,7 +30,7 @@ test('only admins can change the server profile and photos require a session', a
   assert.equal((await update(admin, 'Sur', photo)).status, 200)
   assert.equal((await api.call(null, 'GET', '/api/server/avatar')).status, 401)
   await update(admin, 'Norte')
-  assert.deepEqual((await me(beto)).server, { name: 'Norte', avatar: 1, theme: 'classic' })
+  assert.deepEqual((await me(beto)).server, { name: 'Norte', avatar: 1, theme: 'oficina' })
   assert.equal((await api.call(beto, 'GET', '/api/server/avatar')).status, 200)
   await update(admin, 'Norte', null)
   assert.equal((await api.call(beto, 'GET', '/api/server/avatar')).status, 404)

@@ -83,7 +83,7 @@ await scenario(async (t) => {
   step('ocultar el video de alguien solo para ti')
   await ana.getByRole('button', { name: 'Enfocar a Beto' }).click()
   await playing(ana, '.stage.focused video')
-  assert.equal(await ana.locator('.grid.strip .tile').count(), 2)
+  assert.equal(await ana.locator('.tiles.strip .tile').count(), 2)
   if (shots) await ana.screenshot({ path: join(shots, 'foco.png') })
   await ana.getByRole('button', { name: 'Quitar foco de Beto' }).click()
   await ana.locator('.stage').waitFor({ state: 'detached' })

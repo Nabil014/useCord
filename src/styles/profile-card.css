@@ -39,7 +39,7 @@ dialog.person-card[open] { display: grid; }
 .talking p { flex: 1 1 130px; min-width: 0; display: grid; font-size: 14px; }
 .talking p strong { font-size: 16px; }
 .talking > button { min-height: 44px; }
-.talking .clock { white-space: nowrap; }
+.talking .clock { color: inherit; }
 .speaker { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--live); color: var(--ink); }
 dialog.person-card.full { width: min(960px, calc(100vw - 32px)); border-radius: 22px; }
 :is(.full, .whole) { container-type: inline-size; --melt: 64px; --photo: clamp(136px, 24cqw, 232px); --name: clamp(46px, 9.6cqw, 92px); }

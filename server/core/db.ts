@@ -143,6 +143,8 @@ export const migrations: string[] = [
   // The summary of a finished transcript. It goes when its file does.
   `CREATE TABLE summaries (file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
      user_id TEXT NOT NULL REFERENCES users(id), body TEXT NOT NULL, created INTEGER NOT NULL);`,
+  // Version 2 brings its own look. Whoever had chosen another theme keeps it; the old default can be chosen again.
+  `UPDATE server_profile SET theme = 'oficina' WHERE theme = 'classic';`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

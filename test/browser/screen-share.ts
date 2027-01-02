@@ -23,10 +23,10 @@ await scenario(async (t) => {
   await beto.locator('.share .menu').waitFor({ state: 'hidden' })
   await beto.getByRole('main').getByRole('button', { name: 'Compartir pantalla' }).click()
   // The screen is one more tile in the grid: nothing comes to the front until you click it.
-  await playing(ana, '.grid:not(.strip) .tile.shared video')
+  await playing(ana, '.tiles:not(.strip) .tile.shared video')
   await heard(ana, 'screenOn')
   assert.equal(await ana.locator('.stage').count(), 0)
-  assert.equal(await ana.locator('.grid .tile').count(), 3)
+  assert.equal(await ana.locator('.tiles .tile').count(), 3)
   assert.ok(await resolution.isDisabled() && await sideResolution.isDisabled())
   if (shots) await ana.screenshot({ path: join(shots, 'cuadricula.png') })
   // Someone else keeps the focus over the screen, which is not downloaded while it is small.
@@ -38,7 +38,7 @@ await scenario(async (t) => {
   if (shots) await ana.screenshot({ path: join(shots, 'screen.png') })
   await ana.getByRole('button', { name: 'Ver cuadrícula' }).click()
   await ana.locator('.stage').waitFor({ state: 'detached' })
-  await playing(ana, '.grid:not(.strip) .tile.shared video')
+  await playing(ana, '.tiles:not(.strip) .tile.shared video')
   await ana.getByRole('button', { name: 'Enfocar la pantalla de Beto' }).click()
   await playing(ana, '.stage .screen video')
   // Clicking it again goes back to the grid; in full screen it doesn't.

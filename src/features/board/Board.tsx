@@ -9,6 +9,8 @@ import {
 } from '../../../shared/schema.ts'
 import { api, ApiError, messageOf } from '../../lib/api.ts'
 import type { Subscribe } from '../../lib/events.ts'
+import { themeNow } from '../../store/selectors.ts'
+import { useApp } from '../../store/store.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import '@excalidraw/excalidraw/index.css'
 
@@ -214,6 +216,7 @@ class Sync {
 }
 
 export default function Board({ channel, members, subscribe, tell }: { channel: Channel; members: Member[]; subscribe: Subscribe; tell: (e: ClientEvent) => void }) {
+  const light = useApp(themeNow) === 'oficina'
   const [problem, setProblem] = useState('')
   const [failed, setFailed] = useState('')
   const [start, setStart] = useState<{ elements: Elements } | null>(null)
@@ -279,7 +282,7 @@ export default function Board({ channel, members, subscribe, tell }: { channel: 
           <Excalidraw excalidrawAPI={(c: unknown) => { if (sync.current) sync.current.canvas = c as Canvas }}
             initialData={{ elements: start.elements as never, scrollToContent: true }}
             onChange={change} onPointerUpdate={point}
-            theme="dark" langCode="es-ES" name={channel.name} isCollaborating aiEnabled={false} validateEmbeddable={false}
+            theme={light ? 'light' : 'dark'} langCode="es-ES" name={channel.name} isCollaborating aiEnabled={false} validateEmbeddable={false}
             UIOptions={{ canvasActions: { loadScene: false, clearCanvas: false, changeViewBackgroundColor: false, saveToActiveFile: false, toggleTheme: false } }}>
             <MainMenu>
               <MainMenu.DefaultItems.SaveAsImage />

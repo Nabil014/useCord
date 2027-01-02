@@ -127,10 +127,10 @@ try {
   await toggle(beto)
   await beto.getByLabel('Mensaje', { exact: true }).fill('¿Lo ves?')
   await beto.getByLabel('Mensaje', { exact: true }).press('Enter')
-  await ana.locator('nav .badge').first().waitFor()
+  await ana.locator('nav [data-slot=badge]').first().waitFor()
   await toggle(ana)
   await ana.getByText('¿Lo ves?').waitFor()
-  await ana.locator('nav .badge').first().waitFor({ state: 'detached' })
+  await ana.locator('nav [data-slot=badge]').first().waitFor({ state: 'detached' })
   step('mensajes sin leer con la pizarra abierta')
 
   // In a call: the board takes the screen, the call goes on, and the key to talk isn't a tool.

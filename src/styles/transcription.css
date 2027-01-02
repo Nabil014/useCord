@@ -22,7 +22,7 @@
 /* Over the call, so nothing moves when they come and go. */
 .subtitles { position: absolute; z-index: 3; left: 0; right: 0; bottom: 8px; display: grid; justify-items: center; gap: 4px; padding: 0 12px; pointer-events: none; }
 .subtitles p { max-width: min(680px, 100%); background: #000d; color: #fff; border-radius: 8px; padding: 6px 12px; font-size: 16px; line-height: 1.45; text-align: center; overflow-wrap: anywhere; }
-.subtitles b { color: var(--person); margin-right: 4px; }
+.subtitles b { color: var(--person-text); margin-right: 4px; }
 .live-panel { flex: 0 0 300px; min-height: 0; display: flex; flex-direction: column; background: var(--side); border-radius: 10px; }
 .live-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 4px 14px; }
 .live-panel h3 { font-size: 15px; }
@@ -30,7 +30,7 @@
 .live-lines > .hint { padding: 6px; }
 .said { display: flex; gap: 10px; padding: 6px; border-radius: 8px; font-size: 14px; line-height: 1.45; }
 .said p { min-width: 0; overflow-wrap: anywhere; }
-.said b { color: var(--person); }
+.said b { color: var(--person-text); }
 .said.marked { background: var(--mention); }
 .said.draft { opacity: .75; }
 /* Too narrow for both: the text covers the call until you hide it. */
