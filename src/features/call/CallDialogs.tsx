@@ -1,15 +1,14 @@
 // Devices and push-to-talk, and the list of people with their volume and what a moderator can do.
-import { Track, type Participant, type RemoteParticipant, type Room } from 'livekit-client'
+import type { Participant, RemoteParticipant, Room } from 'livekit-client'
 import { useEffect, useState } from 'react'
 import type { Channel } from '../../../shared/schema.ts'
 import { api, messageOf } from '../../lib/api.ts'
 import { Avatar } from '../../ui/Avatar.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
+import { keyName, type PushToTalk } from './useMicrophone.ts'
+import { applyVolume, setOff, volumeOf } from './volumes.ts'
 
 const KINDS = [['audioinput', 'Micrófono'], ['videoinput', 'Cámara'], ['audiooutput', 'Altavoz']] as const
-export const keyName = (code: string) => code === 'Space' ? 'Espacio' : code.replace(/^(Key|Digit)/, '')
-
-export interface PushToTalk { enabled: boolean; key: string }
 
 export function DevicesDialog({ room, ptt, onPtt, onClose }: { room: Room; ptt: PushToTalk; onPtt: (next: PushToTalk) => void; onClose: () => void }) {
   const [devices, setDevices] = useState<MediaDeviceInfo[] | null>(null)
@@ -56,20 +55,6 @@ export function DevicesDialog({ room, ptt, onPtt, onClose }: { room: Room; ptt: 
       {error && <p className="error" role="alert">{error}</p>}
     </Dialog>
   )
-}
-
-export const volumeOf = (id: string) => Number(localStorage['volume:' + id] ?? 100)
-/** What you turned off for yourself about someone. The others still hear and see them. */
-export const isOff = (what: 'silenced' | 'novideo', id: string) => localStorage[`${what}:${id}`] === '1'
-export const setOff = (what: 'silenced' | 'novideo', id: string, off: boolean) => {
-  if (off) localStorage[`${what}:${id}`] = '1'
-  else localStorage.removeItem(`${what}:${id}`)
-}
-/** Applies the volume you chose for someone, to their voice and the sound of their screen. */
-export function applyVolume(p: RemoteParticipant) {
-  const volume = isOff('silenced', p.identity) ? 0 : volumeOf(p.identity) / 100
-  p.setVolume(volume, Track.Source.Microphone)
-  p.setVolume(volume, Track.Source.ScreenShareAudio)
 }
 
 function Person({ p, local, channelId, moderate, rooms, onError }: {
