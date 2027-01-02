@@ -6,7 +6,7 @@ import { ErrorText } from './Text.tsx'
 
 /** A window with something to fill in, or only to read. Its buttons stay in sight while the rest scrolls. */
 export function Dialog({ title, saveLabel = 'Guardar', saveDisabled, size, onClose, onSave, danger, children }: {
-  saveLabel?: string; saveDisabled?: boolean; size?: 'md' | 'lg'; title: string; onClose: () => void; onSave?: ((data: FormData) => Promise<unknown>) | undefined
+  saveLabel?: string; saveDisabled?: boolean; size?: 'md' | 'lg' | 'xl'; title: string; onClose: () => void; onSave?: ((data: FormData) => Promise<unknown>) | undefined
   danger?: { label: string; confirm: string; run: () => Promise<unknown> } | undefined; children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)

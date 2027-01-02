@@ -1,7 +1,7 @@
 // Password, two steps, recovering the account and the admin log.
 import assert from 'node:assert/strict'
 import { codeAt, stepOf } from '../../server/modules/auth/totp.ts'
-import { open, phone } from '../support/actions.ts'
+import { open, phone, reviewed } from '../support/actions.ts'
 import { scenario, step } from '../support/browser.ts'
 
 await scenario(async (t) => {
@@ -10,6 +10,7 @@ await scenario(async (t) => {
 
   await open(beto, 'Mi cuenta')
   const account = beto.getByRole('dialog', { name: 'Mi cuenta' })
+  await reviewed(beto, 'cuenta')
   const password = account.getByRole('form', { name: 'Contraseña', exact: true })
   await password.getByLabel('Contraseña actual', { exact: true }).fill('contraseña-de-prueba')
   await password.getByLabel('Contraseña nueva', { exact: true }).fill('otra-clave-de-prueba')
@@ -18,10 +19,12 @@ await scenario(async (t) => {
   const twoStep = account.getByRole('form', { name: 'Verificación en dos pasos' })
   await twoStep.getByLabel('Contraseña actual', { exact: true }).fill('otra-clave-de-prueba')
   await twoStep.getByRole('button', { name: 'Configurar' }).click()
+  await reviewed(beto, 'dos-pasos')
   const secret = (await account.locator('code.secret').innerText()).replace(/\s/g, '')
   await account.getByLabel('Código de 6 cifras').fill(codeAt(secret, stepOf()))
   await account.getByRole('button', { name: 'Activar' }).click()
   await account.getByRole('list', { name: 'Códigos de respaldo' }).waitFor()
+  await reviewed(beto, 'codigos')
   const backup = await account.getByRole('list', { name: 'Códigos de respaldo' }).locator('code').allInnerTexts()
   assert.equal(backup.length, 8)
   await account.getByRole('button', { name: 'Cerrar', exact: true }).click()
@@ -42,6 +45,8 @@ await scenario(async (t) => {
 
   await ana.getByRole('button', { name: 'Gestionar a Beto' }).click({ force: true })
   await ana.getByRole('button', { name: 'Crear enlace de recuperación' }).click()
+  await ana.getByLabel('Enlace de recuperación').waitFor()
+  await reviewed(ana, 'gestionar')
   const link = await ana.getByLabel('Enlace de recuperación').inputValue()
   await ana.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click()
   const { context, page: mobile, review, check } = await phone(t, 'móvil')
@@ -63,6 +68,7 @@ await scenario(async (t) => {
   await open(ana, 'Registro')
   await ana.getByRole('dialog').getByText(/Creó un enlace de recuperación: Beto/).waitFor()
   await ana.getByRole('dialog').getByText(/Quitó la verificación en dos pasos: Beto/).waitFor()
+  await reviewed(ana, 'registro')
   await open(ana, 'Cerrar')
   step('registro de administración')
 })

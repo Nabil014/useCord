@@ -10,6 +10,7 @@
   --breakpoint-sm: 480px;
   --breakpoint-md: 761px;  /* From here the menu stays in sight. */
   --breakpoint-lg-auth: 941px;
+  --breakpoint-wide: 1081px; /* The profile editor, side by side. */
   --breakpoint-xl: 1181px; /* And from here, the people beside the page. */
   --text-*: initial;
   --text-xs: 12px; --text-xs--line-height: 16px;

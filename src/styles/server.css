@@ -1,4 +1,4 @@
-/* The menu's drawing of the theme, and what the call puts in it. */
+/* The theme's drawing over the menu. */
 nav > .banner { flex: none; }
 /* The image changes under the pointer: only the box, which stays, can tell when it leaves. */
 nav > .banner > * { pointer-events: none; }
@@ -15,12 +15,12 @@ nav > .banner > * { pointer-events: none; }
 .lines .fn { color: var(--code-fn); }
 .lines .type { color: var(--code-type); }
 .lines .note { color: var(--code-note); }
-.group-face { background: var(--accent); color: var(--on-accent); }
-.group-face svg { width: 58%; height: 58%; }
-.small-face .avatar { width: 26px; height: 26px; font-size: 13px; }
-.small-face .avatar.online::after { width: 13px; height: 13px; }
-.tiny-face .avatar { width: 22px; height: 22px; font-size: 11px; }
-.clock { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--live); white-space: nowrap; }
-/* A row of the member list shows what you can do with it when you point at it. */
-.remove { opacity: 0; }
-.member:hover .remove, .remove:focus-visible { opacity: 1; }
+/* In the theme picker, each option is a tiny server, with its banner, its channels and its button. */
+.scene { position: relative; display: block; width: 100%; aspect-ratio: 8 / 5; border-radius: 6px; overflow: hidden; background: linear-gradient(90deg, var(--rail) 16%, var(--side) 16% 46%, var(--main) 46%); }
+/* Oficina is the only one with a dark menu and a light page. */
+[data-theme=oficina] > .scene { background: linear-gradient(90deg, var(--shell) 46%, var(--main) 46%); }
+.scene canvas { position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 3 / 1; object-fit: cover; }
+.scene .lines { position: absolute; inset: 0 0 auto; height: 53%; font-size: 4px; background: var(--main); border-bottom: 1px solid var(--line); }
+.scene i { position: absolute; height: 6%; border-radius: 3px; background: var(--dim); left: 21%; width: 18%; bottom: 32%; }
+.scene i:nth-of-type(2) { left: 52%; width: 34%; background: var(--text); }
+.scene i:nth-of-type(3) { left: 52%; width: 40%; height: 14%; bottom: 10%; background: var(--accent); }

@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { IconButton } from './Button.tsx'
 import { cn } from './cn.ts'
 
-const WIDTH = { md: 'w-[min(460px,calc(100vw-24px))]', lg: 'w-[min(640px,calc(100vw-24px))]' }
+const WIDTH = { md: 'w-[min(460px,calc(100vw-24px))]', lg: 'w-[min(640px,calc(100vw-24px))]', xl: 'w-[min(760px,calc(100vw-24px))]' }
 
 /** How every window looks. */
 export const frame = (size: keyof typeof WIDTH = 'md') =>

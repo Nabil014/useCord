@@ -6,6 +6,7 @@ import { fromCanvas, sendImage } from '../../lib/images.ts'
 import { CropPhoto, usePhotoCrop } from '../../ui/CropPhoto.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Moving } from '../../ui/Moving.tsx'
+import { ErrorText, Hint } from '../../ui/Text.tsx'
 
 /** Changing your photo. `parts` goes anywhere in the page: the file field and the crop dialog. */
 export function usePhoto(me: Member) {
@@ -14,11 +15,11 @@ export function usePhoto(me: Member) {
   const parts = <>
     <input type="file" hidden ref={picker} accept="image/gif,image/png,image/jpeg,image/webp" aria-label="Foto de perfil"
       onChange={(e) => { const f = e.target.files?.[0]; if (f) choose(f); e.target.value = '' }} />
-    {error && <p className="error" role="alert">{error}</p>}
+    <ErrorText className="px-(--pad)">{error}</ErrorText>
     {animation && createPortal(
       <Dialog title="Foto de perfil animada" onClose={() => setAnimation(null)} onSave={() => sendImage(animation.file, '/me/avatar')}>
-        <div className="animated-photo"><Moving src={animation.url} avatar /></div>
-        <small>Se guardará el archivo completo. La foto se verá centrada, sin recorte manual ni zoom.</small>
+        <div className="m-auto aspect-square w-[min(100%,256px,34dvh)] overflow-hidden rounded-full [&>*]:size-full [&>*]:object-cover"><Moving src={animation.url} avatar /></div>
+        <Hint>Se guardará el archivo completo. La foto se verá centrada, sin recorte manual ni zoom.</Hint>
       </Dialog>, document.body)}
     {photo && createPortal(
       <Dialog title="Ajustar foto de perfil" onClose={() => setPhoto(null)} onSave={async () => sendImage(await fromCanvas(canvas.current!), '/me/avatar')}>

@@ -1,20 +1,13 @@
-/* Tailwind, and under it what is left of the styles before version 2: any utility wins over them. */
-@layer theme, base, legacy, components, utilities;
+/* Tailwind, and under it our own: what utilities can't say, or would say worse. Any utility wins over it. */
+@layer theme, base, own, components, utilities;
 @import './tailwind.css';
-@import './themes.css' layer(legacy);
+@import './themes.css' layer(own);
 /* The order counts: a later file wins over an earlier one with the same weight. */
-@import './base.css' layer(legacy);
-@import './sidebar.css' layer(legacy);
-@import './people.css' layer(legacy);
-@import './chat.css' layer(legacy);
-@import './dialogs.css' layer(legacy);
-@import './account.css' layer(legacy);
-@import './profile.css' layer(legacy);
-@import './theme-picker.css' layer(legacy);
-@import './profile-card.css' layer(legacy);
-@import './profile-editor.css' layer(legacy);
-@import './responsive.css' layer(legacy);
-@import './transcription.css' layer(legacy);
+@import './base.css' layer(own);
+@import './chat.css' layer(own);
+@import './profile.css' layer(own);
+@import './server.css' layer(own);
+@import './transcription.css' layer(own);
 /* Without a layer, to win over the utilities: a tile's parts shrink with it. */
 @import './call.css';
 /* Without one either: the whiteboard's own styles have none, and would win. */

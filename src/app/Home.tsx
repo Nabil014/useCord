@@ -41,7 +41,7 @@ export function Home({ onSignedOut }: { onSignedOut: () => void }) {
   return (
     <ShowProfile value={showProfile}>
       <div className="on-shell grid h-dvh bg-side md:grid-cols-[272px_minmax(0,1fr)]">
-        <a className="skip" href="#content" onClick={(e) => { e.preventDefault(); document.getElementById('content')!.focus() }}>Saltar al contenido</a>
+        <a className="fixed -top-15 left-3 z-20 rounded-lg bg-accent px-4 py-2.5 font-bold text-on-accent focus:top-3" href="#content" onClick={(e) => { e.preventDefault(); document.getElementById('content')!.focus() }}>Saltar al contenido</a>
         <SidePanel writing={writing} push={push} />
         <div className="on-page relative flex min-h-0 min-w-0 overflow-hidden bg-surface md:my-2 md:mr-2 md:rounded-xl">
           {view === 'direct' && <DirectList writing={writing} />}

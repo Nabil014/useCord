@@ -50,3 +50,7 @@ export function Check({ children, className, ...input }: ComponentProps<'input'>
 export function FileField({ className, ...props }: ComponentProps<typeof Field>) {
   return <Field type="file" {...props} className={cn('h-auto border-dashed bg-transparent p-2 text-sm file:mr-3 file:min-h-8 file:cursor-pointer file:rounded-md file:border-0 file:bg-raised file:px-3 file:font-semibold file:text-ink', className)} />
 }
+
+/** Several things that go together under one name. */
+export const Fieldset = ({ legend, children }: { legend: ReactNode; children: ReactNode }) =>
+  <fieldset className="grid min-w-0 gap-2"><legend className="mb-2 text-sm font-semibold text-dim">{legend}</legend>{children}</fieldset>

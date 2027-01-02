@@ -1,5 +1,9 @@
 import { useState } from 'react'
 import { api, messageOf } from '../../lib/api.ts'
+import { Button } from '../../ui/Button.tsx'
+import { Check } from '../../ui/Field.tsx'
+import { part } from '../../ui/Section.tsx'
+import { Hint, Result, type Message } from '../../ui/Text.tsx'
 import type { Push } from '../push/index.ts'
 
 const PUSH_HELP = {
@@ -9,7 +13,7 @@ const PUSH_HELP = {
 }
 
 export function Notices({ push }: { push: Push }) {
-  const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null)
+  const [message, setMessage] = useState<Message | null>(null)
   const [busy, setBusy] = useState(false)
   const attempt = async (work: () => Promise<unknown>, done = '') => {
     setBusy(true); setMessage(null)
@@ -19,16 +23,16 @@ export function Notices({ push }: { push: Push }) {
   }
   const { state } = push
   return (
-    <div className="sounds" role="group" aria-label="Avisos"><h3>Avisos</h3>
-      {state !== 'on' && state !== 'off' ? <p className="hint">{PUSH_HELP[state]}</p> : <>
-        <label className="check"><input type="checkbox" checked={state === 'on'} disabled={busy}
-          onChange={() => attempt(state === 'on' ? push.disable : push.enable)} />Avisos en este dispositivo</label>
-        {state === 'on' && <label className="check"><input type="checkbox" checked={push.preview} disabled={busy}
-          onChange={(e) => attempt(() => push.setPreview(e.target.checked))} />Mostrar el texto del mensaje</label>}
-        <p className="hint">Menciones y mensajes privados, también con useCord cerrado. El texto se ve en la pantalla bloqueada.</p>
-        {state === 'on' && <button type="button" disabled={busy} onClick={() => attempt(() => api('/push/test', { method: 'POST' }), 'Aviso enviado.')}>Enviar aviso de prueba</button>}
+    <div className={part} role="group" aria-label="Avisos"><h3 className="text-lg font-bold">Avisos</h3>
+      {state !== 'on' && state !== 'off' ? <Hint>{PUSH_HELP[state]}</Hint> : <>
+        <Check checked={state === 'on'} disabled={busy}
+          onChange={() => attempt(state === 'on' ? push.disable : push.enable)}>Avisos en este dispositivo</Check>
+        {state === 'on' && <Check checked={push.preview} disabled={busy}
+          onChange={(e) => attempt(() => push.setPreview(e.target.checked))}>Mostrar el texto del mensaje</Check>}
+        <Hint>Menciones y mensajes privados, también con useCord cerrado. El texto se ve en la pantalla bloqueada.</Hint>
+        {state === 'on' && <Button className="justify-self-start" disabled={busy} onClick={() => attempt(() => api('/push/test', { method: 'POST' }), 'Aviso enviado.')}>Enviar aviso de prueba</Button>}
       </>}
-      {message && <p className={message.bad ? 'error' : 'ok'} role={message.bad ? 'alert' : 'status'}>{message.text}</p>}
+      <Result message={message} />
     </div>
   )
 }

@@ -51,7 +51,7 @@ export async function start(args: string[] = [], options: Partial<Options> = {})
   const invite = async (admin: Page) => {
     await admin.getByRole('button', { name: 'Invitar' }).click()
     const code = (await admin.getByLabel('Enlace de invitación').inputValue()).split('invite=')[1]!
-    await admin.getByRole('button', { name: 'Copiar' }).evaluate((b) => b.closest('.invite')!.setAttribute('hidden', ''))
+    await admin.getByRole('button', { name: 'Copiar' }).evaluate((b) => b.closest('[data-slot=invite]')!.setAttribute('hidden', ''))
     return code
   }
   const roomId = async (page: Page) => {

@@ -2,6 +2,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MAX_ANIMATED_AVATAR_MB } from '../../shared/schema.ts'
 import { moves } from '../lib/images.ts'
+import { Button } from './Button.tsx'
+import { cn } from './cn.ts'
 
 /** What the canvas shows is what gets saved, at `width` × `height`. */
 export function CropPhoto({ image, canvas, round = false, width = 256, height = 256 }: { round?: boolean; width?: number; height?: number; image: ImageBitmap; canvas: React.RefObject<HTMLCanvasElement | null> }) {
@@ -24,8 +26,8 @@ export function CropPhoto({ image, canvas, round = false, width = 256, height = 
   }, [canvas, image, position, viewWidth, viewHeight, width, height])
 
   return (
-    <div className="crop">
-      <canvas className={round ? 'round' : width > height ? 'wide' : undefined} ref={canvas} width={width} height={height} tabIndex={0} aria-label="Recorte de la imagen" aria-describedby="crop-help"
+    <div className="grid min-w-0 justify-items-center gap-2 text-center">
+      <canvas className={cn('h-auto w-[min(100%,256px,34dvh)] cursor-grab touch-none rounded-xl bg-rail ring-1 ring-field active:cursor-grabbing', round && 'rounded-full', width > height && 'w-full')} ref={canvas} width={width} height={height} tabIndex={0} aria-label="Recorte de la imagen" aria-describedby="crop-help"
         onPointerDown={e => {
           if (!e.isPrimary || e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -50,8 +52,8 @@ export function CropPhoto({ image, canvas, round = false, width = 256, height = 
           e.preventDefault()
         }} />
       <small id="crop-help">Arrastra la imagen o usa las flechas para moverla.</small>
-      <label>Zoom · {zoom} %
-        <input type="range" min={100} max={400} value={zoom} aria-label="Zoom" aria-valuetext={zoom + ' %'}
+      <label className="grid w-full text-sm font-semibold">Zoom · {zoom} %
+        <input data-slot="input" type="range" className="h-11 w-full accent-link" min={100} max={400} value={zoom} aria-label="Zoom" aria-valuetext={zoom + ' %'}
           onChange={e => {
             const next = e.target.valueAsNumber
             const view = fit * 100 / next
@@ -59,7 +61,7 @@ export function CropPhoto({ image, canvas, round = false, width = 256, height = 
             setZoom(next)
           }} />
       </label>
-      <button type="button" onClick={() => { setPosition(center); setZoom(100) }}>Restablecer recorte</button>
+      <Button size="sm" onClick={() => { setPosition(center); setZoom(100) }}>Restablecer recorte</Button>
     </div>
   )
 }

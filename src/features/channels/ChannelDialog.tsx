@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { Category, Channel, Role } from '../../../shared/schema.ts'
 import { api } from '../../lib/api.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
+import { Check, Field, Fieldset, Select } from '../../ui/Field.tsx'
 import { Teams } from '../../ui/TeamPicker.tsx'
 
 export function ChannelDialog({ channel, categoryId, categories, roles, led, type: asked = 'text', onMove, onClose }: {
@@ -27,21 +28,21 @@ export function ChannelDialog({ channel, categoryId, categories, roles, led, typ
           ...(channel.type === 'voice' && { maxPeople: Number(data.get('maxPeople')), maxScreens: Number(data.get('maxScreens')) }) } })
         if (category !== channel.categoryId) await onMove(channel.id, category)
       }}>
-      <label>Nombre del canal<input name="name" defaultValue={channel?.name} maxLength={40} required autoFocus /></label>
-      {!channel && <label>Tipo<select value={type} onChange={(e) => setType(e.target.value === 'voice' ? 'voice' : 'text')}>
+      <Field label="Nombre del canal" name="name" defaultValue={channel?.name} maxLength={40} required autoFocus />
+      {!channel && <Select label="Tipo" value={type} onChange={(e) => setType(e.target.value === 'voice' ? 'voice' : 'text')}>
         <option value="text">Texto</option><option value="voice">Voz y video</option>
-      </select></label>}
-      <label>Categoría<select name="category" defaultValue={channel ? channel.categoryId ?? '' : categoryId ?? ''} disabled={!!led && !!channel}>
+      </Select>}
+      <Select label="Categoría" name="category" defaultValue={channel ? channel.categoryId ?? '' : categoryId ?? ''} disabled={!!led && !!channel}>
         <option value="">Sin categoría</option>
         {categories.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-      </select></label>
-      {channel?.type === 'voice' && <div className="pair">
-        <label>Máximo de personas<input name="maxPeople" type="number" min={2} max={100} defaultValue={channel.maxPeople} required /></label>
-        <label>Pantallas a la vez<input name="maxScreens" type="number" min={0} max={10} defaultValue={channel.maxScreens} required /></label>
+      </Select>
+      {channel?.type === 'voice' && <div className="grid grid-cols-2 items-end gap-2.5">
+        <Field label="Máximo de personas" name="maxPeople" type="number" min={2} max={100} defaultValue={channel.maxPeople} required />
+        <Field label="Pantallas a la vez" name="maxScreens" type="number" min={0} max={10} defaultValue={channel.maxScreens} required />
       </div>}
-      <label className="check"><input type="checkbox" checked={isPrivate} disabled={!!led} onChange={(e) => setPrivate(e.target.checked)} />Canal privado</label>
-      {isPrivate && <fieldset><legend>Equipos con acceso (los administradores siempre entran)</legend>
-        <Teams roles={led ? roles.filter((r) => led.includes(r.id)) : roles} selected={channel?.roles ?? (led?.length === 1 ? led : [])} /></fieldset>}
+      <Check checked={isPrivate} disabled={!!led} onChange={(e) => setPrivate(e.target.checked)}>Canal privado</Check>
+      {isPrivate && <Fieldset legend="Equipos con acceso (los administradores siempre entran)">
+        <Teams roles={led ? roles.filter((r) => led.includes(r.id)) : roles} selected={channel?.roles ?? (led?.length === 1 ? led : [])} /></Fieldset>}
     </Dialog>
   )
 }

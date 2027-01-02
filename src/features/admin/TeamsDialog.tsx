@@ -1,7 +1,14 @@
 import { useState } from 'react'
 import type { Position, Role } from '../../../shared/schema.ts'
 import { api, messageOf } from '../../lib/api.ts'
+import { Button } from '../../ui/Button.tsx'
+import { cn } from '../../ui/cn.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
+import { box, Check } from '../../ui/Field.tsx'
+import { ErrorText, Hint } from '../../ui/Text.tsx'
+
+const row = 'flex items-center gap-2'
+const field = cn(box, 'w-auto min-w-0 flex-1')
 
 export function TeamsDialog({ roles, positions, onClose }: { roles: Role[]; positions: Position[]; onClose: () => void }) {
   const [name, setName] = useState('')
@@ -13,43 +20,43 @@ export function TeamsDialog({ roles, positions, onClose }: { roles: Role[]; posi
     if (positionName.trim()) { await api('/positions', { method: 'POST', body: { name: positionName } }); setPositionName('') }
   })
   return (
-    <Dialog title="Equipos y roles" onClose={onClose}>
-      <h3>Equipos</h3>
+    <Dialog title="Equipos y roles" size="lg" onClose={onClose}>
+      <h3 className="font-bold">Equipos</h3>
       {roles.map((r) => (
-        <div className="row" key={r.id}>
-          <input defaultValue={r.name} maxLength={40} aria-label={`Nombre del equipo ${r.name}`}
+        <div className={row} key={r.id}>
+          <input data-slot="input" className={field} defaultValue={r.name} maxLength={40} aria-label={`Nombre del equipo ${r.name}`}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
             onBlur={(e) => { const next = e.target.value.trim(); if (next && next !== r.name) attempt(() => api('/roles/' + r.id, { method: 'PATCH', body: { name: next } })) }} />
-          <button type="button" onClick={() => {
+          <Button onClick={() => {
             if (confirm(`¿Borrar el equipo "${r.name}"? Sus miembros perderán el acceso a sus canales privados.`)) attempt(() => api('/roles/' + r.id, { method: 'DELETE' }))
-          }}>Borrar</button>
+          }}>Borrar</Button>
         </div>
       ))}
-      <div className="row">
-        <input value={name} maxLength={40} placeholder="Nuevo equipo" aria-label="Nuevo equipo" onChange={(e) => setName(e.target.value)}
+      <div className={row}>
+        <input data-slot="input" className={field} value={name} maxLength={40} placeholder="Nuevo equipo" aria-label="Nuevo equipo" onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
-        <button type="button" onClick={add}>Añadir</button>
+        <Button onClick={add}>Añadir</Button>
       </div>
-      <h3>Roles dentro de un equipo</h3>
-      <p className="hint">Con «Gestiona el equipo», quien tenga el rol añade y quita miembros, crea y edita sus canales privados y modera sus salas.</p>
+      <h3 className="mt-2 font-bold">Roles dentro de un equipo</h3>
+      <Hint>Con «Gestiona el equipo», quien tenga el rol añade y quita miembros, crea y edita sus canales privados y modera sus salas.</Hint>
       {positions.map((p) => (
-        <div className="row position" key={p.id}>
-          <input key={p.name} defaultValue={p.name} maxLength={40} aria-label={`Nombre del rol ${p.name}`}
+        <div className={cn(row, 'flex-wrap justify-between')} key={p.id}>
+          <input data-slot="input" className={cn(field, 'max-sm:basis-full')} key={p.name} defaultValue={p.name} maxLength={40} aria-label={`Nombre del rol ${p.name}`}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
             onBlur={(e) => { const next = e.target.value.trim(); if (next && next !== p.name) attempt(() => api('/positions/' + p.id, { method: 'PATCH', body: { name: next } })) }} />
-          <label className="check"><input key={p.manages} type="checkbox" defaultChecked={!!p.manages} aria-label={`${p.name} gestiona el equipo`}
-            onChange={(e) => attempt(() => api('/positions/' + p.id, { method: 'PATCH', body: { manages: e.target.checked } }))} />Gestiona el equipo</label>
-          <button type="button" aria-label={`Borrar rol ${p.name}`} onClick={() => {
+          <Check key={p.manages} defaultChecked={!!p.manages} aria-label={`${p.name} gestiona el equipo`}
+            onChange={(e) => attempt(() => api('/positions/' + p.id, { method: 'PATCH', body: { manages: e.target.checked } }))}>Gestiona el equipo</Check>
+          <Button aria-label={`Borrar rol ${p.name}`} onClick={() => {
             if (confirm(`¿Borrar el rol "${p.name}"? Nadie sale de su equipo.`)) attempt(() => api('/positions/' + p.id, { method: 'DELETE' }))
-          }}>Borrar</button>
+          }}>Borrar</Button>
         </div>
       ))}
-      <div className="row">
-        <input value={positionName} maxLength={40} placeholder="Nuevo rol, p. ej. Team Leader" aria-label="Nuevo rol" onChange={(e) => setPositionName(e.target.value)}
+      <div className={row}>
+        <input data-slot="input" className={field} value={positionName} maxLength={40} placeholder="Nuevo rol, p. ej. Team Leader" aria-label="Nuevo rol" onChange={(e) => setPositionName(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addPosition() } }} />
-        <button type="button" onClick={addPosition}>Añadir rol</button>
+        <Button onClick={addPosition}>Añadir rol</Button>
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      <ErrorText>{error}</ErrorText>
     </Dialog>
   )
 }

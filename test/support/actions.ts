@@ -1,4 +1,5 @@
 // What several browser tests do: writing, calls, phones, and the data a test starts from.
+import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BrowserContextOptions, Page } from 'playwright-core'
@@ -88,4 +89,16 @@ export const phone = async (t: Stage, who: string, options: BrowserContextOption
     if (shots) await page.screenshot({ path: join(shots, `movil-${where}.png`) })
   }
   return { context, page, review, check }
+}
+
+/** What is open on `page` has nothing to fix, as wide as it is and on the narrowest phone. */
+export async function reviewed(page: Page, name: string) {
+  const size = page.viewportSize()!, bad: string[] = []
+  for (const [label, next] of [[name, size], [`${name}-320`, { width: 320, height: 640 }]] as const) {
+    await page.setViewportSize(next)
+    for (const p of await problems(page)) bad.push(`${label}: ${p}`)
+    if (shots) await page.screenshot({ path: join(shots, `${label}.png`) })
+  }
+  await page.setViewportSize(size)
+  assert.deepEqual(bad, [])
 }

@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import type { LogEntry } from '../../../shared/schema.ts'
 import { api, messageOf } from '../../lib/api.ts'
 import { time } from '../../lib/dates.ts'
+import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
+import { ErrorText } from '../../ui/Text.tsx'
 
 export function LogDialog({ onClose }: { onClose: () => void }) {
   const [entries, setEntries] = useState<LogEntry[]>([])
@@ -14,12 +16,12 @@ export function LogDialog({ onClose }: { onClose: () => void }) {
   }, (e) => setError(messageOf(e)))
   useEffect(() => { load() }, [])
   return (
-    <Dialog title="Registro de administración" onClose={onClose}>
-      {error && <p className="error" role="alert">{error}</p>}
-      <ul>{entries.map((e) => (
-        <li key={e.id} className="entry"><span><strong>{e.actor}</strong> · {e.action}{e.target && `: ${e.target}`}</span><small>{time.format(e.created)}</small></li>
+    <Dialog title="Registro de administración" size="lg" onClose={onClose}>
+      <ErrorText>{error}</ErrorText>
+      <ul className="divide-y divide-line">{entries.map((e) => (
+        <li key={e.id} className="grid py-2 wrap-anywhere"><span><strong>{e.actor}</strong> · {e.action}{e.target && `: ${e.target}`}</span><small>{time.format(e.created)}</small></li>
       ))}</ul>
-      {more && <button type="button" onClick={() => load(entries.at(-1)!.id)}>Ver anteriores</button>}
+      {more && <Button size="sm" className="justify-self-center" onClick={() => load(entries.at(-1)!.id)}>Ver anteriores</Button>}
     </Dialog>
   )
 }

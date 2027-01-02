@@ -1,7 +1,7 @@
 // Categories, teams, private channels and temporary rooms.
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { fromTeamMenu, write } from '../support/actions.ts'
+import { fromTeamMenu, reviewed, write } from '../support/actions.ts'
 import { inRoom, scenario, shots, step } from '../support/browser.ts'
 
 await scenario(async (t) => {
@@ -43,11 +43,13 @@ await scenario(async (t) => {
   await ana.getByLabel('Nuevo rol').fill('Team Leader')
   await ana.getByRole('button', { name: 'Añadir rol' }).click()
   await ana.getByLabel('Team Leader gestiona el equipo').check()
+  await reviewed(ana, 'equipos')
   await ana.getByRole('button', { name: 'Cerrar', exact: true }).click()
   assert.equal(await beto.getByRole('button', { name: 'Opciones del equipo' }).count(), 0)
   await ana.getByRole('button', { name: 'Gestionar a Beto' }).click({ force: true })
   await ana.getByRole('dialog').getByLabel('Desarrollo', { exact: true }).check()
   await ana.getByLabel('Rol en Desarrollo').selectOption('Team Leader')
+  await reviewed(ana, 'rol-de-miembro')
   await ana.getByRole('button', { name: 'Guardar' }).click()
   await ana.locator('.group', { hasText: 'Desarrollo —' }).locator('.member', { hasText: 'Beto' }).locator('em', { hasText: 'Team Leader' }).waitFor()
   await fromTeamMenu(beto, 'Crear canal de equipo')

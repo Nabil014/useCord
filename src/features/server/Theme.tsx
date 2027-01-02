@@ -2,6 +2,8 @@
 import { Fragment, useLayoutEffect, useState } from 'react'
 import { THEMES, type Theme } from '../../../shared/schema.ts'
 import { Moving } from '../../ui/Moving.tsx'
+import { Option } from '../../ui/Option.tsx'
+import { Hint } from '../../ui/Text.tsx'
 
 const GROUPS: { title: string; themes: Theme[] }[] = [
   { title: 'De useCord', themes: ['oficina', 'classic', 'trasnoche', 'orbita', 'abisal', 'cordillera', 'cancha'] },
@@ -47,19 +49,19 @@ export function ServerBanner({ theme }: { theme: Theme }) {
 /** Each option is painted with its own colors, whatever the current theme is. */
 export function ThemePicker({ value, onChange }: { value: Theme; onChange: (theme: Theme) => void }) {
   return (
-    <div role="group" aria-labelledby="server-theme" className="themes">
-      <h3 id="server-theme">Tema</h3>
+    <div role="group" aria-labelledby="server-theme" className="grid gap-2.5">
+      <h3 id="server-theme" className="font-bold">Tema</h3>
       {GROUPS.map(({ title, themes }) => <Fragment key={title}>
-        <h4>{title}</h4>
-        <div className="options">
+        <h4 className="text-sm font-semibold text-dim">{title}</h4>
+        <div className="grid grid-cols-3 gap-2.5 md:grid-cols-6">
           {themes.map((id) => (
-            <button key={id} type="button" data-theme={id} aria-pressed={value === id} onClick={() => onChange(id)}>
+            <Option key={id} className="p-0" aria-pressed={value === id} onClick={() => onChange(id)}><span data-theme={id} className="grid size-full content-start gap-1.5 rounded-lg bg-side p-1.5 pb-2 text-ink">
               <span className="scene" aria-hidden="true">{fromEditor(id) ? <Lines /> : bannerFor(id) && <Moving src={bannerFor(id)} still />}<i /><i /><i /></span>{THEMES[id]}
-            </button>
+            </span></Option>
           ))}
         </div>
       </Fragment>)}
-      <p className="hint">Lo verá todo el equipo cuando guardes.</p>
+      <Hint>Lo verá todo el equipo cuando guardes.</Hint>
     </div>
   )
 }

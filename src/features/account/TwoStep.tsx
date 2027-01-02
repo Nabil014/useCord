@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { api } from '../../lib/api.ts'
-import { Password } from '../../ui/Field.tsx'
-import { Section } from '../../ui/Section.tsx'
+import { Button } from '../../ui/Button.tsx'
+import { Field, Password } from '../../ui/Field.tsx'
+import { part, Section } from '../../ui/Section.tsx'
+import { Hint } from '../../ui/Text.tsx'
 import { GoogleButton } from '../auth/index.ts'
 
 export function TwoStep({ on, google }: { on: boolean; google: boolean }) {
@@ -10,19 +12,19 @@ export function TwoStep({ on, google }: { on: boolean; google: boolean }) {
   const [codes, setCodes] = useState<string[] | null>(null)
   if (codes) {
     return (
-      <div className="codes">
-        <h3>Guarda estos códigos</h3>
-        <p className="hint">Cada uno sirve una vez, si pierdes el teléfono. No se vuelven a mostrar.</p>
-        <ul aria-label="Códigos de respaldo">{codes.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
-        <button type="button" onClick={() => setCodes(null)}>Ya los guardé</button>
+      <div className={part}>
+        <h3 className="text-lg font-bold">Guarda estos códigos</h3>
+        <Hint>Cada uno sirve una vez, si pierdes el teléfono. No se vuelven a mostrar.</Hint>
+        <ul aria-label="Códigos de respaldo" className="grid grid-cols-2 gap-1.5 rounded-lg bg-side p-3.5">{codes.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
+        <Button className="justify-self-start" onClick={() => setCodes(null)}>Ya los guardé</Button>
       </div>
     )
   }
   if (google && !setup) {
-    return <div className="codes" aria-label="Verificación en dos pasos">
-      <h3>Verificación en dos pasos</h3>
-      <p className="hint">{on ? 'Activada. Confirma tu cuenta de Google para desactivarla.' : 'Confirma tu cuenta de Google para configurarla.'}</p>
-      {!confirmGoogle ? <button type="button" onClick={() => setConfirmGoogle(true)}>{on ? 'Desactivar dos pasos' : 'Configurar'}</button> :
+    return <div className={part} aria-label="Verificación en dos pasos">
+      <h3 className="text-lg font-bold">Verificación en dos pasos</h3>
+      <Hint>{on ? 'Activada. Confirma tu cuenta de Google para desactivarla.' : 'Confirma tu cuenta de Google para configurarla.'}</Hint>
+      {!confirmGoogle ? <Button className="justify-self-start" onClick={() => setConfirmGoogle(true)}>{on ? 'Desactivar dos pasos' : 'Configurar'}</Button> :
       <GoogleButton required onCredential={async credential => {
         const options = { method: 'POST', body: { credential } }
         if (on) await api('/me/2fa/disable', options)
@@ -35,7 +37,7 @@ export function TwoStep({ on, google }: { on: boolean; google: boolean }) {
     return (
       <Section key="off" title="Verificación en dos pasos" submit="Desactivar dos pasos" done=""
         onSubmit={(data) => api('/me/2fa/disable', { method: 'POST', body: { password: data.get('password') } })}>
-        <p className="ok">Activada.</p>
+        <p className="text-sm font-medium text-live">Activada.</p>
         <Password label="Contraseña actual" name="password" autoComplete="current-password" required />
       </Section>
     )
@@ -46,9 +48,9 @@ export function TwoStep({ on, google }: { on: boolean; google: boolean }) {
       setSetup(null)
       setCodes(got.codes)
     }}>
-      <p className="hint">En tu aplicación de autenticación, añade una cuenta con esta clave. <a href={setup.uri}>Abrir en la aplicación</a></p>
-      <code className="secret">{setup.secret.match(/.{4}/g)!.join(' ')}</code>
-      <label>Código de 6 cifras<input name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={6} /></label>
+      <Hint>En tu aplicación de autenticación, añade una cuenta con esta clave. <a href={setup.uri}>Abrir en la aplicación</a></Hint>
+      <code className="secret block rounded-lg bg-side p-3.5 text-[16px] wrap-anywhere select-all">{setup.secret.match(/.{4}/g)!.join(' ')}</code>
+      <Field label="Código de 6 cifras" name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={6} />
     </Section>
   ) : (
     <Section key="start" title="Verificación en dos pasos" submit="Configurar" done="" onSubmit={async (data) =>

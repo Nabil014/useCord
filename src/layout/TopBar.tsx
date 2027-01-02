@@ -19,7 +19,7 @@ export function TopBar() {
       <span className="small-face max-md:ml-1">{channel?.group ? <GroupFace /> : channel?.direct ? <Avatar id={channel.peer!} name={channel.name} online={online.has(channel.peer!)} />
         : channel && <Icon name={channel.private ? 'lock' : channel.type === 'text' ? 'hash' : 'voice'} className="text-dim" />}</span>
       <h2 className="ml-1 min-w-0 flex-1 truncate text-lg font-bold">{channel?.name ?? 'Sin canales'}</h2>
-      {!connected && <span className="status" role="status">Reconectando…</span>}
+      {!connected && <span className="text-sm font-semibold text-live" role="status">Reconectando…</span>}
       {channel?.type === 'voice' && <IconButton icon="chat" label="Chat de la sala" aria-pressed={chatOpen} onClick={() => toggleRoomChat(channel, chatOpen)}>
         <Badge unread={unread[channel.id]} className="absolute -top-0.5 -right-0.5" />
       </IconButton>}

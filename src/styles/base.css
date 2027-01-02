@@ -1,43 +1,31 @@
-/* The look before version 2. Each screen that moves to Tailwind takes its rules out of these files.
-   Components with `data-slot` are already new: the rules for bare elements skip them. */
+/* What every page starts from. Any utility wins over it. */
 [hidden] { display: none !important; }
 body { background: var(--main); color: var(--text); }
 h1, h2, h3 { font-weight: 700; line-height: 1.2; }
-ul { list-style: none; padding: 0; }
-hr { border: 0; }
 small, time { color: var(--dim); font-size: 12px; font-weight: 400; }
 a { color: var(--link); overflow-wrap: anywhere; }
-button:where(:not([data-slot])), input:where(:not([data-slot])), select:where(:not([data-slot])), textarea:where(:not([data-slot])) { font: inherit; color: inherit; border: 0; border-radius: 8px; background: var(--high); padding: 9px 14px; }
-input:where(:not([data-slot])) { border: 1px solid var(--field); background: var(--rail); }
 ::placeholder { color: var(--dim); opacity: 1; }
 button { cursor: pointer; }
-button:where(:not([data-slot])) { font-weight: 600; }
-button:hover:where(:not(:disabled, [data-slot])) { filter: brightness(1.14); }
 button:disabled { opacity: .5; cursor: default; }
 button svg { flex: none; }
+main:focus { outline: 0; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.primary { background: var(--accent); color: var(--on-accent); }
-.square { width: 38px; height: 38px; flex: none; padding: 0; display: grid; place-items: center; background: none; }
-.link, .icon { background: none; padding: 6px 8px; color: var(--dim); }
-.link:hover, .icon:hover { color: var(--text); }
-.icon { flex: none; display: grid; place-items: center; min-width: 30px; min-height: 30px; padding: 0; }
-.icon:hover { background: var(--high); }
-.error { color: var(--bad); padding: 4px 16px; }
-.ok { color: var(--live); }
-.hint { color: var(--dim); font-size: 14px; }
-.status { color: var(--live); font-weight: 600; font-size: 14px; }
-.notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--high); border-radius: 8px; padding: 6px 8px 6px 14px; }
-main > .notice { margin: 10px 16px 0; }
+/* Fingers: bigger targets, and 16px fields so phones don't zoom in on them. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+  button, select { min-height: 44px; }
+}
 .logo { flex: none; display: grid; place-items: center; border-radius: 31%; background: var(--accent); color: var(--on-accent); }
-.badge { min-width: 18px; background: var(--red); color: #fff; border-radius: 9px; padding: 0 5px; font-size: 12px; line-height: 18px; font-weight: 700; text-align: center; }
-.badge.quiet { background: var(--accent); color: var(--on-accent); }
+.clock { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--live); white-space: nowrap; }
 
 /* People: a photo or an initial, always round, always in their color. */
 .avatar { position: relative; flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--person); color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1; }
-.animated-photo { width: min(100%, 256px, 34dvh); aspect-ratio: 1; margin: auto; border-radius: 50%; }
-.avatar :is(img, canvas), .animated-photo :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.avatar :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .avatar.online::after { content: ""; position: absolute; box-sizing: border-box; right: -3px; bottom: -3px; width: 16px; height: 16px; border-radius: 50%; background: var(--live); border: 3px solid var(--side); }
 /* The dot's color says how available someone is; the word is written beside it. */
 .avatar.online.away::after { background: #f0b232; }
 .avatar.online.busy::after { background: #f47b30; }
 .avatar.online.dnd::after { background: var(--red); }
+.small-face .avatar { width: 26px; height: 26px; font-size: 13px; }
+.small-face .avatar.online::after { width: 13px; height: 13px; }
+.tiny-face .avatar { width: 22px; height: 22px; font-size: 11px; }

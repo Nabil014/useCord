@@ -97,7 +97,7 @@ try {
   const ana = await person('Ana', invite)
   await ana.getByRole('button', { name: 'Invitar' }).click()
   const code = (await ana.getByLabel('Enlace de invitación').inputValue()).split('invite=')[1]!
-  await ana.getByRole('button', { name: 'Copiar' }).evaluate((b) => b.closest('.invite')!.setAttribute('hidden', ''))
+  await ana.getByRole('button', { name: 'Copiar' }).evaluate((b) => b.closest('[data-slot=invite]')!.setAttribute('hidden', ''))
   const beto = await person('Beto', code, true)
   const write = async (page: Page, text: string) => {
     await page.getByLabel('Mensaje', { exact: true }).fill(text)

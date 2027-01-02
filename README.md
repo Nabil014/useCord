@@ -85,7 +85,7 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/store/` | El estado compartido: los datos (`store.ts`), lo que se calcula de ellos (`selectors.ts`) y lo que los cambia (`actions.ts`) |
 | `src/ui/` | Piezas que se repiten: botón, campo, menú, diálogo, avatar, iconos |
 | `src/lib/` | Utilidades sin pantalla: peticiones, fechas, sonidos |
-| `src/styles/` | La configuración de Tailwind, los colores de cada tema y los estilos anteriores a la versión 2 |
+| `src/styles/` | La configuración de Tailwind, los colores de cada tema y el CSS que Tailwind no cubre |
 | `public/sw.js`, `server/core/push.ts` | Avisos, también con la app cerrada |
 | `server/modules/auth/totp.ts` | Códigos de verificación |
 | `server/modules/auth/google-token.ts` | Validación de la identidad de Google con `node:crypto` |
@@ -102,7 +102,7 @@ Cada carpeta de `src/` solo usa las que están antes en esta lista: `lib`, `ui`,
 - **El estado que solo usa una pieza** se queda en ella. Va a `src/store/` cuando lo necesitan varias.
 - **Un componente** se mueve a `src/ui/` cuando lo usan dos funciones y no sabe nada de ninguna.
 
-**Estilos.** Lo nuevo se escribe con Tailwind en el propio componente, con los colores del tema (`bg-surface`, `text-dim`, `border-line`…) que define `src/styles/tailwind.css`. Los archivos CSS de antes están en una capa de menos prioridad (`legacy`): cualquier clase de Tailwind les gana, y se borran según se rehace cada pantalla. Las piezas nuevas llevan `data-slot`, que las libra de los estilos viejos de `button` e `input`. Los iconos son de Lucide (`src/ui/Icon.tsx`) y los menús, de Base UI.
+**Estilos.** Lo nuevo se escribe con Tailwind en el propio componente, con los colores del tema (`bg-surface`, `text-dim`, `border-line`…) que define `src/styles/tailwind.css`. El CSS propio queda para lo que Tailwind no dice bien: los temas, el reparto de la llamada, los perfiles y algunas animaciones. Está en una capa de menos prioridad (`own`): cualquier clase de Tailwind le gana, salvo en `call.css` y `board.css`, que van sin capa. Para botones, campos, ventanas y textos usa las piezas de `src/ui/` (`Button`, `Field`, `Dialog`, `Text`…); un `button` o un `input` sueltos no traen estilo. Los iconos son de Lucide (`src/ui/Icon.tsx`) y los menús, de Base UI.
 
 **Direcciones.** Cada conversación tiene la suya (`/c/<id>`, y `/mensajes` para los mensajes privados), así que funcionan «atrás», «adelante» y recargar. Las lleva `useAddress`, en `src/app/effects.ts`.
 

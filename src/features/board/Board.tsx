@@ -11,7 +11,7 @@ import { api, ApiError, messageOf } from '../../lib/api.ts'
 import type { Subscribe } from '../../lib/events.ts'
 import { themeNow } from '../../store/selectors.ts'
 import { useApp } from '../../store/store.ts'
-import { Icon } from '../../ui/Icon.tsx'
+import { Notice } from '../../ui/Notice.tsx'
 import { Empty } from '../../ui/Text.tsx'
 import '@excalidraw/excalidraw/index.css'
 
@@ -277,7 +277,7 @@ export default function Board({ channel, members, subscribe, tell }: { channel: 
 
   return (
     <section className="whiteboard" aria-label={`Pizarra de ${channel.name}`}>
-      {problem && <p className="notice" role="alert">{problem}<button className="icon" aria-label="Cerrar aviso" onClick={() => setProblem('')}><Icon name="close" size={16} /></button></p>}
+      {problem && <Notice className="m-2" onClose={() => setProblem('')}>{problem}</Notice>}
       {!start ? <Empty role="status">{failed || 'Abriendo la pizarra…'}</Empty> : (
         <div className="whiteboard-canvas" ref={box}>
           <Excalidraw excalidrawAPI={(c: unknown) => { if (sync.current) sync.current.canvas = c as Canvas }}

@@ -3,15 +3,17 @@ import { Members } from '../features/people/index.ts'
 import { createInvite, edit, leaveGroup, messageTo, removeMember, setNotice } from '../store/actions.ts'
 import { channelOf, useLed, useOnline, useSelf } from '../store/selectors.ts'
 import { set, useApp, usePick } from '../store/store.ts'
+import { Button } from '../ui/Button.tsx'
+import { box } from '../ui/Field.tsx'
+import { Hint } from '../ui/Text.tsx'
 
 function Invitation({ link }: { link: string }) {
   const name = useApp((s) => s.server.name)
   return (
-    <div className="invite">
-      <strong>Entra a {name}</strong>
-      <small>Sirve para 25 personas durante 7 días.</small>
-      <input readOnly value={link} aria-label="Enlace de invitación" onFocus={(e) => e.target.select()} />
-      <button onClick={() => navigator.clipboard.writeText(link).then(() => set({ invite: null }), () => setNotice('Copia el enlace a mano.'))}>Copiar enlace</button>
+    <div data-slot="invite" className="mt-2.5 grid gap-2.5 rounded-xl bg-raised p-3.5">
+      <div><strong className="font-semibold wrap-anywhere">Entra a {name}</strong><Hint>Sirve para 25 personas durante 7 días.</Hint></div>
+      <input data-slot="input" readOnly value={link} className={box} aria-label="Enlace de invitación" onFocus={(e) => e.target.select()} />
+      <Button size="sm" look="primary" onClick={() => navigator.clipboard.writeText(link).then(() => set({ invite: null }), () => setNotice('Copia el enlace a mano.'))}>Copiar enlace</Button>
     </div>
   )
 }
@@ -22,15 +24,15 @@ export function PeoplePanel() {
   const group = channel?.group, admin = !group && !!self.admin
   return (
     <aside aria-label="Miembros" className="w-66 shrink-0 overflow-y-auto border-l border-line bg-surface px-2 py-2.5 [scrollbar-color:var(--high)_transparent] [scrollbar-width:thin] max-xl:absolute max-xl:top-15 max-xl:right-0 max-xl:bottom-0 max-xl:z-10 max-xl:shadow-pop max-md:w-full max-md:border-0">
-      {group && <div className="manage">
-        <button onClick={() => edit({ kind: 'add-people', id: channel.id })}>Añadir</button>
-        <button onClick={() => edit({ kind: 'group', id: channel.id })}>Editar</button>
-        <button onClick={() => leaveGroup(channel)}>Salir</button>
+      {group && <div className="flex gap-1.5">
+        <Button size="sm" className="flex-1 px-1" onClick={() => edit({ kind: 'add-people', id: channel.id })}>Añadir</Button>
+        <Button size="sm" className="flex-1 px-1" onClick={() => edit({ kind: 'group', id: channel.id })}>Editar</Button>
+        <Button size="sm" className="flex-1 px-1" onClick={() => leaveGroup(channel)}>Salir</Button>
       </div>}
-      {admin && <div className="manage">
-        <button onClick={createInvite}>Invitar</button>
-        <button onClick={() => edit({ kind: 'teams' })}>Equipos</button>
-        <button onClick={() => edit({ kind: 'log' })}>Registro</button>
+      {admin && <div className="flex gap-1.5">
+        <Button size="sm" className="flex-1 px-1" onClick={createInvite}>Invitar</Button>
+        <Button size="sm" className="flex-1 px-1" onClick={() => edit({ kind: 'teams' })}>Equipos</Button>
+        <Button size="sm" className="flex-1 px-1" onClick={() => edit({ kind: 'log' })}>Registro</Button>
       </div>}
       {!group && invite && <Invitation link={invite} />}
       <Members members={group ? members.filter((m) => m.id === self.id || group.people.includes(m.id)) : members} roles={group ? [] : roles}
