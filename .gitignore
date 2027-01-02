@@ -6,6 +6,8 @@ data-tailscale
 backups
 # De Discord: los descarga npm run sounds.
 public/sounds
+# El motor y el modelo de transcripción: los descarga npm run transcripcion.
+vendor
 .env
 .env.*
 spikes/*/target/

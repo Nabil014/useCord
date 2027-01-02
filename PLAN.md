@@ -9,9 +9,10 @@ Primero la web. El escritorio (Tauri 2) viene después y reutiliza la misma inte
 | Parte | Tecnología | Estado |
 |---|---|---|
 | Lenguaje | TypeScript | En uso |
-| Interfaz | React + Vite, CSS propio | En uso |
-| Arrastrar y ordenar | dnd-kit | Añadir |
-| Menús y diálogos accesibles | Radix UI | Añadir |
+| Interfaz | React + Vite, Tailwind CSS | En uso |
+| Menús accesibles | Base UI | En uso |
+| Iconos y avisos | Lucide y Sonner | En uso |
+| Pizarra | Excalidraw | En uso |
 | Servidor | Node + Express | En uso |
 | Tiempo real (chat, presencia) | WebSocket (ws) | En uso |
 | Voz, cámara y pantalla | LiveKit | En uso |
@@ -114,6 +115,18 @@ Para repetir: `npm run test:load -- crowd`, `quality` o `screens` (requiere Dock
 - [~] 30. Copias de seguridad y prueba de restauración: automático y probado en local; falta en el servidor y sacar las copias fuera
 - [~] 31. Alertas de caídas, disco y ancho de banda: probado en local; falta el webhook y la revisión externa
 - [ ] 32. Beta con un equipo, luego 30 personas y después toda la empresa (ver `deploy/BETA.md`)
+
+## Etapa 7. Versión 2 (issue #62)
+El diseño y las funciones del prototipo ([PROTOTIPO.md](PROTOTIPO.md)) en la app.
+- [x] Código por módulos, Tailwind y diseño nuevo en todas las pantallas
+- [x] Pedidos, pendientes, «Mi día», concentración, reporte y «Mi equipo»
+- [x] Comunicados con «Enterado», `@todos` y llamar a todos
+- [x] Llamar con un motivo y tocar la puerta
+- [x] Reuniones: plantillas, herramientas, ficha y decisiones
+- [x] Portada, invitación con nombre y primeros pasos
+- [ ] Integraciones, que necesitan claves: Google Calendar, GitHub, Telegram y OpenProject
+- [ ] Envío de correos: código al registrarse y recuperar la contraseña sin un administrador
+- [ ] Varias empresas en una instalación, y cobro
 
 ## Después: escritorio
 Alternativa en estudio: una app nativa y el servidor en Rust, con sus tareas en [PLAN-RUST.md](PLAN-RUST.md). La etapa A decide entre esa opción y la de abajo.

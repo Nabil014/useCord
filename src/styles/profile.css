@@ -1,0 +1,64 @@
+/* Profiles. The banner melts into the card, and its owner's two colors tint the rest. */
+.tinted { --shade: var(--side); --l1: color-mix(in oklab, var(--one, var(--person)) 58%, #fff); --l2: color-mix(in oklab, var(--two, var(--person)) 58%, #fff); --pad: 18px; }
+/* Dark enough for white text over any two colors, even white. */
+.themed { color-scheme: dark; --text: #fff; --focus: #fff; --dim: #e9e6f2; --bad: #ffd0d4; --live: #5ee6a8; --link: #fff;
+  --raised: #ffffff29; --high: #ffffff3d; --line: #ffffff1f; --accent: #fff; --on-accent: #17121f;
+  --shade: color-mix(in oklab, oklch(from var(--one) min(l, .68) c h) 52%, #0d0620);
+  --base: color-mix(in oklab, oklch(from var(--two) min(l, .68) c h) 50%, #0d0620); color: #fff; }
+/* The card itself: what is inside takes these as its own colors. */
+.tinted { background: var(--side); }
+.tinted.themed { background: linear-gradient(var(--shade), var(--base)); }
+.tinted > :is(.identity, .about, .reach) { padding-inline: var(--pad); }
+.tinted p { overflow-wrap: anywhere; }
+.pixels { image-rendering: pixelated; }
+.banner { width: 100%; height: 96px; overflow: hidden; background: var(--one, var(--person));
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--melt, 32px) + 1px) no-repeat, url("../assets/dither.png") bottom / calc(var(--melt, 32px) / 4) var(--melt, 32px) repeat-x; }
+.banner:has(img, canvas) { height: auto; aspect-ratio: 3 / 1; background: none; }
+.banner img, .banner canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.identity { display: grid; grid-template: "photo note" auto "name name" auto / auto minmax(0, 1fr); align-items: end; gap: 10px 12px; }
+.framed { grid-area: photo; position: relative; z-index: 1; width: var(--photo, 104px); aspect-ratio: 1; margin: calc(var(--photo, 104px) * -.54 - 14px) 0 0 -6px; }
+.framed::before { content: ""; position: absolute; inset: 4%; border-radius: 50%; background: var(--shade); }
+.framed .avatar { position: absolute; inset: 12%; width: 76%; height: 76%; font-size: calc(var(--photo, 104px) * .32); }
+.framed svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.framed .from { stop-color: var(--l1); }
+.framed .to { stop-color: var(--l2); }
+.framed .hole { fill: var(--shade); }
+.dot { fill: var(--live); }
+.dot.away { fill: #f0b232; }
+.dot.busy { fill: #f47b30; }
+.dot.dnd { fill: var(--red); }
+.availability { grid-area: note; padding-bottom: 8px; font-size: 14px; font-weight: 600; color: var(--dim); }
+.lettered { grid-area: name; min-width: 0; font-size: calc(var(--name, 34px) * var(--k, 1)); line-height: 1.2; font-weight: 800; letter-spacing: -.03em; overflow-wrap: anywhere; filter: drop-shadow(0 .035em 0 #08051299); }
+.lettered.pixel { --k: 1.08; font-family: "Pixelify Sans", "Onest Variable", monospace; font-weight: 600; letter-spacing: 0; }
+.lettered.gothic { --k: 1.3; font-family: "Jacquard 24", "Onest Variable", serif; font-weight: 400; letter-spacing: 0; line-height: 1; }
+.lettered.neon { --k: 1.06; font-family: "Tilt Neon", "Onest Variable", sans-serif; font-weight: 400; letter-spacing: 0; filter: drop-shadow(0 0 .25em var(--l1)); }
+.lettered.comic { --k: 1.16; font-family: Bangers, "Onest Variable", sans-serif; font-weight: 400; letter-spacing: .03em; }
+.lettered.poster { --k: .8; font-family: Bungee, "Onest Variable", sans-serif; font-weight: 400; letter-spacing: -.02em; }
+/* The text keeps a color of its own, for browsers that cannot paint it with a gradient. */
+.themed .lettered { color: #fff; background: linear-gradient(95deg, var(--l1), #fff 48%, var(--l2)); background-clip: text; -webkit-text-fill-color: transparent; }
+
+/* Someone's whole profile, and yours in the editor: everything in it measures by its width. */
+:is(.full, .whole) { container-type: inline-size; --melt: 64px; --photo: clamp(136px, 24cqw, 232px); --name: clamp(46px, 9.6cqw, 92px); }
+:is(.full, .whole) > * { --pad: clamp(20px, 5cqw, 48px); padding-inline: var(--pad); }
+:is(.full, .whole) > :is(.banner, button) { padding: 0; }
+:is(.full, .whole) .banner { min-height: 190px; }
+:is(.full, .whole) .identity { grid-template: "photo name" 1fr "photo note" auto / auto minmax(0, 1fr); gap: 0 28px; }
+:is(.full, .whole) .framed { margin: calc(var(--photo) * -.48 - 14px) 0 0 -8px; }
+:is(.full, .whole) .lettered { align-self: end; line-height: 1; }
+:is(.full, .whole) .availability { padding: 8px 0 14px; font-size: 16px; }
+dialog.full[open] { grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+.full > :is(.banner, .identity) { grid-column: 1 / -1; }
+.full > :is(.about, .reach) { margin-top: 14px; align-content: start; }
+.full > .reach { grid-column: 2; }
+@media (max-width: 760px) {
+  dialog.full[open] { grid-template: auto auto auto 1fr / minmax(0, 1fr); }
+  .full > .reach { grid-column: 1; align-content: space-between; }
+  .full .banner:has(img, canvas) { aspect-ratio: auto; height: 260px; }
+  :is(.full, .whole) .identity { grid-template: "photo" auto "name" auto "note" auto / minmax(0, 1fr); }
+  :is(.full, .whole) .lettered { padding-top: 10px; }
+  :is(.full, .whole) .availability { padding-bottom: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .orbit { transform-origin: 60px 60px; animation: orbit 14s linear infinite; }
+}
+@keyframes orbit { to { transform: rotate(360deg); } }

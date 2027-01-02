@@ -2,7 +2,7 @@
 // Chrome encodes each frame as WebP; joining them is just a container around the same data.
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
-import { SAMPLE_BANNERS } from '../src/banners.ts'
+import { SAMPLE_BANNERS } from '../src/features/profile/banners.ts'
 
 const WIDTH = 720, HEIGHT = 240, FRAMES = 60, FRAME_MS = 60
 

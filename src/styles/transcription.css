@@ -1,0 +1,5 @@
+/* Each bar rises with your voice, the middle ones more. */
+.meter { display: inline-flex; align-items: center; gap: 2px; height: 20px; }
+.meter i { width: 3px; height: calc(4px + var(--level, 0) * var(--rise, 8px)); border-radius: 2px; background: var(--live); transition: height .08s linear; }
+.meter i:nth-child(2), .meter i:nth-child(4) { --rise: 12px; }
+.meter i:nth-child(3) { --rise: 16px; }

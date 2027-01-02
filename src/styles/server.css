@@ -1,0 +1,26 @@
+/* The theme's drawing over the menu. */
+nav > .banner { flex: none; }
+/* The image changes under the pointer: only the box, which stays, can tell when it leaves. */
+nav > .banner > * { pointer-events: none; }
+@media (max-height: 560px) { nav > .banner { display: none; } }
+/* The themes from VS Code show an editor instead of a drawing. Its measures are in em, so the picker only has to shrink the text. */
+.banner.editing { height: 84px; background: var(--main); border-bottom: 1px solid var(--line); mask: none; }
+.lines { display: block; padding: .55em 0; font: 10.5px/1.44 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--text); text-align: left; white-space: pre; overflow: hidden; counter-reset: line; }
+.lines > span { display: block; counter-increment: line; }
+.lines > span::before { content: counter(line); display: inline-block; width: 2em; margin-right: 1em; text-align: right; color: var(--dim); opacity: .6; }
+.lines > .here { background: var(--hover); }
+.lines b { font-weight: 400; }
+.lines .key { color: var(--code-key); }
+.lines .str { color: var(--code-str); }
+.lines .fn { color: var(--code-fn); }
+.lines .type { color: var(--code-type); }
+.lines .note { color: var(--code-note); }
+/* In the theme picker, each option is a tiny server, with its banner, its channels and its button. */
+.scene { position: relative; display: block; width: 100%; aspect-ratio: 8 / 5; border-radius: 6px; overflow: hidden; background: linear-gradient(90deg, var(--rail) 16%, var(--side) 16% 46%, var(--main) 46%); }
+/* Oficina is the only one with a dark menu and a light page. */
+[data-theme=oficina] > .scene { background: linear-gradient(90deg, var(--shell) 46%, var(--main) 46%); }
+.scene canvas { position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 3 / 1; object-fit: cover; }
+.scene .lines { position: absolute; inset: 0 0 auto; height: 53%; font-size: 4px; background: var(--main); border-bottom: 1px solid var(--line); }
+.scene i { position: absolute; height: 6%; border-radius: 3px; background: var(--dim); left: 21%; width: 18%; bottom: 32%; }
+.scene i:nth-of-type(2) { left: 52%; width: 34%; background: var(--text); }
+.scene i:nth-of-type(3) { left: 52%; width: 40%; height: 14%; bottom: 10%; background: var(--accent); }

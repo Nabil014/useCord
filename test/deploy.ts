@@ -12,7 +12,7 @@ import { connect } from 'node:tls'
 import { promisify } from 'node:util'
 import { randomBytes } from 'node:crypto'
 import { chromium, type Page } from 'playwright-core'
-import { playing, step } from './harness.ts'
+import { enterRoom, playing, step, toGeneral } from './support/browser.ts'
 
 const run = promisify(execFile)
 const alerts: string[] = []
@@ -90,14 +90,15 @@ try {
     await page.getByLabel('Correo electrónico').fill(crypto.randomUUID() + '@example.com')
     await page.getByLabel('Contraseña', { exact: true }).fill('contraseña-de-prueba')
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
-    await page.getByLabel('Mensaje', { exact: true }).waitFor()
+    if (name === 'Ana') await page.getByRole('button', { name: 'Ahora no' }).click()
+    await toGeneral(page)
     return page
   }
   const invite = (await compose('logs', 'app')).match(/invitación: ([\w-]+)/)![1]!
   const ana = await person('Ana', invite)
   await ana.getByRole('button', { name: 'Invitar' }).click()
   const code = (await ana.getByLabel('Enlace de invitación').inputValue()).split('invite=')[1]!
-  await ana.getByRole('button', { name: 'Copiar' }).evaluate((b) => b.closest('.invite')!.setAttribute('hidden', ''))
+  await ana.getByRole('button', { name: 'Copiar' }).evaluate((b) => b.closest('[data-slot=invite]')!.setAttribute('hidden', ''))
   const beto = await person('Beto', code, true)
   const write = async (page: Page, text: string) => {
     await page.getByLabel('Mensaje', { exact: true }).fill(text)
@@ -111,8 +112,7 @@ try {
   step('cuentas, chat en vivo y archivos por HTTPS')
 
   for (const page of [ana, beto]) {
-    await page.getByRole('button', { name: /Sala principal/ }).first().click()
-    await page.getByRole('main').getByRole('button', { name: 'Silenciar' }).waitFor()
+    await enterRoom(page)
     await page.getByRole('main').getByRole('button', { name: 'Encender cámara' }).click()
     await page.getByRole('button', { name: 'Activar cámara' }).click()
   }

@@ -1,4 +1,4 @@
-// Writes src/emojiData.ts: every emoji with its name and search words in Spanish, from emojibase-data (MIT).
+// Writes src/features/chat/emoji/emojiData.ts: every emoji with its name and search words in Spanish, from emojibase-data (MIT).
 // It is in the repository, so this is only needed to update it.
 import { writeFileSync } from 'node:fs'
 import { isEmoji } from '../shared/schema.ts'
@@ -27,7 +27,7 @@ const lines = groups.filter((g) => g.order !== COMPONENTS).map((g) => {
   })
   return `  [${JSON.stringify(g.message[0]!.toUpperCase() + g.message.slice(1))}, ${JSON.stringify(list)}],`
 })
-writeFileSync(new URL('../src/emojiData.ts', import.meta.url), `// Written by scripts/emojis.ts from emojibase-data (MIT, © Miles Johnson). Don't edit it by hand.
+writeFileSync(new URL('../src/features/chat/emoji/emojiData.ts', import.meta.url), `// Written by scripts/emojis.ts from emojibase-data (MIT, © Miles Johnson). Don't edit it by hand.
 /** The emoji, its name, more words to find it by and, if it has them, its five skin tones. */
 export type Emoji = [emoji: string, label: string, tags?: string, skins?: string]
 export const GROUPS: [name: string, emojis: Emoji[]][] = [

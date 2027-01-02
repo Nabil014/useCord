@@ -1,0 +1,38 @@
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source '../**/*.tsx';
+
+/* The design's measures. In pixels: the page's own text size is 15px. */
+@theme {
+  --spacing: 4px;
+  --breakpoint-*: initial;
+  --breakpoint-sm: 480px;
+  --breakpoint-md: 761px;  /* From here the menu stays in sight. */
+  --breakpoint-lg-auth: 941px;
+  --breakpoint-wide: 1081px; /* The profile editor, side by side. */
+  --breakpoint-xl: 1181px; /* And from here, the people beside the page. */
+  --text-*: initial;
+  --text-xs: 12px; --text-xs--line-height: 16px;
+  --text-sm: 13px; --text-sm--line-height: 18px;
+  --text-base: 15px; --text-base--line-height: 22px;
+  --text-lg: 18px; --text-lg--line-height: 24px;
+  --text-xl: 21px; --text-xl--line-height: 26px;
+  --text-2xl: 28px; --text-2xl--line-height: 32px;
+  --radius-*: initial;
+  --radius-sm: 6px; --radius-md: 9px; --radius-lg: 12px; --radius-xl: 14px; --radius-2xl: 18px;
+  --shadow-pop: 0 10px 36px #061a1a4d;
+  --color-*: initial;
+  --color-white: #fff;
+  --color-black: #000;
+}
+/* The theme's colors, which change with it and with where you are: the menu or a page. */
+@theme inline {
+  --font-sans: "Onest Variable", "Segoe UI", system-ui, sans-serif;
+  --color-surface: var(--main); --color-side: var(--side); --color-rail: var(--rail); --color-stage: var(--stage);
+  --color-hover: var(--hover); --color-raised: var(--raised); --color-high: var(--high);
+  --color-line: var(--line); --color-field: var(--field); --color-focus: var(--focus);
+  --color-ink: var(--text); --color-dim: var(--dim); --color-link: var(--link); --color-mention: var(--mention);
+  --color-accent: var(--accent); --color-on-accent: var(--on-accent);
+  --color-live: var(--live); --color-bad: var(--bad); --color-red: var(--red);
+}

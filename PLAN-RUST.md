@@ -37,7 +37,7 @@ En orden de ejecución: primero lo que puede tumbar el plan.
 - [~] **R1. Medir la web actual** (S). Memoria, procesador y fps en Chrome, en un Windows y un Mac normales del equipo: en reposo, en llamada con 6 y 15 cámaras, y compartiendo en las cuatro calidades (1440p15, 1080p30, 1080p60 y 1440p60).
   - Anotar modelo, memoria y tarjeta gráfica de cada equipo (en Windows: Intel, AMD o NVIDIA).
   - Anotar si Chrome codificó con la tarjeta gráfica o con el procesador.
-  - Sumar la memoria y el procesador de todos los procesos de Chrome (`test/load.ts` no los mide).
+  - Sumar la memoria y el procesador de todos los procesos de Chrome (`test/performance/load.ts` no los mide).
   - Fijar las cámaras simuladas, el contenido compartido, el tamaño de ventana y la duración, y repetir cada medida varias veces. R3 y R4 usan las mismas condiciones.
 
   *Listo:* tabla con los números y las condiciones en este archivo. **Hecho en un Mac y en un PC con Windows (NVIDIA)** (ver «Resultados»).
@@ -76,7 +76,7 @@ En orden de ejecución: primero lo que puede tumbar el plan.
 - El sistema decodifica y codifica video fuera de Chrome: sumó 0–2 % más.
 - **Chrome codificó la pantalla con el procesador (OpenH264)**, no con la tarjeta gráfica. En una prueba aparte en este Mac, a 1080p60, el perfil H.264 `42e01f` usó OpenH264 y los perfiles `42001f` y `4d001f` usaron VideoToolbox. Arreglado después en la configuración de LiveKit (ver «Windows: R1 y R3»); falta volver a medir en Mac.
 
-Para repetir: `npm run livekit`, `npm run build` y `node --env-file=.env test/measure.ts`.
+Para repetir: `npm run livekit`, `npm run build` y `node --env-file=.env test/performance/measure.ts`.
 
 #### R3. Llamada mínima en Rust (Mac)
 
@@ -157,13 +157,13 @@ Compartiendo una pestaña animada en la web (su coste está incluido; sola gasta
 
 - [ ] **R6. Proyecto Rust** (S). Carpeta `rust/` con tres partes: `shared` (contrato), `client` y `server`. Formato, `clippy` y pruebas con un comando.
 - [ ] **R7. Contrato en Rust** (M). Pasar `shared/schema.ts`: tipos, eventos del WebSocket, límites y mensajes de error en español. *Listo:* lee respuestas reales grabadas del servidor actual.
-- [ ] **R8. Pruebas de la API contra cualquier servidor** (M). `test/api-harness.ts` arranca hoy el servidor dentro de la prueba; debe poder apuntar a una dirección. *Listo:* pasan igual contra el servidor actual arrancado aparte.
+- [ ] **R8. Pruebas de la API contra cualquier servidor** (M). `test/support/api.ts` arranca hoy el servidor dentro de la prueba; debe poder apuntar a una dirección. *Listo:* pasan igual contra el servidor actual arrancado aparte.
 - [ ] **R9. Conexión del cliente** (M). Peticiones, WebSocket con reconexión y subida de archivos con progreso. Enviar la cabecera `Origin`, que el servidor exige. *Listo:* al volver la red se recuperan los mensajes perdidos.
 - [ ] **R10. Sesión guardada con seguridad** (S). En el Llavero de Mac y el Administrador de credenciales de Windows, nunca en un archivo.
 
 ## Etapa C. Chat y cuentas
 
-- [ ] **R11. Diseño base** (M). Colores, fuente Onest, iconos, botones, campos, menús y diálogos de `src/styles.css`, navegables con teclado.
+- [ ] **R11. Diseño base** (M). Colores, fuente Onest, iconos, botones, campos, menús y diálogos de `src/styles/`, navegables con teclado.
 - [ ] **R12. Entrada** (M). Dirección del servidor, acceso, invitación, recuperación y dos pasos.
 - [ ] **R13. Barra lateral** (M). Categorías, canales, privados, no leídos, quién está en cada sala, silenciado, ensordecido y estado de la sala.
 - [ ] **R14. Conversación** (L). Historial por partes, enlaces, menciones, respuestas, reacciones, editar y borrar. *Listo:* 10.000 mensajes sin tirones.
@@ -179,7 +179,7 @@ Compartiendo una pestaña animada en la web (su coste está incluido; sola gasta
 - [ ] **R21. Entrar y salir de salas** (M). Reconexión, límite de personas, salas temporales y chat de la sala.
 - [ ] **R22. Micrófono y altavoz** (M). Elegir dispositivo, cambiarlo en llamada, silenciar y ensordecer.
 - [ ] **R23. Volumen por persona** (M). Mezcla propia, sin romper la cancelación de eco.
-- [ ] **R24. Cámaras por páginas** (L). Pasar `src/layout.ts` con sus pruebas; dibujar en la tarjeta gráfica y pedir solo la calidad visible.
+- [ ] **R24. Cámaras por páginas** (L). Pasar `src/features/call/callLayout.ts` con sus pruebas; dibujar en la tarjeta gráfica y pedir solo la calidad visible.
 - [ ] **R25. Compartir pantalla o ventana** (L). Selector propio, las cuatro calidades actuales, permiso del servidor y permiso de grabación en Mac.
 - [ ] **R26. Sonido de la pantalla** (L). WASAPI en Windows y ScreenCaptureKit en Mac, sin que se oigan las voces de la propia llamada.
 - [ ] **R27. Ver pantallas** (M). Elegir entre varias, pantalla completa y ventana aparte.
@@ -189,17 +189,17 @@ Compartiendo una pestaña animada en la web (su coste está incluido; sola gasta
 
 - [ ] **R29. Pulsar para hablar en segundo plano** (M). Con permiso de accesibilidad en Mac. *Listo:* soltar la tecla siempre cierra el micrófono.
 - [ ] **R30. Avisos, bandeja e inicio con el sistema** (M). «No molestar» los calla.
-- [ ] **R31. Sonidos** (S). Los tonos de `src/sounds.ts`.
+- [ ] **R31. Sonidos** (S). Los tonos de `src/lib/sounds.ts`.
 - [ ] **R32. Accesibilidad** (M). NVDA en Windows y VoiceOver en Mac, contraste y uso completo con teclado.
 - [ ] **R33. Instaladores firmados y actualizaciones** (L). Windows y Mac (Apple e Intel). Necesita certificados de pago.
-- [ ] **R34. Pruebas de la app** (L). Equivalentes a `test/e2e.ts`: dos apps en una llamada real, en Windows y Mac.
+- [ ] **R34. Pruebas de la app** (L). Equivalentes a `test/browser/`: dos apps en una llamada real, en Windows y Mac.
 
 ## Etapa F. Servidor
 
 No hace más ligera la app de cada persona: el ahorro es solo en el servidor. LiveKit no cambia; ya es un programa aparte, escrito en Go.
 
 - [ ] **R35. Base de datos y cuentas** (L). La misma SQLite y las mismas migraciones; función `fold` del buscador, sesiones, contraseñas `scrypt` compatibles, dos pasos y límites de intentos. *Listo:* abre una copia real y todos entran con su contraseña de siempre.
-- [ ] **R36. API y permisos** (L). Todas las rutas de `server/app.ts`, incluidos archivos de 200 MB y descargas por partes. *Listo:* pasan todas las pruebas de R8, en especial `permissions` y `leaders`.
+- [ ] **R36. API y permisos** (L). Todas las rutas de `server/modules/`, incluidos archivos de 200 MB y descargas por partes. *Listo:* pasan todas las pruebas de R8, en especial `permissions` y `leaders`.
 - [ ] **R37. Tiempo real y LiveKit** (M). Presencia, eventos por permiso, tokens, turnos de pantalla y expulsión de quien pierde el acceso.
 - [ ] **R38. Copias, monitor y cambio en producción** (M). Pasar `ops/` y el `Dockerfile`; `npm run test:deploy` debe pasar. Ensayar el cambio y la vuelta atrás con una copia.
 

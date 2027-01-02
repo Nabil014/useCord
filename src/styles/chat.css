@@ -1,0 +1,21 @@
+/* Writing in a chat that isn't open: three dots by its name, or on the avatar. */
+.dots { flex: none; display: inline-flex; gap: 3px; color: var(--dim); }
+.dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.face { position: relative; flex: none; display: grid; }
+.face .dots { position: absolute; right: -6px; padding: 4px; border-radius: 9px; background: var(--high); color: var(--text); box-shadow: 0 0 0 3px var(--side); }
+/* Smaller than the photo it sits on, so that the initial still shows. */
+.face .dots { bottom: -5px; right: -5px; gap: 2px; padding: 3px 4px; }
+.face .dots i { width: 4px; height: 4px; }
+/* The dots take the place of the online one, which would peek out from behind. */
+.face:has(.dots) .avatar::after { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .dots i { animation: typing-dot 1.4s ease-in-out infinite; }
+  .dots i:nth-child(2) { animation-delay: .2s; }
+  .dots i:nth-child(3) { animation-delay: .4s; }
+}
+@keyframes typing-dot { 0%, 70%, 100% { opacity: .45; } 35% { opacity: 1; } }
+/* Super reactions: a border of two colors. */
+.super { border-color: transparent; background: linear-gradient(var(--raised), var(--raised)) padding-box, linear-gradient(100deg, #ff5fa8, #ffb84d) border-box; }
+.super[aria-pressed=true] { background: linear-gradient(var(--high), var(--high)) padding-box, linear-gradient(100deg, #ff5fa8, #ffb84d) border-box; }
+.burst { position: fixed; inset: 0; z-index: 9; overflow: hidden; pointer-events: none; }
+.burst span { position: absolute; line-height: 1; will-change: transform, opacity; }
