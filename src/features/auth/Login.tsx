@@ -10,7 +10,7 @@ const title = 'text-2xl font-bold tracking-tight'
 
 const inviteIn = (hash: string) => new URLSearchParams(hash.replace(/^#/, '')).get('invite') ?? ''
 
-export function Login({ joining = false, onDone }: { joining?: boolean; onDone: (first: boolean) => void }) {
+export function Login({ joining = false, onHome, onDone }: { joining?: boolean; onHome: () => void; onDone: (first: boolean) => void }) {
   const [invited, setInvited] = useState(() => inviteIn(location.hash))
   const [invitation, setInvitation] = useState<Invitation | null>() // undefined: not known yet, null: no longer valid
   const [join, setJoin] = useState(joining || !!invited)
@@ -97,7 +97,7 @@ export function Login({ joining = false, onDone }: { joining?: boolean; onDone: 
   const other = 'justify-self-center px-2 text-sm font-semibold text-link hover:underline min-h-11'
   if (recovery) {
     return (
-      <AuthPage>
+      <AuthPage onHome={onHome}>
         <form key="reset" onSubmit={submit} className="grid gap-4">
           <h1 className={title}>Elige otra contraseña</h1>
           <Password label="Contraseña nueva" name="password" autoComplete="new-password" required minLength={8} autoFocus />
@@ -108,7 +108,7 @@ export function Login({ joining = false, onDone }: { joining?: boolean; onDone: 
     )
   }
   return (
-    <AuthPage>
+    <AuthPage onHome={onHome}>
       <form key="enter" onSubmit={submit} className="grid gap-4">
         <div className="mb-1 grid gap-2">
           <h1 className={title}>{google && needCode ? 'Verificación en dos pasos' : !join ? 'Hola de nuevo' : invitation === null ? 'Esta invitación ya no sirve' : invitation?.first ? 'Abre tu oficina' : invitation ? `Únete a ${invitation.server}` : 'Crea tu cuenta'}</h1>

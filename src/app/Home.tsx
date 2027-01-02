@@ -20,7 +20,7 @@ import { useAppEffects } from './effects.ts'
 
 const showProfile = (id: string) => edit(id === get().account.id ? { kind: 'profile' } : { kind: 'person', id })
 
-export function Home({ onSignedOut }: { onSignedOut: () => void }) {
+export function Home({ onSignedOut }: { onSignedOut: (left?: boolean) => void }) {
   const { account, members, channels, people, searching, view } = usePick('account', 'members', 'channels', 'people', 'searching', 'view')
   // Before anything is drawn. Everything below is drawn again with it when a photo or a name changes.
   useMemo(() => assignPeople(members), [members])

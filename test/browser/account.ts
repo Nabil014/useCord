@@ -40,6 +40,7 @@ await scenario(async (t) => {
   await beto.getByRole('button', { name: 'Mi cuenta' }).click()
   await account.getByRole('button', { name: 'Cerrar sesión' }).click()
   await account.waitFor({ state: 'detached' })
+  await beto.getByRole('link', { name: 'Entrar' }).first().click()
   await signIn(beto, codeAt(secret, stepOf() + 1), 'otra-clave-de-prueba')
   step('cambiar contraseña y entrar en dos pasos')
 

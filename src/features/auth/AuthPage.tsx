@@ -1,14 +1,18 @@
 // The page around signing in: the form on one side and, where there is room, what you will find inside.
 import type { ReactNode } from 'react'
+import { Link } from 'wouter'
+import { DAY } from '../../lib/address.ts'
 import { Mark } from '../../ui/Icon.tsx'
 
 const PEOPLE = [['M', '#ff9dc0'], ['L', '#6cc5ff'], ['S', '#ffd34e'], ['D', '#b7a2ff']] as const
 
-export function AuthPage({ aside, children }: { aside?: ReactNode; children: ReactNode }) {
+/** With `onHome`, the logo goes back to the landing page. */
+export function AuthPage({ aside, onHome, children }: { aside?: ReactNode; onHome?: () => void; children: ReactNode }) {
+  const logo = <><span className="grid size-8 place-items-center rounded-md bg-accent text-on-accent"><Mark size={19} /></span>useCord</>, row = 'flex items-center gap-2.5 text-lg font-bold'
   return (
     <main className="grid min-h-dvh bg-surface lg-auth:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <section className="flex min-w-0 flex-col px-5 py-6 sm:px-10">
-        <p className="flex items-center gap-2.5 text-lg font-bold"><span className="grid size-8 place-items-center rounded-md bg-accent text-on-accent"><Mark size={19} /></span>useCord</p>
+        {onHome ? <Link href={DAY} title="Ver la portada" onClick={onHome} className={row + ' min-h-11 self-start rounded-md'}>{logo}</Link> : <p className={row}>{logo}</p>}
         <div className="m-auto grid w-full max-w-100 gap-4 py-8">{children}</div>
       </section>
       <section className="on-shell hidden content-center gap-5 overflow-hidden bg-side px-[clamp(24px,5vw,72px)] py-10 lg-auth:grid" aria-hidden="true">

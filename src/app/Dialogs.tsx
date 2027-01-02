@@ -52,7 +52,7 @@ function Managing({ id, member }: Extract<Editing, { kind: 'member' }> & { id: s
     : <TeamMemberDialog member={now} roles={roles.filter((r) => led.includes(r.id))} positions={positions} onClose={close} />
 }
 
-export function Dialogs({ push, onSignedOut }: { push: Push; onSignedOut: () => void }) {
+export function Dialogs({ push, onSignedOut }: { push: Push; onSignedOut: (left?: boolean) => void }) {
   const { editing, server, categories, roles, positions, members, presence, account } =
     usePick('editing', 'server', 'categories', 'roles', 'positions', 'members', 'presence', 'account')
   const theme = useApp(themeNow), self = useSelf(), led = useLed()
@@ -64,7 +64,7 @@ export function Dialogs({ push, onSignedOut }: { push: Push; onSignedOut: () => 
     case 'topic': return <TopicDialog room={editing.channel} topic={presence.topics[editing.channel.id] ?? ''} onClose={close} />
     case 'person': return <Person id={editing.id} />
     case 'profile': return <ProfileDialog me={self} teams={teamsOf(self, roles, positions)} onStyle={() => edit({ kind: 'style' })} onSettings={() => edit({ kind: 'account' })} onClose={close} />
-    case 'account': return <AccountDialog me={self} push={push} account={account} onStyle={() => edit({ kind: 'style' })} onSignOut={() => api('/logout', { method: 'POST' }).finally(onSignedOut)} onClose={close} />
+    case 'account': return <AccountDialog me={self} push={push} account={account} onStyle={() => edit({ kind: 'style' })} onSignOut={() => api('/logout', { method: 'POST' }).finally(() => onSignedOut(true))} onClose={close} />
     case 'style': return <ProfileEditor me={self} teams={teamsOf(self, roles, positions)} onClose={close} />
     case 'log': return <LogDialog onClose={close} />
     case 'ask': return <AskDialog people={members.filter((m) => m.id !== self.id)} to={editing.to} what={editing.what} onClose={close} />

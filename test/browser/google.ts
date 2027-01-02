@@ -49,6 +49,7 @@ try {
   await page.getByRole('dialog').getByRole('button', { name: 'Cerrar', exact: true }).click()
   await click('Mi cuenta')
   await click('Cerrar sesión')
+  await page.getByRole('link', { name: 'Entrar' }).first().click()
   await google()
   await page.getByLabel('Código de verificación').fill(backup)
   assert.deepEqual(await problems(page), [])

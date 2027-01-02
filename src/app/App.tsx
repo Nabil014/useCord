@@ -3,7 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'wouter'
 import type { Me } from '../../shared/schema.ts'
 import { Login } from '../features/auth/index.ts'
-import { DAY, ENTER, JOIN, START } from '../lib/address.ts'
+import { DAY, ENTER, JOIN, LANDING, START } from '../lib/address.ts'
 import { api, ApiError, messageOf } from '../lib/api.ts'
 import { startSession } from '../store/store.ts'
 import { Button } from '../ui/Button.tsx'
@@ -19,7 +19,7 @@ const Home = part(home)
 const Start = part(() => import('../features/start/index.ts').then((m) => m.Start))
 const Landing = part(() => import('../features/landing/index.ts').then((m) => m.Landing))
 
-/** Who has been in from this browser goes straight to signing in: they already know what this is. */
+/** Who has been in from this browser will most likely be in again: the app is downloaded meanwhile. */
 const BEEN = 'usecord:been-in'
 const beenIn = () => { try { return localStorage.getItem(BEEN) !== null } catch { return true } }
 const hashHas = () => /^#(invite|reset)=/.test(location.hash)
@@ -35,11 +35,13 @@ export function App() {
     addEventListener('hashchange', changed)
     return () => removeEventListener('hashchange', changed)
   }, [])
-  const signedOut = () => {
+  /** `left`: you chose to. If the session ended by itself, you come back to where you were. */
+  const signedOut = (left = false) => {
     // What was left half written is only for who wrote it.
     void import('../features/chat/index.ts').then((m) => m.clearDrafts())
     document.documentElement.dataset.theme = 'oficina' // Outside, every office looks the same.
     setUserId(null)
+    if (left) go(DAY, { replace: true })
   }
   const load = useCallback(() => {
     setFailed('')
@@ -47,7 +49,7 @@ export function App() {
     api<Me>('/me').then((me) => {
       startSession(me)
       document.documentElement.dataset.theme = me.server.theme // Before anything is drawn: later, the colors would be seen changing.
-      try { localStorage.setItem(BEEN, '1') } catch { /* It will see the landing page again. */ }
+      try { localStorage.setItem(BEEN, '1') } catch { /* It only opens a little later. */ }
       setAdmin(!!me.user.admin)
       setUserId(me.user.id)
     },
@@ -56,9 +58,9 @@ export function App() {
   useEffect(load, [load])
   if (failed) return <Problem text={failed} onRetry={load} />
   if (userId === undefined) return null
+  if (path === LANDING || (!userId && path === DAY && !invited)) return <Suspense><Landing inside={!!userId} /></Suspense>
   if (!userId) {
-    if (path === DAY && !invited && !beenIn()) return <Suspense><Landing /></Suspense>
-    return <Login key={path === JOIN ? 'join' : 'enter'} joining={path === JOIN} onDone={(first) => {
+    return <Login key={path === JOIN ? 'join' : 'enter'} joining={path === JOIN} onHome={() => setInvited(false)} onDone={(first) => {
       setUserId(undefined)
       setInvited(false)
       if (first) go(START, { replace: true })

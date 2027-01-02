@@ -1,13 +1,13 @@
 // What someone who isn't in sees: what this is for. It only promises what the app already does.
 import type { ReactNode } from 'react'
 import { Link } from 'wouter'
-import { ENTER, JOIN } from '../../lib/address.ts'
+import { DAY, ENTER, JOIN } from '../../lib/address.ts'
 import { cn } from '../../ui/cn.ts'
 import { Icon, Mark, type IconName } from '../../ui/Icon.tsx'
 import { Face, PEOPLE, type Person } from './Face.tsx'
 
 const TOPICS = [['salas', 'Salas'], ['resumen', 'Resumen'], ['dia', 'Tu día'], ['canales', 'Canales'], ['herramientas', 'Herramientas'], ['dudas', 'Dudas']] as const
-const TOOLS: [IconName, string][] = [['template', 'Plantillas con temas y tiempos listos'], ['notes', 'Notas que escriben todos a la vez'], ['decided', 'Registro de lo que se decidió y por qué'], ['draw', 'Pizarra para dibujar entre todos'],
+const TOOLS: [IconName, string][] = [['template', 'Plantillas con temas y tiempos listos'], ['notes', 'Notas que escriben todos a la vez'], ['decided', 'Ficha con lo que se decidió y por qué'], ['draw', 'Pizarra para dibujar entre todos'],
   ['cards', 'Tablero con tarjetas en columnas'], ['poll', 'Votaciones para decidir rápido'], ['clock', 'Temporizador a la vista de todos'], ['smile', 'Reacciones y sonidos en la llamada']]
 const QUESTIONS = [
   ['¿Hay que instalar algo?', 'No. Funciona en el navegador, también en el teléfono.'],
@@ -46,20 +46,22 @@ const Column = ({ name, cards }: { name: string; cards: string[] }) => (
   <div className="grid min-w-0 content-start gap-2 rounded-lg bg-raised p-2.5"><p className="px-1 text-sm font-semibold text-dim">{name}</p>{cards.map((c) => <p key={c} className="rounded-md bg-white p-2.5 text-sm font-medium">{c}</p>)}</div>
 )
 
-export function Landing() {
+/** `inside`: you are signed in, so it offers going to the app instead of signing in. */
+export function Landing({ inside }: { inside: boolean }) {
+  const join = <Link href={inside ? DAY : JOIN} className={action}>{inside ? 'Abrir useCord' : 'Tengo una invitación'}</Link>
   return (
     <div className="bg-surface text-ink">
       <header className="on-shell overflow-hidden bg-side">
         <div className={wide}>
           <div className="flex h-19 items-center gap-1">
-            <p className="mr-auto flex items-center gap-2.5 text-lg font-bold"><span className="grid size-8 place-items-center rounded-md bg-accent text-on-accent"><Mark size={19} /></span>useCord</p>
+            <Link href={DAY} onClick={() => scrollTo(0, 0)} className="mr-auto flex min-h-11 items-center gap-2.5 rounded-md text-lg font-bold"><span className="grid size-8 place-items-center rounded-md bg-accent text-on-accent"><Mark size={19} /></span>useCord</Link>
             <nav aria-label="En esta página" className="hidden wide:flex">{TOPICS.map(([id, name]) => <a key={id} href={'#' + id} className="flex min-h-11 items-center rounded-md px-3.5 font-medium text-dim transition-colors hover:text-ink">{name}</a>)}</nav>
-            <Link href={ENTER} className="flex min-h-11 items-center rounded-md px-4 font-semibold transition-colors hover:bg-raised">Entrar</Link>
+            <Link href={inside ? DAY : ENTER} className="flex min-h-11 items-center rounded-md px-4 font-semibold transition-colors hover:bg-raised">{inside ? 'Abrir' : 'Entrar'}</Link>
           </div>
           <div className="grid items-end gap-x-16 gap-y-7 pt-[clamp(28px,5vw,64px)] pb-10 md:grid-cols-[1.25fr_1fr]">
             <h1 className="max-w-[12ch] text-[clamp(42px,6.2vw,76px)] leading-none font-bold tracking-[-0.035em]">La oficina de tu empresa en una pantalla</h1>
             <div><p className="mb-6 max-w-[44ch] text-[17px] leading-relaxed">Mira qué equipos están reunidos, entra a una sala con un clic y que quede escrito lo que se decidió.</p>
-              <Link href={JOIN} className={action}>Tengo una invitación</Link></div>
+              {join}</div>
           </div>
           <picture>
             <source media="(max-width: 760px)" srcSet="/landing/telefono.webp" width={780} height={1100} />
@@ -94,7 +96,7 @@ export function Landing() {
       </main>
       <footer className="on-shell bg-side">
         <div className={cn(wide, two, 'py-[clamp(56px,8vw,104px)]')}><div><h2 className={title}>Tu equipo ya puede estar dentro</h2><p className={text}>Abre el enlace que te enviaron, elige tu nombre y entra.</p></div>
-          <p className="flex flex-wrap gap-3"><Link href={JOIN} className={action}>Tengo una invitación</Link><Link href={ENTER} className={cn(action, 'bg-raised text-ink hover:bg-high')}>Entrar</Link></p></div>
+          <p className="flex flex-wrap gap-3">{join}{!inside && <Link href={ENTER} className={cn(action, 'bg-raised text-ink hover:bg-high')}>Entrar</Link>}</p></div>
         <p className={cn(wide, 'border-t border-line py-6 text-sm text-dim')}>useCord · Las personas de esta página son inventadas.</p>
       </footer>
     </div>

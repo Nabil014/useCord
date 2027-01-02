@@ -387,7 +387,7 @@ Un canal compartido entre varios equipos solo lo gestiona quien lleva todos. Añ
 
 ## Portada y entrada
 
-Quien abre la web sin haber entrado nunca desde ese navegador ve la portada (`src/features/landing/`). Quien ya entró va directo a iniciar sesión. Las direcciones son `/entrar`, `/invitacion` y `/empezar` (los primeros pasos, solo para quien administra).
+Sin sesión, `/` es la portada (`src/features/landing/`); también es adonde llevan «Cerrar sesión» y el logo de la página de entrada. Con sesión, `/` es «Mi día», adonde lleva el logo del menú, y la portada se ve en `/portada`. Si la sesión caduca mirando un canal, se pide entrar ahí mismo y se vuelve a él. Las demás direcciones son `/entrar`, `/invitacion` y `/empezar` (los primeros pasos, solo para quien administra).
 
 - La portada solo promete lo que la app ya hace. Si quitas o cambias una función, revísala.
 - Sus dos imágenes salen de la app, con personas inventadas: `npm run build && npm run portada`. Rehazlas si cambia lo que se ve en ellas.
