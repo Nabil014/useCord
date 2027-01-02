@@ -54,6 +54,7 @@ export async function start(args: string[] = [], options: Partial<Options> = {})
     await page.getByLabel('Correo electrónico').fill(crypto.randomUUID() + '@example.com')
     await page.getByLabel('Contraseña', { exact: true }).fill('contraseña-de-prueba')
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
+    if (invite === app.firstInvite) await page.getByRole('button', { name: 'Ahora no' }).click() // The first steps have their own test.
     await toGeneral(page)
     return page
   }

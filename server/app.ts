@@ -27,6 +27,7 @@ import { announcementRoutes } from './modules/messages/announcements.ts'
 import { messageRoutes } from './modules/messages/routes.ts'
 import { pushRoutes } from './modules/push/routes.ts'
 import { adminRoutes } from './modules/server/admin.ts'
+import { officeRoutes } from './modules/server/office.ts'
 import { serverRoutes } from './modules/server/routes.ts'
 import { reportRoutes } from './modules/reports/routes.ts'
 import { requestRoutes, startReminders } from './modules/requests/routes.ts'
@@ -68,7 +69,7 @@ export async function createApp(options: Options) {
     next()
   })
   for (const routes of [
-    accountRoutes, appearanceRoutes, twoFactorRoutes, pushRoutes, serverRoutes, adminRoutes, memberRoutes, teamRoutes, positionRoutes,
+    accountRoutes, appearanceRoutes, twoFactorRoutes, pushRoutes, serverRoutes, officeRoutes, adminRoutes, memberRoutes, teamRoutes, positionRoutes,
     channelRoutes, categoryRoutes, personalRoutes, messageRoutes, announcementRoutes, conversationRoutes, fileRoutes,
     requestRoutes, talkRoutes, taskRoutes, reportRoutes, boardRoutes, soundboardRoutes, voiceRoutes, moderationRoutes,
     meetingRoutes, meetingRecordRoutes,

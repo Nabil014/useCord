@@ -24,7 +24,7 @@ npm run build
 npm start          # http://localhost:3000
 ```
 
-En el primer arranque la terminal muestra una invitación. Entra en la web, elige «Tengo una invitación» y úsala: esa cuenta es la administradora.
+En el primer arranque la terminal muestra una invitación. Entra en la web, elige «Tengo una invitación» y úsala: esa cuenta es la administradora. Después pone nombre a la oficina, elige los equipos (cada uno recibe una sala) y copia el enlace para los demás; con «Ahora no» se salta.
 
 Para que otras personas lo prueben sin servidor, con Tailscale: [deploy/TAILSCALE.md](deploy/TAILSCALE.md).
 
@@ -376,6 +376,15 @@ Con «Gestiona el equipo», esa persona puede, **solo para los equipos donde tie
 - silenciar, mover y sacar en esas salas (nunca a un administrador).
 
 Un canal compartido entre varios equipos solo lo gestiona quien lleva todos. Añadir a alguien a un equipo le da acceso también a los canales compartidos de ese equipo. Todo queda en el «Registro». El permiso se comprueba con `canManage` en `server/core/access.ts`.
+
+## Portada y entrada
+
+Quien abre la web sin haber entrado nunca desde ese navegador ve la portada (`src/features/landing/`). Quien ya entró va directo a iniciar sesión. Las direcciones son `/entrar`, `/invitacion` y `/empezar` (los primeros pasos, solo para quien administra).
+
+- La portada solo promete lo que la app ya hace. Si quitas o cambias una función, revísala.
+- Sus dos imágenes salen de la app, con personas inventadas: `npm run build && npm run portada`. Rehazlas si cambia lo que se ve en ellas.
+- Un enlace de invitación dice quién invita y a qué oficina. Quien lo tenga puede ver esos dos nombres sin sesión.
+- La portada, los primeros pasos y la app se descargan por separado: quien solo mira la portada no baja la app entera.
 
 ## Cuentas
 

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import type { Invitation } from '../../../shared/schema.ts'
 import { api, ApiError, messageOf } from '../../lib/api.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Field, Password } from '../../ui/Field.tsx'
@@ -7,9 +8,12 @@ import { GoogleButton } from './GoogleButton.tsx'
 
 const title = 'text-2xl font-bold tracking-tight'
 
-export function Login({ onDone }: { onDone: () => void }) {
-  const invited = new URLSearchParams(location.hash.slice(1)).get('invite') ?? ''
-  const [join, setJoin] = useState(!!invited)
+const inviteIn = (hash: string) => new URLSearchParams(hash.replace(/^#/, '')).get('invite') ?? ''
+
+export function Login({ joining = false, onDone }: { joining?: boolean; onDone: (first: boolean) => void }) {
+  const [invited, setInvited] = useState(() => inviteIn(location.hash))
+  const [invitation, setInvitation] = useState<Invitation | null>() // undefined: not known yet, null: no longer valid
+  const [join, setJoin] = useState(joining || !!invited)
   const [recovery, setRecovery] = useState(() => new URLSearchParams(location.hash.slice(1)).get('reset') ?? '')
   const [recovered, setRecovered] = useState('') // Name of the account whose password was just changed.
   const [google, setGoogle] = useState('')
@@ -18,10 +22,25 @@ export function Login({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    const changed = () => setRecovery(new URLSearchParams(location.hash.slice(1)).get('reset') ?? '')
+    const changed = () => {
+      setRecovery(new URLSearchParams(location.hash.slice(1)).get('reset') ?? '')
+      const code = inviteIn(location.hash)
+      if (code) { setInvited(code); setJoin(true) }
+    }
     addEventListener('hashchange', changed)
     return () => removeEventListener('hashchange', changed)
   }, [])
+
+  useEffect(() => {
+    setInvitation(undefined)
+    if (!invited) return
+    let gone = false
+    api<Invitation>('/invites/' + encodeURIComponent(invited)).then((i) => { if (!gone) setInvitation(i) },
+      (e) => { if (!gone && e instanceof ApiError && e.status === 404) setInvitation(null) }) // Otherwise signing up will say what is wrong.
+    return () => { gone = true }
+  }, [invited])
+  /** Nothing to write: it came in the link. */
+  const known = !!invited && invitation !== null
 
   async function googleLogin(credential: string) {
     setError('')
@@ -29,7 +48,7 @@ export function Login({ onDone }: { onDone: () => void }) {
     try {
       await api('/google', { method: 'POST', body: { credential } })
       history.replaceState(null, '', location.pathname)
-      onDone()
+      onDone(false)
     } catch (err) {
       if (!(err instanceof ApiError && err.needCode)) throw err
       setGoogle(credential)
@@ -44,7 +63,9 @@ export function Login({ onDone }: { onDone: () => void }) {
     setBusy(true)
     setError('')
     const body = Object.fromEntries(new FormData(form))
+    if (typeof body.invite === 'string') body.invite = body.invite.split('invite=').at(-1)!.trim() // The whole link works too.
     try {
+      let first = false
       if (recovery) {
         const { name } = await api<{ name: string }>('/reset', { method: 'POST', body: { ...body, code: recovery } })
         history.replaceState(null, '', location.pathname)
@@ -56,11 +77,11 @@ export function Login({ onDone }: { onDone: () => void }) {
         return setBusy(false)
       }
       if (google) {
-        await api('/google', { method: 'POST', body: { credential: google, code: body.code,
-          registration: join && !needCode ? { name: body.name, invite: body.invite } : undefined } })
-      } else await api(join ? '/register' : '/login', { method: 'POST', body })
+        first = !!(await api<{ first?: boolean }>('/google', { method: 'POST', body: { credential: google, code: body.code,
+          registration: join && !needCode ? { name: body.name, invite: body.invite } : undefined } })).first
+      } else first = !!(await api<{ first?: boolean }>(join ? '/register' : '/login', { method: 'POST', body })).first
       history.replaceState(null, '', location.pathname)
-      onDone()
+      onDone(first)
     } catch (err) {
       if (err instanceof ApiError && err.needCode) setNeedCode(true)
       else if (google && err instanceof ApiError && err.status === 401) {
@@ -90,8 +111,8 @@ export function Login({ onDone }: { onDone: () => void }) {
     <AuthPage>
       <form key="enter" onSubmit={submit} className="grid gap-4">
         <div className="mb-1 grid gap-2">
-          <h1 className={title}>{google && needCode ? 'Verificación en dos pasos' : join ? 'Crea tu cuenta' : 'Hola de nuevo'}</h1>
-          <p className="text-dim">{join ? '¿Sin invitación? Pídela a un administrador.' : 'Privado: solo se entra con invitación.'}</p>
+          <h1 className={title}>{google && needCode ? 'Verificación en dos pasos' : !join ? 'Hola de nuevo' : invitation === null ? 'Esta invitación ya no sirve' : invitation?.first ? 'Abre tu oficina' : invitation ? `Únete a ${invitation.server}` : 'Crea tu cuenta'}</h1>
+          <p className="text-dim">{!join ? 'Privado: solo se entra con invitación.' : invitation === null ? 'Caducó o ya se usó. Pide otra a quien te la envió.' : invitation?.first ? 'Crea tu cuenta: será la que administre la oficina.' : invitation ? `${invitation.by ? invitation.by + ' te invita. ' : ''}Crea tu cuenta para entrar.` : '¿Sin invitación? Pídela a quien administra la oficina.'}</p>
         </div>
         {recovered && <p className="font-medium text-live" role="status">Contraseña cambiada. Ya puedes entrar.</p>}
         {!google && !needCode && <GoogleButton onCredential={googleLogin} />}
@@ -101,7 +122,7 @@ export function Login({ onDone }: { onDone: () => void }) {
           {join && !google && <Field label="Correo electrónico" name="email" type="email" autoComplete="email" required maxLength={254} />}
           {!google && <Password label="Contraseña" name="password" autoComplete={join ? 'new-password' : 'current-password'} required minLength={join ? 8 : 1}
             placeholder={join ? 'Mínimo 8 caracteres' : undefined} />}
-          {join && <Field label="Invitación" name="invite" defaultValue={invited} required autoComplete="off" />}
+          {join && (known ? <input type="hidden" name="invite" value={invited} /> : <Field key={invited} label="Enlace o código de invitación" name="invite" required autoComplete="off" />)}
         </>}
         {needCode && <Field label="Código de verificación" name="code" autoComplete="one-time-code" required maxLength={32} autoFocus />}
         {fail}

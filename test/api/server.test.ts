@@ -63,6 +63,26 @@ test('accounts and permissions', async () => {
   assert.equal((await call(member, 'POST', '/api/channels', { name: 'x', type: 'text' })).status, 403)
 })
 
+test('an invitation says who invites, and only while it works', async () => {
+  const { code } = (await call(admin, 'POST', '/api/invites', { uses: 1 })).data
+  assert.deepEqual((await call(null, 'GET', '/api/invites/' + code)).data, { server: 'useCord', by: 'Ana', first: false })
+  assert.equal((await call(null, 'GET', '/api/invites/' + app.firstInvite)).status, 404) // Already used.
+  assert.equal((await call(null, 'GET', '/api/invites/no-existe')).status, 404)
+})
+
+test('opening the office adds its teams and rooms once, and only an administrator can', async () => {
+  const office = { name: 'Brisa', teams: ['Diseño', 'diseño', 'Ventas'] }
+  assert.equal((await call(null, 'POST', '/api/office', office)).status, 401)
+  assert.equal((await call(member, 'POST', '/api/office', office)).status, 403)
+  assert.equal((await call(admin, 'POST', '/api/office', { name: '' })).status, 400)
+  for (let i = 0; i < 2; i++) assert.equal((await call(admin, 'POST', '/api/office', office)).status, 200)
+  const { channels, roles, server } = (await call(member, 'GET', '/api/me')).data
+  assert.equal(server.name, 'Brisa')
+  assert.deepEqual(roles.map((r: { name: string }) => r.name).sort(), ['Diseño', 'Ventas'])
+  assert.deepEqual(channels.filter((c: Channel) => ['Anuncios', 'Diseño', 'diseño', 'Ventas'].includes(c.name)).map((c: Channel) => [c.name, c.type]), [['Anuncios', 'text'], ['Diseño', 'voice'], ['Ventas', 'voice']])
+  await call(admin, 'PATCH', '/api/server', { name: 'useCord' })
+})
+
 test('chat, live events and presence', async () => {
   const { channels } = (await call(member, 'GET', '/api/me')).data
   const text = channels.find((c: Channel) => c.type === 'text'), voice = channels.find((c: Channel) => c.type === 'voice')

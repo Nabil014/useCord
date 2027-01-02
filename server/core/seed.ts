@@ -14,7 +14,7 @@ export function seed({ one, run }: Db) {
   if (!one('SELECT 1 FROM users')) {
     run('DELETE FROM invites WHERE admin = 1')
     firstInvite = randomBytes(9).toString('base64url')
-    run('INSERT INTO invites VALUES (?,1,?,1)', firstInvite, Date.now() + 7 * DAY)
+    run('INSERT INTO invites (code, uses_left, expires, admin) VALUES (?,1,?,1)', firstInvite, Date.now() + 7 * DAY)
   }
   return firstInvite
 }

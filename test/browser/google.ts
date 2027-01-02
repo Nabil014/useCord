@@ -36,6 +36,7 @@ try {
   assert.deepEqual(await problems(page, { touch: true }), [])
   await page.getByLabel('Nombre').fill('Olga')
   await click('Crear cuenta')
+  await click('Ahora no')
   await page.setViewportSize({ width: 1280, height: 900 })
   await click('Mi cuenta')
   await page.getByText('Google · olga@example.com').waitFor()

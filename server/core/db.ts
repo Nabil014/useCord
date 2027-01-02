@@ -210,6 +210,8 @@ export const migrations: string[] = [
      id TEXT PRIMARY KEY, channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE, text TEXT NOT NULL,
      col TEXT NOT NULL, position INTEGER NOT NULL, updated INTEGER NOT NULL);
    CREATE INDEX cards_of ON cards(channel_id, position);`,
+  // Who invites, to say it to who opens the link.
+  'ALTER TABLE invites ADD COLUMN created_by TEXT REFERENCES users(id) ON DELETE SET NULL',
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

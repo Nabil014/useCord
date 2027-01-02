@@ -208,6 +208,7 @@ Cada integración se conecta y desconecta en «Integraciones». La app funciona 
 | Plantillas, notas, tablero, votación, temporizador, emojis flotantes, ficha, decisiones y «Qué me perdí» | Ya existen. El resumen lo escribe Chrome en el computador de alguien; sin él, decisiones y pendientes se anotan a mano |
 | Mi día, pedidos, pendientes, reporte del día, concentración y vista de equipo | Ya existen |
 | Agenda e integraciones | Por construir |
+| Portada, invitación con el nombre de la oficina y primeros pasos (nombre, equipos y enlace) | Ya existen. Sin código por correo, que necesita un servicio de envío |
 | Registro abierto con varias empresas | Por construir; hoy cada instalación sirve a una sola |
 
 ### Lo que la app real tiene y el prototipo no muestra
@@ -241,7 +242,7 @@ El prototipo no tiene roles: quien lo usa puede hacer todo. La idea inicial es e
 - Quién hace el resumen: el navegador de cada persona o un servicio externo.
 - Qué personas forman cada equipo: define quién ve los reportes y «Mi equipo».
 - Cuánto tiempo se guardan las transcripciones.
-- La landing anuncia funciones que aún no existen: no publicarla así.
+- La landing del prototipo anuncia integraciones que aún no existen. La de la app no las menciona.
 
 ## Qué se probó
 

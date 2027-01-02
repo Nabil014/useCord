@@ -90,6 +90,7 @@ try {
     await page.getByLabel('Correo electrónico').fill(crypto.randomUUID() + '@example.com')
     await page.getByLabel('Contraseña', { exact: true }).fill('contraseña-de-prueba')
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
+    if (name === 'Ana') await page.getByRole('button', { name: 'Ahora no' }).click()
     await toGeneral(page)
     return page
   }

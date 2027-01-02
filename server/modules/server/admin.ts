@@ -19,7 +19,7 @@ export function adminRoutes(api: Router, ctx: Context) {
   api.post('/invites', admin, json, (req, res) => {
     const { uses } = parse(input.newInvite, req.body)
     const code = randomBytes(9).toString('base64url')
-    run('INSERT INTO invites VALUES (?,?,?,0)', code, uses, Date.now() + 7 * DAY)
+    run('INSERT INTO invites (code, uses_left, expires, created_by) VALUES (?,?,?,?)', code, uses, Date.now() + 7 * DAY, req.user.id)
     log(req, 'Creó una invitación', `${uses} usos`)
     res.status(201).json({ code, uses })
   })

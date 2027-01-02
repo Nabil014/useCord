@@ -10,7 +10,7 @@ import type { Context } from '../../core/context.ts'
 export function authRoutes(api: Router, ctx: Context) {
   const {
     one, run, members, broadcast, cookie, startSession, endSessions, limit, dummyHash, challenges, googleAccount, checkChallenge,
-    googleClientId,
+    googleClientId, serverProfile,
   } = ctx
 
   function register(res: Response, name: string, email: string, code: string, hash: string, googleSub: string | null) {
@@ -24,8 +24,16 @@ export function authRoutes(api: Router, ctx: Context) {
     run('UPDATE invites SET uses_left = uses_left - 1 WHERE code = ?', code)
     startSession(res, id)
     broadcast({ t: 'members', members: members() })
-    res.status(201).json({ ok: true })
+    res.status(201).json({ ok: true, first: !!invite.admin }) // Who opens the office has a few more steps.
   }
+
+  // Without a limit of tries: a whole team may open theirs from one address, and the codes are too long to guess.
+  api.get('/invites/:code', (req, res) => {
+    const invite = one<{ admin: number; by: string | null }>(`SELECT i.admin, u.name by FROM invites i LEFT JOIN users u ON u.id = i.created_by AND u.disabled = 0
+      WHERE i.code = ? AND i.uses_left > 0 AND i.expires > ?`, req.params.code!, Date.now())
+    need(invite, 404, 'La invitación no es válida o ha caducado.')
+    res.set('Cache-Control', 'no-store').json({ server: serverProfile().name, by: invite.by, first: !!invite.admin } satisfies input.Invitation)
+  })
 
   api.post('/register', limit, json, async (req, res) => {
     const { name, email, password, invite } = parse(input.registration, req.body)

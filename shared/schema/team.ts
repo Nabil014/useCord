@@ -5,6 +5,10 @@ import { id, title, named, type User } from './common.ts'
 
 export const logPage = z.object({ before: z.coerce.number().int().positive().optional() })
 export const newInvite = z.object({ uses: z.int().min(1).max(100).default(1) }).default({ uses: 1 })
+/** What opening an invitation tells. `first`: it is for who opens the office. */
+export interface Invitation { server: string; by: string | null; first: boolean }
+/** The office when it opens: its name and its teams, each with a room. */
+export const office = z.object({ name: title, teams: z.array(title).max(20, 'Hasta 20 equipos de una vez.').default([]) })
 export const roleIds = z.array(id).max(50)
 /** `positions`: the role inside each team. Teams left out keep the one they had. */
 export const memberRoles = z.object({ roles: roleIds, positions: z.record(id, id.nullable()).optional() })
