@@ -83,9 +83,9 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/layout/` | El menú, la barra superior y el panel de personas |
 | `src/features/` | Una carpeta por función: `chat`, `call`, `channels`, `profile`, `transcription`… |
 | `src/store/` | El estado compartido: los datos (`store.ts`), lo que se calcula de ellos (`selectors.ts`) y lo que los cambia (`actions.ts`) |
-| `src/ui/` | Piezas que se repiten: diálogo, avatar, iconos |
+| `src/ui/` | Piezas que se repiten: botón, campo, menú, diálogo, avatar, iconos |
 | `src/lib/` | Utilidades sin pantalla: peticiones, fechas, sonidos |
-| `src/styles/` | Los estilos, un archivo por parte; `index.css` los une y su orden importa |
+| `src/styles/` | La configuración de Tailwind, los colores de cada tema y los estilos anteriores a la versión 2 |
 | `public/sw.js`, `server/core/push.ts` | Avisos, también con la app cerrada |
 | `server/modules/auth/totp.ts` | Códigos de verificación |
 | `server/modules/auth/google-token.ts` | Validación de la identidad de Google con `node:crypto` |
@@ -101,6 +101,10 @@ Cada carpeta de `src/` solo usa las que están antes en esta lista: `lib`, `ui`,
 - **Una función nueva** tiene su carpeta en `src/features/`, con sus pruebas al lado, y exporta en `index.ts` lo que usan las demás.
 - **El estado que solo usa una pieza** se queda en ella. Va a `src/store/` cuando lo necesitan varias.
 - **Un componente** se mueve a `src/ui/` cuando lo usan dos funciones y no sabe nada de ninguna.
+
+**Estilos.** Lo nuevo se escribe con Tailwind en el propio componente, con los colores del tema (`bg-surface`, `text-dim`, `border-line`…) que define `src/styles/tailwind.css`. Los archivos CSS de antes están en una capa de menos prioridad (`legacy`): cualquier clase de Tailwind les gana, y se borran según se rehace cada pantalla. Las piezas nuevas llevan `data-slot`, que las libra de los estilos viejos de `button` e `input`. Los iconos son de Lucide (`src/ui/Icon.tsx`) y los menús, de Base UI.
+
+**Direcciones.** Cada conversación tiene la suya (`/c/<id>`, y `/mensajes` para los mensajes privados), así que funcionan «atrás», «adelante» y recargar. Las lleva `useAddress`, en `src/app/effects.ts`.
 
 Variables del servidor: `PORT`, `HOST` (por defecto `127.0.0.1`), `DATA_DIR`, `MAX_UPLOAD_MB`, `PUBLIC_HTTPS=1` (cookie segura detrás de un proxy), `PUSH_CONTACT` (dirección `https:` o `mailto:` para los servicios de avisos; en producción y con Tailscale se pone sola) y las `LIVEKIT_*` que genera `npm run setup`.
 
@@ -121,11 +125,11 @@ SQLite, incluido en Node. Para cambiar el esquema, añade un paso **al final** d
 
 ## Perfil del servidor
 
-Un administrador puede pulsar el lápiz junto al nombre del servidor para cambiar el nombre o elegir y quitar la foto. Al guardar, todos ven el cambio en vivo. Al elegir una foto o pulsar «Ajustar foto», puedes cambiar el zoom y mover la imagen arrastrándola o con las flechas. Solo se guarda el recorte de 256 × 256 píxeles. Para recuperar las partes descartadas, vuelve a elegir el original.
+Un administrador puede abrir el menú junto al nombre del equipo y pulsar «Editar servidor» para cambiar el nombre o elegir y quitar la foto. Al guardar, todos ven el cambio en vivo. Al elegir una foto o pulsar «Ajustar foto», puedes cambiar el zoom y mover la imagen arrastrándola o con las flechas. Solo se guarda el recorte de 256 × 256 píxeles. Para recuperar las partes descartadas, vuelve a elegir el original.
 
-En el mismo diálogo se elige el **tema**, que cambia los colores de toda la app para todo el equipo. Hay seis de useCord (Clásico, Trasnoche, Órbita, Abisal, Cordillera y Cancha) y seis sacados de VS Code (Dark Modern, One Dark, Dracula, Monokai, Night Owl y Solarized). Al pulsar uno se ve puesto en tu pantalla; los demás no lo ven hasta que guardas, y «Cancelar» deja el que había. Sobre los canales, los de useCord menos Clásico muestran su banner, quieto salvo al pasar el puntero, y los de VS Code unas líneas de código con los colores de su sintaxis. La pantalla de entrada no cambia.
+En el mismo diálogo se elige el **tema**, que cambia los colores de toda la app para todo el equipo. El de entrada es «Oficina»: marco oscuro y páginas claras. Hay además seis de useCord (Clásico, Trasnoche, Órbita, Abisal, Cordillera y Cancha) y seis sacados de VS Code (Dark Modern, One Dark, Dracula, Monokai, Night Owl y Solarized). Al pulsar uno se ve puesto en tu pantalla; los demás no lo ven hasta que guardas, y «Cancelar» deja el que había. Sobre los canales, los de useCord menos Oficina y Clásico muestran su banner, quieto salvo al pasar el puntero, y los de VS Code unas líneas de código con los colores de su sintaxis. La pantalla de entrada no cambia.
 
-Los temas están en `THEMES` (`shared/schema.ts`), agrupados en `src/features/server/Theme.tsx`, y sus colores en `src/styles/themes.css`, bajo `[data-theme]`. Los de useCord se llaman como su GIF de `public/banners/`; los de VS Code definen además los colores `--code-…`. Un tema nuevo tiene que ser oscuro, porque el color de cada persona está pensado para leerse sobre oscuro; `npm run test:e2e` mide el contraste de todos. Por eso algunos grises de VS Code son más claros que los originales.
+Los temas están en `THEMES` (`shared/schema.ts`), agrupados en `src/features/server/Theme.tsx`, y sus colores en `src/styles/themes.css`, bajo `[data-theme]`. Los de useCord se llaman como su GIF de `public/banners/`; los de VS Code definen además los colores `--code-…`. Un tema nuevo tiene que ser oscuro. Oficina es el único claro: pone el color de cada persona más oscuro en los nombres (`--person-text`) y mantiene oscuros el menú (`.on-shell`) y la llamada; `npm run test:e2e` mide el contraste de todos. Por eso algunos grises de VS Code son más claros que los originales.
 
 ## Transcripción de llamadas
 
@@ -155,7 +159,7 @@ Un canal privado lo ven los administradores y los miembros de sus equipos. Todo 
 
 Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, **ni siquiera los administradores**.
 
-Un grupo privado es lo mismo entre tres o más (`grouped = 1`); tampoco lo ven los administradores que no estén dentro. Se crea con «+» en «Mensajes privados». Cualquiera de sus miembros puede ponerle nombre, añadir gente (quien entra lee todo lo anterior) y salir. No tiene límite de personas, salvo que quien lo creó le ponga uno; si se va, eso pasa al miembro más antiguo. Cuando sale el último, el grupo se borra con sus mensajes y archivos. No se puede sacar a otra persona y todavía no tiene llamadas.
+Un grupo privado es lo mismo entre tres o más (`grouped = 1`); tampoco lo ven los administradores que no estén dentro. Se crea con «+» en «Mensajes». Cualquiera de sus miembros puede ponerle nombre, añadir gente (quien entra lee todo lo anterior) y salir. No tiene límite de personas, salvo que quien lo creó le ponga uno; si se va, eso pasa al miembro más antiguo. Cuando sale el último, el grupo se borra con sus mensajes y archivos. No se puede sacar a otra persona y todavía no tiene llamadas.
 
 **Si añades una ruta o un evento sobre un canal**, pásalo por esas funciones y añade el intento sin permiso en `test/api/permissions.test.ts`.
 
@@ -227,7 +231,7 @@ La campana junto a cada canal (aparece al pasar el puntero; en el teléfono, en 
 
 Mientras alguien escribe en un canal, chat de sala o mensaje privado, los demás ven «Ana está escribiendo…» sobre la caja. Desaparece al enviar, al vaciar la caja, al salir del chat o tras unos segundos sin teclear. Se avisa como mucho una vez cada 3 segundos, solo a quien ve el chat, y no se guarda (`src/features/chat/typing.ts`).
 
-Si el chat no está abierto, el panel izquierdo lo marca con tres puntos: junto al nombre del canal, sobre el avatar en los mensajes privados y, si estás en los canales, en el botón «Mensajes privados». Al pasar el ratón dice quién es.
+Si el chat no está abierto, el panel izquierdo lo marca con tres puntos: junto al nombre del canal, sobre el avatar en los mensajes privados y, si estás en los canales, en el botón «Mensajes». Al pasar el ratón dice quién es.
 
 ## Borradores
 
