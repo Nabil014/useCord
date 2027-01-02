@@ -3,7 +3,7 @@ import {
   ArrowLeft, ArrowRight, ArrowUp, Bell, BellOff, Captions, ChartNoAxesColumn, Check, ChevronDown, CircleQuestionMark, Hand, Megaphone, OctagonAlert, Sun, Clock, Code, Eye, EyeOff,
   FileText, FolderPlus, Forward, Hash, HeadphoneOff, Headphones, List, ListOrdered, Lock, LogOut, Maximize, Menu, MessageCircle,
   Mic, MicOff, MonitorUp, Music, Pencil, Phone, PhoneOff, Pin, Plus, Presentation, Reply, Search, Settings, Shuffle, Smile,
-  Sparkles, TextQuote, Trash2, Upload, UserRound, UsersRound, Video, VideoOff, Volume2, VolumeX, X,
+  Sparkles, SquareKanban, NotebookPen, Vote, LayoutGrid, ListChecks, LayoutTemplate, TextQuote, Trash2, Upload, UserRound, UsersRound, Video, VideoOff, Volume2, VolumeX, X,
   type LucideProps,
 } from 'lucide-react'
 
@@ -22,7 +22,7 @@ const icons = {
   smile: Smile, spark: Sparkles, phone: Phone, board: Music, draw: Presentation, bars: ChartNoAxesColumn, folder: FolderPlus,
   settings: Settings, lock: Lock, headphones: Headphones, deaf: HeadphoneOff, eye: Eye, eyeOff: EyeOff, shuffle: Shuffle,
   trash: Trash2, upload: Upload, check: Check, pin: Pin, edit: Pencil, clock: Clock, hang: PhoneOff, sun: Sun, hand: Hand, news: Megaphone, question: CircleQuestionMark,
-  blocked: OctagonAlert, addVoice: AddVoice,
+  blocked: OctagonAlert, cards: SquareKanban, notes: NotebookPen, poll: Vote, tools: LayoutGrid, decided: ListChecks, template: LayoutTemplate, addVoice: AddVoice,
 }
 export type IconName = keyof typeof icons
 

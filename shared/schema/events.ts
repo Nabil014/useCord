@@ -4,6 +4,7 @@ import type { SummaryEvent, Transcribing, TranscriptEvent } from '../transcripti
 import type { BoardElement } from './board.ts'
 import type { Category, Channel } from './channels.ts'
 import { id, coordinate } from './common.ts'
+import type { MeetingEvent } from './meetings.ts'
 import type { Message } from './messages.ts'
 import type { HelpRequest, TalkHow, Task } from './requests.ts'
 import type { Member, Role, Position, ServerProfile } from './team.ts'
@@ -28,6 +29,7 @@ export interface Presence { t: 'presence'; online: string[]; voice: Record<strin
 export type ServerEvent =
   | TranscriptEvent
   | SummaryEvent
+  | MeetingEvent
   | Presence
   | { t: 'server'; server: ServerProfile }
   | { t: 'channels'; channels: Channel[]; categories: Category[] }

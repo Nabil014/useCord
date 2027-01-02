@@ -165,7 +165,7 @@ Se eligen desde una sala vacía, desde «Herramientas» o al agendar una reunió
 | Pendientes | Al volver a una sala aparecen los pendientes de antes | Funciona |
 | Qué me perdí | Está dentro de «Mi día». Reuniones en las que no estuviste, con «Te toca» en lo tuyo | Funciona, con ejemplos |
 
-La pizarra se vacía al terminar y queda copiada en la ficha. Las notas siguen en la sala.
+El dibujo y las notas siguen en la sala. La ficha guarda una copia de cómo quedaron.
 
 ## 8. Documentos
 
@@ -201,13 +201,11 @@ Cada integración se conecta y desconecta en «Integraciones». La app funciona 
 | Pizarra | Ya existe, con Excalidraw, y es más completa que la del prototipo |
 | Reacciones en el chat y panel de sonidos | Ya existen |
 | Inicio de sesión, invitaciones y verificación en dos pasos | Ya existen, pero solo se entra con invitación |
-| Transcripción | En curso (issue #60) |
-| Votaciones | Pendiente (issue #36) |
+| Transcripción | Ya existe |
 | Canales de texto, mensajes privados y `@todos` | Ya existen |
 | Comunicados con «Enterado» y llamar a todos | Ya existen |
 | Personas, hablar con motivo, asomarse a una sala y tocar la puerta | Ya existen. Una sala privada de otro equipo no sale en la lista: se llega a ella por la persona |
-| Resumen, tablero, ficha, pendientes y «Qué me perdí» | Por construir. Hay un primer resumen en la rama del issue #60 |
-| Notas, decisiones, plantillas, temporizador y emojis flotantes | Por construir |
+| Plantillas, notas, tablero, votación, temporizador, emojis flotantes, ficha, decisiones y «Qué me perdí» | Ya existen. El resumen lo escribe Chrome en el computador de alguien; sin él, decisiones y pendientes se anotan a mano |
 | Mi día, pedidos, pendientes, reporte del día, concentración y vista de equipo | Ya existen |
 | Agenda e integraciones | Por construir |
 | Registro abierto con varias empresas | Por construir; hoy cada instalación sirve a una sola |

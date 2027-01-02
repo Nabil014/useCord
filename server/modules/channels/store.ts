@@ -14,6 +14,8 @@ export function createChannels({ db: { all, run }, realtime: { sendLayout }, roo
   const deleteChannel = async (id: string) => {
     const files = all<{ id: string }>(`SELECT mf.file_id id FROM message_files mf JOIN messages m ON m.id = mf.message_id WHERE m.channel_id = ?
       UNION ALL SELECT file_id FROM board_images WHERE channel_id = ?`, id, id)
+    // A temporary room goes by itself: those who met in it keep what is left. One that is deleted takes everything.
+    run('DELETE FROM meetings WHERE channel_id = ? AND NOT EXISTS (SELECT 1 FROM channels WHERE id = ? AND temporary = 1)', id, id)
     run('DELETE FROM channels WHERE id = ?', id)
     emptySince.delete(id)
     sendLayout()

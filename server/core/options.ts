@@ -22,6 +22,8 @@ export interface Options {
   transcriptionDir?: string
   /** How long a finished transcript waits for the last words, and an empty room for its people. */
   transcriptGraceMs?: number
+  /** How long an empty room waits for its people before its meeting ends. */
+  meetingGraceMs?: number
   /** Replaces the real delivery in the tests. */
   sendPush?: SendPush
 }

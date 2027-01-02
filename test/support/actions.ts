@@ -72,8 +72,8 @@ export const dress = async (t: Stage, page: Page, name: string) => {
   await api(t, page, 'PATCH', '/me', { name, status: 'Con un cliente', availability: 'busy' })
 }
 
-/** Waits for what is sliding or fading to stop. */
-export const settled = (page: Page) => page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished)).then(() => {}))
+/** Waits for what is sliding or fading to stop. What was just opened starts moving a frame later. */
+export const settled = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))).then(() => Promise.allSettled(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished))).then(() => {}))
 
 /** A phone. `check` notes what is wrong on each screen in `review`, to see it all at the end. */
 export const phone = async (t: Stage, who: string, options: BrowserContextOptions = {}) => {

@@ -175,6 +175,41 @@ export const migrations: string[] = [
      created INTEGER NOT NULL, PRIMARY KEY (message_id, user_id)) WITHOUT ROWID;`,
   // When someone last tried to talk about it.
   `ALTER TABLE requests ADD COLUMN called INTEGER;`,
+  // Meetings: one from the first people in a room until the last one leaves. If its room goes, those who were there keep it.
+  // `board` is a copy, as JSON. Notes and cards belong to the room, and stay in it.
+  `CREATE TABLE meetings (
+     id TEXT PRIMARY KEY, channel_id TEXT REFERENCES channels(id) ON DELETE SET NULL, place TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
+     template TEXT, template_at INTEGER, topic INTEGER NOT NULL DEFAULT 0, timer_ends INTEGER, timer_total INTEGER,
+     started INTEGER NOT NULL, ended INTEGER, summary TEXT, notes TEXT NOT NULL DEFAULT '', board TEXT, sent INTEGER);
+   CREATE INDEX meetings_of ON meetings(channel_id, started);
+   CREATE INDEX meetings_ended ON meetings(ended);
+   CREATE UNIQUE INDEX meetings_live ON meetings(channel_id) WHERE ended IS NULL;
+   CREATE TABLE meeting_people (
+     meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
+     attended INTEGER NOT NULL, seen INTEGER, PRIMARY KEY (meeting_id, user_id)) WITHOUT ROWID;
+   CREATE TABLE meeting_files (
+     file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE);
+   CREATE INDEX meeting_files_of ON meeting_files(meeting_id);
+   CREATE TABLE meeting_tasks (
+     id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE, text TEXT NOT NULL,
+     task_id TEXT UNIQUE REFERENCES tasks(id) ON DELETE CASCADE);
+   CREATE INDEX meeting_tasks_of ON meeting_tasks(meeting_id);
+   CREATE TABLE decisions (
+     id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
+     text TEXT NOT NULL, why TEXT NOT NULL, discarded TEXT NOT NULL, created INTEGER NOT NULL);
+   CREATE INDEX decisions_of ON decisions(meeting_id);
+   CREATE TABLE polls (
+     id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
+     question TEXT NOT NULL, options TEXT NOT NULL, closed INTEGER NOT NULL DEFAULT 0);
+   CREATE INDEX polls_of ON polls(meeting_id);
+   CREATE TABLE poll_votes (
+     poll_id TEXT NOT NULL REFERENCES polls(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
+     option INTEGER NOT NULL, PRIMARY KEY (poll_id, user_id)) WITHOUT ROWID;
+   CREATE TABLE notes (channel_id TEXT PRIMARY KEY REFERENCES channels(id) ON DELETE CASCADE, text TEXT NOT NULL, version INTEGER NOT NULL, updated INTEGER NOT NULL);
+   CREATE TABLE cards (
+     id TEXT PRIMARY KEY, channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE, text TEXT NOT NULL,
+     col TEXT NOT NULL, position INTEGER NOT NULL, updated INTEGER NOT NULL);
+   CREATE INDEX cards_of ON cards(channel_id, position);`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

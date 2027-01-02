@@ -6,17 +6,20 @@ import { CategoryDialog, ChannelDialog, moveChannel, TopicDialog } from '../feat
 import { AskDialog, didToday, ReportDialog, TaskDialog } from '../features/day/index.ts'
 import { AddPeopleDialog, GroupDialog, NewGroupDialog } from '../features/groups/index.ts'
 import { MemberCard, ProfileDialog, ProfileEditor } from '../features/profile/index.ts'
+import { MeetingRecord, TemplateDialog } from '../features/meeting/index.ts'
 import type { Push } from '../features/push/index.ts'
 import { ServerDialog } from '../features/server/index.ts'
 import { TalkDialog } from '../features/talk/index.ts'
 import { api } from '../lib/api.ts'
 import { teamsOf } from '../lib/teams.ts'
-import { addChannel, closeDialog, edit, messageTo, open, openGroup, putRequest } from '../store/actions.ts'
+import { addChannel, closeDialog, edit, meet, messageTo, open, openGroup, putRequest } from '../store/actions.ts'
 import { themeNow, useLed, useOnline, useSelf } from '../store/selectors.ts'
 import { get, set, useApp, usePick, type Editing } from '../store/store.ts'
 import { talkTo } from '../store/talk.ts'
+import { subscribe } from './connection.ts'
 
 const close = closeDialog
+const manages = (id: string | null) => !!get().channels.find((c) => c.id === id)?.manage
 
 /** Someone else's card. */
 function Person({ id }: { id: string }) {
@@ -69,7 +72,9 @@ export function Dialogs({ push, onSignedOut }: { push: Push; onSignedOut: () => 
     case 'talk': { const person = members.find((m) => m.id === editing.to); return person ? <TalkDialog key={person.id} person={person} request={editing.request} onClose={close} /> : null }
     case 'task': return <TaskDialog task={editing.task} onClose={close} />
     case 'report': return <ReportDialog report={editing.report} did={didToday(get().tasks, get().requests, self.id)} onClose={close} />
-    case 'call-all': return <CallAllDialog channel={editing.channel} onCalled={(room) => { addChannel(room); open(room) }} onClose={close} />
+    case 'call-all': return <CallAllDialog channel={editing.channel} onCalled={(room) => { addChannel(room); meet(room, null) }} onClose={close} />
+    case 'meeting': return <MeetingRecord key={editing.id} id={editing.id} me={self.id} members={members} manage={manages} subscribe={subscribe} onClose={close} />
+    case 'template': return <TemplateDialog onPick={(id) => meet(editing.channel, id)} onClose={close} />
     case 'new-group': return <NewGroupDialog people={members.filter((m) => m.id !== self.id)} onMade={openGroup} onClose={close} />
     case 'group': case 'add-people': return <GroupEditing id={editing.id} adding={editing.kind === 'add-people'} />
     case 'teams': return <TeamsDialog roles={roles} positions={positions} onClose={close} />

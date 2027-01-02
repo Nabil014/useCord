@@ -5,7 +5,7 @@ import { newsOf } from '../features/day/index.ts'
 import { isSubscribed, notify } from '../features/push/index.ts'
 import { summarize, summaryChanged, support } from '../features/transcription/index.ts'
 import { play } from '../lib/sounds.ts'
-import { addRing, dropAnnouncement, dropRing, dropTask, goTo, open, putAnnouncement, putRequest, putTask, setNotice, showDay, updateChannels } from '../store/actions.ts'
+import { addRing, dropAnnouncement, dropRing, dropTask, edit, goTo, leaveCall, open, putAnnouncement, putRequest, putTask, setNotice, showDay, updateChannels } from '../store/actions.ts'
 import { isQuiet, readingOf, selfOf, waitingOf } from '../store/selectors.ts'
 import { get, set } from '../store/store.ts'
 import { answeredInstead } from '../store/talk.ts'
@@ -84,6 +84,19 @@ function focusOver() {
   toast('Terminó tu hora de concentración', { description: n ? n === 1 ? 'Te espera una cosa en Mi día.' : `Te esperan ${n} cosas en Mi día.` : 'Nadie te espera.', ...(n && { action: { label: 'Ver', onClick: showDay } }) })
 }
 
+/** It ended for everyone, or the last one left. What is left of it is one click away. */
+function meetingOver({ id, channelId, title, kept, by }: Arrived<'meeting-over'>) {
+  const s = get(), who = by && by !== s.account.id ? s.members.find((m) => m.id === by)?.name : undefined
+  if (by && s.callId === channelId) leaveCall()
+  if (!kept) { if (who) toast(`${who} terminó la reunión`) ; return }
+  toast(`Terminó: ${title}`, { id: 'reunion', duration: 15_000, description: who ? `La terminó ${who}.` : 'Quedó guardado lo que se anotó.', action: { label: 'Ver', onClick: () => edit({ kind: 'meeting', id }) } })
+}
+function meetingSent({ id, title, by }: Arrived<'meeting-sent'>) {
+  if (isQuiet(get())) return
+  play('message')
+  if (!document.hidden) toast(`${by} envió el resumen`, { id: 'reunion', description: title, duration: 15_000, action: { label: 'Ver', onClick: () => edit({ kind: 'meeting', id }) } })
+}
+
 /** You ended a transcript and it is ready: your browser sums it up if it can right away. Otherwise the card offers to. */
 function transcriptDone({ channelId, file, empty }: Arrived<'transcript-done'>) {
   if (channelId !== get().preparing) return
@@ -115,6 +128,8 @@ export function receive(e: ServerEvent) {
     case 'focus-over': return focusOver()
     case 'task': return putTask(e.task)
     case 'task-deleted': return dropTask(e.id)
+    case 'meeting-over': return meetingOver(e)
+    case 'meeting-sent': return meetingSent(e)
     case 'summary': return summaryChanged(e.file)
     case 'transcript-done': return transcriptDone(e)
   }

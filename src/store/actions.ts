@@ -1,7 +1,7 @@
 // What you can do from anywhere in the app. Each one changes the shared state, and asks the server when it has to.
-import type { Channel, HelpRequest, Member, Message, Task } from '../../shared/schema.ts'
+import type { Channel, HelpRequest, Member, Message, Task, TemplateId } from '../../shared/schema.ts'
 import { api, messageOf } from '../lib/api.ts'
-import { channelIn, DAY, MESSAGES, PEOPLE, TEAM } from '../lib/address.ts'
+import { channelIn, DAY, DECISIONS, MESSAGES, PEOPLE, TEAM } from '../lib/address.ts'
 import { narrow } from '../lib/screen.ts'
 import { selfOf } from './selectors.ts'
 import { get, set, type Editing, type Ring } from './store.ts'
@@ -33,6 +33,8 @@ export const open = (c: Channel, muted = true) => set((s) => ({
   focus: null, drawing: null, ...at(c), ...hidePeople(),
   ...(c.type === 'voice' && { notice: '', callId: c.id, hush: c.id === s.callId ? s.hush : muted && Object.values(s.presence.voice).includes(c.id) }),
 }))
+/** Enters a room to meet: it is written down, and follows the template if there is one. */
+export const meet = (c: Channel, template: TemplateId | null) => { open(c); set({ begin: { template } }) }
 /** From the list: a room is looked at before entering. */
 export const look = (c: Channel) => (c.type === 'voice' && c.id !== get().callId ? set({ focus: null, drawing: null, roomChat: null, ...at(c), ...hidePeople() }) : open(c))
 /** Reading a room's chat doesn't need being in the call. */
@@ -43,6 +45,7 @@ export const showMessages = () => set({ focus: null, drawing: null, view: 'direc
 /** Your day. A call goes on meanwhile. */
 export const showDay = () => set({ focus: null, drawing: null, view: 'day', menu: false, ...hidePeople() })
 export const showWho = () => { showDay(); set({ view: 'people' }) }
+export const showDecisions = () => { showDay(); set({ view: 'decisions' }) }
 export const showTeam = () => { showDay(); set({ view: 'crew' }) }
 /** Back or forward in the browser. A room is shown, not entered. */
 export const visit = (path: string) => {
@@ -51,6 +54,7 @@ export const visit = (path: string) => {
   else if (path === DAY) showDay()
   else if (path === TEAM) showTeam()
   else if (path === PEOPLE) showWho()
+  else if (path === DECISIONS) showDecisions()
   else set({ focus: null, drawing: null, ...at(c), roomChat: null })
 }
 export const jumpTo = (channel: string, message: number) => { goTo(channel); set({ searching: false, focus: { channel, message } }) }
@@ -59,7 +63,7 @@ export const toggleRoomChat = (c: Channel, isOpen: boolean) => set({ drawing: nu
 export const togglePeople = (kind: Channel['type']) => set((s) => ({ menu: false, people: { ...s.people, [kind]: !s.people[kind] } }))
 
 export const startCall = (c: Channel) => { open(c); set({ notice: '', callId: c.id, hush: false }) }
-export const leaveCall = (notice = '') => set({ notice, callId: null })
+export const leaveCall = (notice = '') => set({ notice, callId: null, begin: null })
 /** Back to the call you are in. */
 export const showCall = () => set((s) => ({ ...at(find(s.callId)), roomChat: null, drawing: null }))
 /** You ended the transcript: its message is on the way to the room's chat. */

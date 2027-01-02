@@ -1,12 +1,11 @@
 // What each person has left to do. Only they see it, and whoever wrote it down for them can change it.
-import { randomUUID } from 'node:crypto'
 import type { Request, Router } from 'express'
 import * as input from '../../../shared/schema.ts'
 import type { Context } from '../../core/context.ts'
 import { json, need, parse } from '../../core/http.ts'
 
 export function taskRoutes(api: Router, ctx: Context) {
-  const { one, run, tell, notifyPerson, teamChanged, taskById } = ctx
+  const { run, tell, notifyPerson, teamChanged, taskById, createTask } = ctx
 
   const share = (id: string) => {
     const task = taskById(id)!
@@ -21,11 +20,7 @@ export function taskRoutes(api: Router, ctx: Context) {
   }
   api.post('/tasks', json, (req, res) => {
     const { text, due, to = req.user.id } = parse(input.newTask, req.body)
-    need(one('SELECT 1 FROM users WHERE id = ? AND disabled = 0', to), 404, 'Esa persona ya no está.')
-    const { n } = one<{ n: number }>('SELECT count(*) n FROM tasks WHERE user_id = ? AND done IS NULL', to)!
-    need(n < input.MAX_OPEN_TASKS, 409, `Solo caben ${input.MAX_OPEN_TASKS} pendientes. Termina alguno antes.`)
-    const id = randomUUID()
-    run('INSERT INTO tasks (id, user_id, created_by, text, due, created) VALUES (?,?,?,?,?,?)', id, to, req.user.id, text, due, Date.now())
+    const id = createTask(req.user.id, { to, text, due })
     if (to !== req.user.id) notifyPerson(to, { title: `${req.user.name} te dejó un pendiente`, body: text, tag: id, path: '/' })
     res.status(201).json(share(id))
   })

@@ -3,6 +3,7 @@
 export const DAY = '/'
 export const TEAM = '/equipo'
 export const PEOPLE = '/personas'
+export const DECISIONS = '/decisiones'
 export const MESSAGES = '/mensajes'
 export const channelPath = (id: string) => '/c/' + id
 export const channelIn = (path: string) => /^\/c\/([\w-]+)$/.exec(path)?.[1]

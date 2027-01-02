@@ -20,6 +20,8 @@ import { channelRoutes } from './modules/channels/routes.ts'
 import { startSweep } from './modules/channels/sweep.ts'
 import { conversationRoutes } from './modules/conversations/routes.ts'
 import { fileRoutes } from './modules/files/routes.ts'
+import { meetingRoutes } from './modules/meetings/routes.ts'
+import { meetingRecordRoutes } from './modules/meetings/records.ts'
 import { memberRoutes } from './modules/members/routes.ts'
 import { announcementRoutes } from './modules/messages/announcements.ts'
 import { messageRoutes } from './modules/messages/routes.ts'
@@ -40,7 +42,7 @@ export type { Options } from './core/options.ts'
 
 export async function createApp(options: Options) {
   const ctx = await createContext(options)
-  const { db, push, clients, room, enter, transcripts, userFrom } = ctx
+  const { db, push, clients, room, enter, transcripts, meetings, userFrom } = ctx
   const firstInvite = seed(db)
 
   const app = express()
@@ -69,6 +71,7 @@ export async function createApp(options: Options) {
     accountRoutes, appearanceRoutes, twoFactorRoutes, pushRoutes, serverRoutes, adminRoutes, memberRoutes, teamRoutes, positionRoutes,
     channelRoutes, categoryRoutes, personalRoutes, messageRoutes, announcementRoutes, conversationRoutes, fileRoutes,
     requestRoutes, talkRoutes, taskRoutes, reportRoutes, boardRoutes, soundboardRoutes, voiceRoutes, moderationRoutes,
+    meetingRoutes, meetingRecordRoutes,
   ]) routes(api, ctx)
   transcripts.routes(api, json, (userId, id) => room(userId, id).id, (userId, id) => enter(userId, id).id)
   api.use((_req, _res, next) => next(new HttpError(404, 'No existe.')))
@@ -98,6 +101,7 @@ export async function createApp(options: Options) {
     stopSweep()
     stopReminders()
     transcripts.close()
+    meetings.close()
     for (const ws of clients()) ws.terminate()
     server.closeAllConnections()
     await new Promise<unknown>((done) => server.close(done))

@@ -9,7 +9,7 @@ import { createApp, type Options } from '../../server/app.ts'
 
 type Socket = WebSocket & { events: any[] }
 export const until = async (check: () => unknown) => {
-  for (let i = 0; i < 100; i++) { if (check()) return; await new Promise((r) => setTimeout(r, 10)) }
+  for (let i = 0; i < 100; i++) { if (await check()) return; await new Promise((r) => setTimeout(r, 10)) }
   assert.fail('timed out')
 }
 

@@ -9,6 +9,7 @@ import { createGoogle } from '../modules/auth/google.ts'
 import { createChannels } from '../modules/channels/store.ts'
 import { createFiles } from '../modules/files/store.ts'
 import { createAnnouncer } from '../modules/messages/announce.ts'
+import { createMeetings } from '../modules/meetings/store.ts'
 import { createMessages } from '../modules/messages/store.ts'
 import { createWork } from '../modules/requests/store.ts'
 import { createTranscripts } from '../modules/transcription/transcripts.ts'
@@ -40,7 +41,7 @@ export async function createContext(options: Options) {
 
   const access = createAccess(db)
   const directory = createDirectory(db)
-  const realtime = createRealtime({ ...access, ...directory, transcripts: () => transcripts })
+  const realtime = createRealtime({ ...access, ...directory, transcripts: () => ({ active: transcripts.active, watch: () => { transcripts.watch(); meetings.watch() } }) })
   const calls = createRooms({ db, access, realtime, rooms })
   const sessions = createSessions(db, realtime, secureCookie)
   const messages = createMessages(db, access, directory)
@@ -50,9 +51,11 @@ export async function createContext(options: Options) {
 
   const { channelFor, hears } = access
   const { clients, send } = realtime
+  const people = (channelId: string) => [...new Set([...clients()].filter((ws) => ws.readyState === 1 && ws.voice === channelId).map((ws) => ws.userId))]
+  const work = createWork(db)
   const transcripts: ReturnType<typeof createTranscripts> = createTranscripts({
     db, filesDir, engineDir: transcriptionDir, graceMs: transcriptGraceMs,
-    people: (channelId) => [...clients()].filter((ws) => ws.readyState === 1 && ws.voice === channelId).map((ws) => ws.userId),
+    people,
     need, parse,
     changed: () => realtime.sendPresence(),
     announce: (id) => { announcer.announce(id) },
@@ -60,6 +63,7 @@ export async function createContext(options: Options) {
       for (const ws of clients()) if (ws.voice === channelId && hears(ws.userId, channelId)) send(ws, event)
     },
     broadcast: realtime.broadcast,
+    finished: (...file) => meetings.transcribed(...file), summed: (...summary) => meetings.summed(...summary),
     fileChannel: (userId, fileId) => {
       const sent = db.one<{ channel: string }>(`SELECT m.channel_id channel FROM files f JOIN message_files mf ON mf.file_id = f.id
         JOIN messages m ON m.id = mf.message_id WHERE f.id = ? AND f.mime = ?`, fileId, TRANSCRIPT_MIME)
@@ -67,11 +71,13 @@ export async function createContext(options: Options) {
     },
   })
 
+  const meetings: ReturnType<typeof createMeetings> = createMeetings({ db, access, realtime, rooms, work, people, graceMs: options.meetingGraceMs ?? 10_000, stopTranscript: (id) => transcripts.stop(id) })
+
   return {
     options, maxUpload, filesDir, avatarDir, transcriptionDir, livekit, rooms, dummyHash, push, db,
     one: db.one, all: db.all, run: db.run, together: db.together,
     ...access, ...directory, ...realtime, ...calls, ...sessions, ...messages, ...announcer, ...files, ...channels,
-    ...createNotifier(db, realtime, push), ...createWork(db),
-    ...createGoogle(options), ...createSecondStep(db, realtime), transcripts,
+    ...createNotifier(db, realtime, push), ...work,
+    ...createGoogle(options), ...createSecondStep(db, realtime), transcripts, meetings,
   }
 }

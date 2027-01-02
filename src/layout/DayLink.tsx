@@ -1,5 +1,5 @@
-// What is at hand from anywhere: asking someone for something, your day, and who can talk.
-import { edit, showDay, showWho } from '../store/actions.ts'
+// What is at hand from anywhere: asking someone for something, your day, who can talk and what was decided.
+import { edit, showDay, showDecisions, showWho } from '../store/actions.ts'
 import { waitingOf } from '../store/selectors.ts'
 import { useApp } from '../store/store.ts'
 import { Icon } from '../ui/Icon.tsx'
@@ -15,6 +15,7 @@ export function DayLink() {
         {!!waiting && <b data-slot="badge" className="min-w-4.5 rounded-md bg-accent px-1.5 text-center text-xs leading-[18px] font-bold text-on-accent tabular-nums">{waiting}<span className="sr-only"> por atender</span></b>}
       </button>
       <button data-slot="button" type="button" className={row + (view === 'people' ? ' bg-high text-ink' : '')} aria-current={view === 'people' ? 'page' : undefined} onClick={showWho}><Icon name="users" size={18} />Personas</button>
+      <button data-slot="button" type="button" className={row + (view === 'decisions' ? ' bg-high text-ink' : '')} aria-current={view === 'decisions' ? 'page' : undefined} onClick={showDecisions}><Icon name="decided" size={18} />Decisiones</button>
     </div>
   )
 }

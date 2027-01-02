@@ -1,7 +1,7 @@
 import type { Context } from '../../core/context.ts'
 
 /** Every so often: takes out whoever lost access and closes the temporary rooms left empty. Returns how to stop it. */
-export function startSweep({ options, all, clients, enforceRooms, transcripts, emptySince, deleteChannel, guests, inRoom, accessChanged }: Context) {
+export function startSweep({ options, all, clients, enforceRooms, transcripts, meetings, emptySince, deleteChannel, guests, inRoom, accessChanged }: Context) {
   const { sweepMs = 10_000, temporaryGraceMs = 60_000, guestGraceMs = 30_000 } = options
   let sweeping = false, stopped = false
   const sweep = setInterval(async () => {
@@ -11,6 +11,7 @@ export function startSweep({ options, all, clients, enforceRooms, transcripts, e
       await enforceRooms()
       if (stopped) return // Closed meanwhile.
       transcripts.watch()
+      meetings.watch()
       let gone = false
       for (const [id, people] of guests) {
         for (const [userId, last] of people) {

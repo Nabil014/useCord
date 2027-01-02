@@ -5,6 +5,7 @@ const SOUNDS = {
   screenOn: [440, 659, 880], screenOff: [880, 659, 440],
   mute: [392, 294], unmute: [294, 392],
   message: [880, 1175],
+  timeUp: [880, 880, 1175],
   ring: [659, 880, 659, 880],
 } satisfies Record<string, number[]>
 export type Sound = keyof typeof SOUNDS

@@ -2,13 +2,13 @@
 // The data comes from the server; `actions.ts` changes the rest. Components read only what they need.
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
-import type { Category, Channel, HelpRequest, Me, Member, Message, Position, Presence, Report, Role, ServerProfile, TalkHow, Task, Theme, Unread } from '../../shared/schema.ts'
+import type { Category, Channel, HelpRequest, Me, Member, Message, Position, Presence, Report, Role, ServerProfile, TalkHow, Task, TemplateId, Theme, Unread } from '../../shared/schema.ts'
 import type { Live } from '../lib/events.ts'
-import { channelIn, MESSAGES, PEOPLE, TEAM } from '../lib/address.ts'
+import { channelIn, DECISIONS, MESSAGES, PEOPLE, TEAM } from '../lib/address.ts'
 import { narrow } from '../lib/screen.ts'
 
-/** What the page is about: your day, how the team's is going, who can talk, its channels and rooms, or your private messages. */
-export type View = 'day' | 'crew' | 'people' | 'team' | 'direct'
+/** What the page is about: your day, how the team's is going, who can talk, what was decided, its channels and rooms, or your private messages. */
+export type View = 'day' | 'crew' | 'people' | 'decisions' | 'team' | 'direct'
 
 /** Something that rings besides a private call. `room` is where it would take you, and `place` its name. */
 export interface Ring { id: string; kind: 'all' | 'invite' | 'knock'; from: { id: string; name: string }; reason: string; room: string; place: string; urgent?: boolean; request?: string }
@@ -34,6 +34,8 @@ export type Editing =
   | { kind: 'ask'; to?: string }
   | { kind: 'talk'; to: string; request: HelpRequest | undefined }
   | { kind: 'task'; task?: Task }
+  | { kind: 'meeting'; id: string }
+  | { kind: 'template'; channel: Channel }
   | { kind: 'report'; report?: Report | undefined }
   | { kind: 'member'; member: Member }
 
@@ -83,6 +85,8 @@ export interface AppState {
   entry: { muted: boolean; deaf: boolean }
   /** You came into a room with people: your microphone starts off. */
   hush: boolean
+  /** What to do as soon as you are in the next call: write it down and, if there is one, follow a template. */
+  begin: { template: TemplateId | null } | null
   /** Goes up each time you want to be heard: it turns your microphone on. */
   speak: number
   /** Your microphone, sound and camera in that call, for everyone's channel list. */
@@ -118,7 +122,7 @@ const fresh = (me: Me): AppState => {
   presence: { online: [], voice: {}, muted: [], deaf: [], cameras: [], topics: {}, ages: {}, transcribing: {}, busy: {} },
   since: {},
   connected: false,
-  view: first?.direct || (!first && location.pathname === MESSAGES) ? 'direct' : first ? 'team' : location.pathname === TEAM ? 'crew' : location.pathname === PEOPLE ? 'people' : 'day',
+  view: first?.direct || (!first && location.pathname === MESSAGES) ? 'direct' : first ? 'team' : location.pathname === TEAM ? 'crew' : location.pathname === PEOPLE ? 'people' : location.pathname === DECISIONS ? 'decisions' : 'day',
   current: first?.id ?? me.channels.find((c) => c.type === 'text' && !c.direct)?.id,
   focus: null,
   roomChat: first?.id ?? null,
@@ -132,6 +136,7 @@ const fresh = (me: Me): AppState => {
   callId: null,
   entry: { muted: false, deaf: false },
   hush: false,
+  begin: null,
   speak: 0,
   media: { muted: false, deaf: false, camera: false },
   talking: {},

@@ -7,6 +7,7 @@ import type { Board, BoardElement } from '../../../shared/schema.ts'
 import { need, parse } from '../../core/http.ts'
 import { DAY } from '../../core/crypto.ts'
 import { imageType, isGif } from '../../core/file-types.ts'
+import { elementsOf } from './elements.ts'
 import type { Context } from '../../core/context.ts'
 
 export function boardRoutes(api: Router, ctx: Context) {
@@ -18,14 +19,15 @@ export function boardRoutes(api: Router, ctx: Context) {
     const old = Date.now() - DAY
     run('DELETE FROM board_elements WHERE channel_id = ? AND deleted = 1 AND updated < ?', channelId, old)
     const unused = all<{ file: string }>(`DELETE FROM board_images WHERE channel_id = ? AND created < ? AND NOT EXISTS
-      (SELECT 1 FROM board_elements e WHERE e.channel_id = board_images.channel_id AND e.image = board_images.id) RETURNING file_id file`, channelId, old)
+      (SELECT 1 FROM board_elements e WHERE e.channel_id = board_images.channel_id AND e.image = board_images.id)
+      AND NOT EXISTS (SELECT 1 FROM meetings m WHERE m.channel_id = board_images.channel_id AND instr(m.board, board_images.id)) RETURNING file_id file`, channelId, old)
     for (const { file } of unused) await removeFile(file)
   }
   api.get('/channels/:id/board', async (req, res) => {
     const { id } = visible(req.user.id, parse(input.byId, req.params).id)
     await tidyBoard(id)
     const board: Board = {
-      elements: all<{ data: string }>('SELECT data FROM board_elements WHERE channel_id = ?', id).map((e) => JSON.parse(e.data)),
+      elements: elementsOf(ctx, id),
       images: all<{ id: string }>('SELECT id FROM board_images WHERE channel_id = ?', id).map((i) => i.id),
     }
     res.json(board)

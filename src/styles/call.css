@@ -34,6 +34,8 @@
   .stage.focused .person-actions button { width: 44px; height: 44px; }
 }
 .played { position: absolute; top: 8px; left: 10px; font-size: clamp(24px, 22cqh, 64px); line-height: 1; pointer-events: none; }
+/* Reactions go up and fade. Without motion they only show, for as long. */
+@keyframes cheer { from { transform: translateY(20px) scale(.6); opacity: 0; } 12% { transform: none; opacity: 1; } 75% { opacity: 1; } to { transform: translateY(-45cqh); opacity: 0; } }
 @keyframes played { from { transform: scale(.3); opacity: 0; } 60% { transform: scale(1.2); } }
 @media (max-width: 760px) {
   .tiles.strip { flex-basis: 80px; gap: 6px; }
@@ -55,4 +57,5 @@
 @media (prefers-reduced-motion: no-preference) {
   .calling > .top, .calling > .call > :is(.pager, .controls) { transition: opacity .25s ease; }
   .played { animation: played .25s ease-out; }
+  .cheer { animation: cheer 3.2s ease-out forwards; }
 }

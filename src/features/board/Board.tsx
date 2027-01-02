@@ -13,6 +13,7 @@ import { themeNow } from '../../store/selectors.ts'
 import { useApp } from '../../store/store.ts'
 import { Notice } from '../../ui/Notice.tsx'
 import { Empty } from '../../ui/Text.tsx'
+import { dataUrl } from './images.ts'
 import '@excalidraw/excalidraw/index.css'
 
 // Excalidraw's own types don't resolve with this project's module settings: this is what is used of them.
@@ -38,12 +39,6 @@ const stamp = (e: BoardElement) => `${e.version}:${e.versionNonce}`
 const allowed = (e: BoardElement) => (BOARD_TYPES as readonly string[]).includes(e.type)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-const dataUrl = (blob: Blob) => new Promise<string>((done, fail) => {
-  const reader = new FileReader()
-  reader.onload = () => done(reader.result as string)
-  reader.onerror = () => fail(new Error('No se pudo leer la imagen.'))
-  reader.readAsDataURL(blob)
-})
 /** The server only keeps formats that can't carry scripts. An SVG, for example, travels as a PNG. */
 async function toBlob(picture: Picture) {
   if (PICTURES.includes(picture.mimeType)) return (await fetch(picture.dataURL)).blob()

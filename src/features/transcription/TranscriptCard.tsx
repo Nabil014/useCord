@@ -7,6 +7,7 @@ import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { ErrorText, Hint } from '../../ui/Text.tsx'
+import { TranscriptText } from './TranscriptText.tsx'
 import { onSummary, summarize, summarizing, support } from './summary.ts'
 
 const PARTS = [['decisiones', 'Decisiones'], ['tareas', 'Tareas'], ['pendientes', 'Pendientes']] as const
@@ -27,7 +28,6 @@ function Short({ summary, by }: { summary: Summary; by: string }) {
 export function TranscriptCard({ file }: { file: Attached }) {
   const [open, setOpen] = useState<'summary' | 'text' | null>(null)
   const [text, setText] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
   const [saved, setSaved] = useState<SavedSummary | null>(null)
   const [can, setCan] = useState<'ready' | 'download' | 'no'>('no')
   const [busy, setBusy] = useState(() => !!summarizing(file.id))
@@ -39,7 +39,7 @@ export function TranscriptCard({ file }: { file: Attached }) {
   useEffect(() => {
     let gone = false
     fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error())))
-      .then((t) => { if (!gone) setText(t) }, () => { if (!gone) setFailed(true) })
+      .then((t) => { if (!gone) setText(t) }, () => {}) // «Ver transcripción» says it.
     support().then((s) => { if (!gone) setCan(s) })
     load()
     const off = onSummary((id) => {
@@ -74,9 +74,7 @@ export function TranscriptCard({ file }: { file: Attached }) {
         <Button size="sm" className="justify-self-start" onClick={() => setOpen('text')}>Ver transcripción completa</Button>
       </Dialog>}
       {open === 'text' && <Dialog title="Transcripción" size="lg" onClose={() => setOpen(null)}>
-        {failed ? <ErrorText>No se pudo leer la transcripción.</ErrorText>
-          : text === null ? <Hint role="status">Cargando…</Hint>
-            : <pre className="max-h-[60dvh] overflow-auto rounded-lg bg-side px-3.5 py-3 font-sans text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap" tabIndex={0}>{text}</pre>}
+        <TranscriptText fileId={file.id} />
         {summary && <Button size="sm" className="justify-self-start" onClick={() => setOpen('summary')}>Ver resumen</Button>}
       </Dialog>}
     </div>

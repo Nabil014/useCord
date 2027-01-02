@@ -317,6 +317,20 @@ Desde «Personas» (`/personas`), su perfil, su conversación o un pedido. Siemp
 
 El código está en `server/modules/talk/`, `src/features/talk/`, `src/store/talk.ts` (la llamada) y `src/store/where.ts` (dónde está cada uno). En el servidor, lo escrito pasa por `channelFor` y la llamada por `hears` o `enter`, que también dejan pasar a quien le abrieron.
 
+## Reuniones
+
+Lo que pasa en una sala desde que hay dos personas, o alguien usa una plantilla o herramienta, hasta que sale la última. El código está en `server/modules/meetings/` y `src/features/meeting/`. Las llamadas privadas no tienen nada de esto, salvo las reacciones.
+
+- **En la sala:** «Herramientas» abre notas, tablero, votación, pizarra, temporizador y plantillas, y permite anotar una decisión. «Reaccionar» lanza emojis con tu nombre. Lo abierto queda como pestaña arriba.
+- **Plantillas:** sus temas, minutos y herramientas están en `TEMPLATES` (`shared/schema/meetings.ts`). Al usar una se empieza a transcribir, si el servidor puede; cada persona decide si se anota lo suyo.
+- **Notas:** cada cambio se guarda solo. Si dos personas escriben a la vez, `shared/mergeText.ts` une los dos textos.
+- **Votación:** la opción ganadora se guarda como decisión. Con empate no se guarda nada.
+- **Al terminar:** sale la última persona (se esperan 10 segundos) o quien administra la sala la termina para todos. Solo queda ficha si se usó una plantilla, se transcribió o se escribió algo.
+- **La ficha:** resumen, pendientes, decisiones y transcripción, con una copia de las notas y de la pizarra, que también siguen en la sala. La lee quien ve la sala y la corrige quien estuvo o la administra.
+- **Pendientes del resumen:** van a la lista de alguien solo si se nombra a una única persona que estuvo (`shared/owner.ts`). Los demás esperan a que se les ponga responsable.
+- **Después:** las reuniones salen en «Mi día» («Reuniones de hoy» y «Qué me perdí»), al asomarse a la sala y en «Decisiones».
+- **Si se borra la sala**, se borra lo que quedó. Una sala temporal que se cierra sola deja la ficha a quienes estuvieron, sin la pizarra.
+
 ## Comunicados y llamar a todos
 
 Al crear o editar un canal de texto se escribe para qué sirve, que sale bajo su nombre, y quién puede escribir en él:

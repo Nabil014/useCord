@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import type { RequestHandler, Router } from 'express'
 import type { z } from 'zod'
 import { byId, transcriptParams, type ServerEvent } from '../../../shared/schema.ts'
-import { MAX_LINES, TINYASR_FILES, TRANSCRIPT_MIME, summary, transcriptLine, type LiveLine, type Mark, type Transcribing, type TranscriptEvent } from '../../../shared/transcription.ts'
+import { MAX_LINES, TINYASR_FILES, TRANSCRIPT_MIME, summary, transcriptLine, type LiveLine, type Mark, type Summary, type Transcribing, type TranscriptEvent } from '../../../shared/transcription.ts'
 import type { openDb } from '../../core/db.ts'
 
 interface Deps {
@@ -23,6 +23,9 @@ interface Deps {
   /** Who is transcribing changed: tell everyone. */
   changed: () => void
   announce: (messageId: number | bigint) => void
+  /** One that started at that time is now a file, or nothing if nobody spoke. */
+  finished: (channelId: string, started: number, file: string | null) => void
+  summed: (file: string, userId: string, summary: Summary) => void
   /** To the people in that call. */
   tell: (channelId: string, event: TranscriptEvent) => void
   /** To whoever can see that chat. */
@@ -40,7 +43,7 @@ function clock(ms: number) {
 }
 
 export function createTranscripts(deps: Deps) {
-  const { db, filesDir, engineDir, graceMs, people, parse, changed, announce, tell, broadcast, fileChannel } = deps
+  const { db, filesDir, engineDir, graceMs, people, parse, changed, announce, tell, broadcast, fileChannel, finished, summed } = deps
   const need: Deps['need'] = deps.need
   const inCall = (channelId: string, userId: string) => people(channelId).includes(userId)
   const { one, all, run, together } = db
@@ -73,7 +76,7 @@ export function createTranscripts(deps: Deps) {
     if (!t) return // Its channel was deleted.
     const lines = lineRows(id)
     const done = (empty: boolean, file?: string) => tell(t.channel_id, { t: 'transcript-done', channelId: t.channel_id, transcript: id, empty, file })
-    if (!lines.length) { run('DELETE FROM transcripts WHERE id = ?', id); done(true); return }
+    if (!lines.length) { run('DELETE FROM transcripts WHERE id = ?', id); finished(t.channel_id, t.started, null); done(true); return }
     const names = [...new Set(lines.map((l) => l.name))]
     const length = (t.ended ?? Date.now()) - t.started
     const people = names.length === 1 ? '1 persona' : `${names.length} personas`
@@ -107,6 +110,7 @@ export function createTranscripts(deps: Deps) {
       return lastInsertRowid
     })
     announce(message)
+    finished(t.channel_id, t.started, file)
     done(false, file)
   }
 
@@ -117,6 +121,8 @@ export function createTranscripts(deps: Deps) {
     emptied.delete(id)
     if (!closing.has(id)) closing.set(id, setTimeout(() => publish(id), graceMs))
   }
+
+  const stop = (channelId: string) => { const t = of(channelId); if (t) { end(t.id); changed() } }
 
   /** Called when people come and go. An empty room ends its transcript, unless someone is back at once. */
   function watch() {
@@ -162,6 +168,7 @@ export function createTranscripts(deps: Deps) {
       if (!saved(id)) { // The first one stays: everyone reads the same.
         run('INSERT INTO summaries VALUES (?,?,?,?)', id, req.user.id, JSON.stringify(body), Date.now())
         broadcast({ t: 'summary', channelId: channel, file: id }, channel)
+        summed(id, req.user.id, body)
       }
       res.status(201).json({ ok: true })
     })
@@ -232,12 +239,11 @@ export function createTranscripts(deps: Deps) {
     api.delete('/voice/:id/transcript', (req, res) => {
       const channel = room(req.user.id, parse(byId, req.params).id)
       need(inCall(channel, req.user.id), 409, 'Primero entra en la llamada.')
-      const t = of(channel)
-      if (t) { end(t.id); changed() }
+      stop(channel)
       res.json({ ok: true })
     })
   }
 
   const close = () => { stopped = true; for (const timers of [closing, emptied]) { for (const t of timers.values()) clearTimeout(t); timers.clear() } }
-  return { active, watch, routes, close }
+  return { active, watch, stop, routes, close }
 }

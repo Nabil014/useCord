@@ -12,6 +12,7 @@ import { Button, IconButton } from '../../ui/Button.tsx'
 import { cn } from '../../ui/cn.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Hint } from '../../ui/Text.tsx'
+import { MissedMeetings, missedOf, TodayMeetings, useMeetings } from '../meeting/index.ts'
 import { Part } from './Part.tsx'
 import { acknowledge } from '../chat/index.ts'
 import { RequestCard } from './RequestCard.tsx'
@@ -44,6 +45,7 @@ function TaskRow({ task, now }: { task: Task; now: number }) {
 function Mine({ now, subscribe }: { now: number; subscribe: Subscribe }) {
   const { requests, tasks, members, announcements, channels } = usePick('requests', 'tasks', 'members', 'announcements', 'channels')
   const self = useSelf(), waiting = useApp(waitingOf)
+  const meetings = useMeetings(subscribe), missed = missedOf(meetings)
   const report = useTeamDay(dayOf(now), subscribe).team?.reports.find((r) => r.userId === self.id)
   const open = requests.filter((r) => r.status !== 'done')
   const forMe = open.filter((r) => r.to === self.id && turnOf(r) === self.id)
@@ -76,10 +78,14 @@ function Mine({ now, subscribe }: { now: number; subscribe: Subscribe }) {
         <Part title="Te esperan">{forMe.map(card)}{!forMe.length && <Hint className="py-4">Aquí verás las dudas, los bloqueos y las revisiones que te pidan.</Hint>}</Part>
         <Part title="Lo que pediste">{mine.map(card)}{!mine.length && <Hint className="py-4">Cuando pidas ayuda o una revisión, verás aquí cómo va.</Hint>}</Part>
       </div>
-      <Part title="Tus pendientes" action={<IconButton icon="plus" label="Añadir pendiente" onClick={() => edit({ kind: 'task' })} />}>
-        {todo.length ? <ul>{todo.map((t) => <TaskRow key={t.id} task={t} now={now} />)}</ul>
-          : <div className="grid justify-items-start gap-3 py-4"><Hint>No tienes nada pendiente.</Hint><Button size="sm" onClick={() => edit({ kind: 'task' })}>Añadir pendiente</Button></div>}
-      </Part>
+      <div className="grid gap-8">
+        <Part title="Tus pendientes" action={<IconButton icon="plus" label="Añadir pendiente" onClick={() => edit({ kind: 'task' })} />}>
+          {todo.length ? <ul>{todo.map((t) => <TaskRow key={t.id} task={t} now={now} />)}</ul>
+            : <div className="grid justify-items-start gap-3 py-4"><Hint>No tienes nada pendiente.</Hint><Button size="sm" onClick={() => edit({ kind: 'task' })}>Añadir pendiente</Button></div>}
+        </Part>
+        <Part title="Reuniones de hoy"><TodayMeetings meetings={meetings} now={now} /></Part>
+        {!!missed.length && <Part title="Qué me perdí"><MissedMeetings meetings={missed} now={now} /></Part>}
+      </div>
     </div>
   </>
 }

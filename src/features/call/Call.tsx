@@ -2,16 +2,19 @@
 import { ConnectionState, Track, type Participant, type RemoteTrack } from 'livekit-client'
 import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import type { Channel, User } from '../../../shared/schema.ts'
+import { TEMPLATES, type Channel, type TemplateId, type Tool, type User } from '../../../shared/schema.ts'
 import type { Transcribing } from '../../../shared/transcription.ts'
+import { api, messageOf } from '../../lib/api.ts'
 import type { Live, Subscribe } from '../../lib/events.ts'
 import { ShowProfile } from '../../lib/people.ts'
 import { useDismiss } from '../../lib/useDismiss.ts'
 import { Button, IconButton } from '../../ui/Button.tsx'
 import { cn } from '../../ui/cn.ts'
 import { Icon, type IconName } from '../../ui/Icon.tsx'
+import { Menu, MenuItem, MenuSeparator } from '../../ui/Menu.tsx'
 import { named } from '../../ui/named.ts'
 import { Notice } from '../../ui/Notice.tsx'
+import { CheerPicker, DecisionDialog, FloatingCheers, MeetingBar, TemplateDialog, TimerDialog, ToolPanel, useRoomWork, useTools } from '../meeting/index.ts'
 import { LivePanel, Subtitles, TranscriptionBar, useLive, useTranscription } from '../transcription/index.ts'
 import { DevicesDialog, PeopleDialog } from './CallDialogs.tsx'
 import { tileWidth } from './callLayout.ts'
@@ -46,6 +49,13 @@ interface CallProps {
   speak: number
   /** You were let in: you can talk, and little more. */
   guest: boolean
+  /** A private call has no meeting: no notes, templates or anything else of a room. */
+  direct: boolean
+  /** What to do as soon as you are in. */
+  begin: { template: TemplateId | null } | null
+  onBegun: () => void
+  /** Opens the room's whiteboard, over the call. */
+  onBoard: () => void
   onMedia: (media: { muted: boolean; deaf: boolean; camera: boolean }) => void
   /** Who has their sound off. */
   deafened: string[]
@@ -62,10 +72,10 @@ interface CallProps {
   onTranscriptEnd: () => void
 }
 
-export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, user, subscribe, onPeople, entry, speak, guest, onMedia, deafened, moderate, rooms, onMessage, transcribing, nameOf, onTranscriptEnd }: CallProps) {
+export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, user, subscribe, onPeople, entry, speak, guest, direct, begin, onBegun, onBoard, onMedia, deafened, moderate, rooms, onMessage, transcribing, nameOf, onTranscriptEnd }: CallProps) {
   const showProfile = useContext(ShowProfile)
   const [error, setError] = useState('')
-  const [dialog, setDialog] = useState<'devices' | 'people' | 'camera' | 'sound' | null>(null)
+  const [dialog, setDialog] = useState<'devices' | 'people' | 'camera' | 'sound' | 'template' | 'timer' | 'decision' | null>(null)
   const [page, setPage] = useState(0)
   const [perPage, setPerPage] = useState(() => Number(localStorage.perPage) || (innerWidth < 700 ? 4 : 16))
   const firstPage = useRef(perPage)
@@ -147,6 +157,24 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
   /** The panel with the text: open where there is room for it beside the call. */
   const [showText, setShowText] = useState(() => innerWidth > 1180)
 
+  const isRoom = !direct && !guest
+  const work = useRoomWork(channelId, subscribe, isRoom), tools = useTools(work?.live)
+  const template = work?.live?.template
+  const report = (sent: Promise<unknown>) => { sent.then(() => {}, (e) => setError(messageOf(e))) }
+  /** Writing it down was asked for before it was known whether it can be. */
+  const [record, setRecord] = useState(false)
+  const begun = async (id: TemplateId | null) => {
+    if (id) {
+      try { await api(`/voice/${channelId}/meeting`, { method: 'POST', body: { template: id } }) } catch (e) { return setError(messageOf(e)) }
+      if ((TEMPLATES[id].tools as Tool[])[0] === 'board') onBoard() // Only for who starts it: the others see where it is.
+    }
+    setRecord(true)
+  }
+  useEffect(() => { if (joined && begin) { onBegun(); void begun(begin.template) } }, [joined, begin])
+  const canRecord = transcription.canStart && !guest && room.state === ConnectionState.Connected
+  useEffect(() => { if (record && canRecord) { setRecord(false); transcription.start() } }, [record, canRecord])
+  const endMeeting = () => { if (confirm('¿Terminar la reunión para todos? Cada uno sale de la sala y queda guardado lo que se anotó.')) report(api(`/voice/${channelId}/meeting`, { method: 'DELETE' })) }
+
   const toggleOff = (what: 'silenced' | 'novideo', id: string) => {
     setOff(what, id, !isOff(what, id))
     redraw() // The effects above apply it.
@@ -195,7 +223,8 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
       {!mic.deaf && audio.map((t) => <Media key={t.trackSid} track={t.track as RemoteTrack} />)}
       {error && <Notice className={visible ? undefined : 'basis-full md:m-2'} onClose={() => setError('')}>{error}</Notice>}
       <TranscriptionBar transcription={transcription} by={transcribing ? nameOf(transcribing.by) : ''} elapsed={live.elapsed}
-        meter={transcription.meter} muted={!mic.open} text={showText} onText={() => setShowText(!showText)} />
+        meter={transcription.meter} muted={!mic.open} text={showText && !tools.tool} onText={() => { setShowText(!!tools.tool || !showText); tools.hide() }} />
+      {visible && isRoom && <MeetingBar channelId={channelId} live={work?.live ?? null} tools={tools} drawing={!!template && (TEMPLATES[template].tools as Tool[]).includes('board')} onBoard={onBoard} onError={report} />}
       {!room.canPlaybackAudio && <Button look="primary" className={visible ? undefined : 'md:m-2'} onClick={() => room.startAudio()}>Activar el sonido</Button>}
       {!visible && <button data-slot="button" type="button" className={cn(back, 'min-h-11 md:hidden')} onClick={onShow}><Icon name="bars" /><span className="truncate">En llamada: {name}</span></button>}
       {visible && state !== ConnectionState.Connected && <p className="text-sm font-semibold text-live" role="status">{state === ConnectionState.Reconnecting ? 'Reconectando la llamada…' : 'Conectando…'}</p>}
@@ -220,8 +249,10 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
       </div>
       </div>
       {visible && transcribing && <Subtitles lines={live.lines} now={live.now} draft={transcription.draft} userId={user.id} nameOf={nameOf} />}
+      {visible && <FloatingCheers channelId={channelId} subscribe={subscribe} nameOf={nameOf} />}
       </div>
-      {visible && transcribing && showText && <LivePanel lines={live.lines} marks={live.marks} draft={transcription.draft} userId={user.id} nameOf={nameOf} onClose={() => setShowText(false)} />}
+      {visible && work && <ToolPanel channelId={channelId} work={work} tools={tools} me={user.id} manage={moderate} nameOf={nameOf} />}
+      {visible && transcribing && showText && !tools.tool && <LivePanel lines={live.lines} marks={live.marks} draft={transcription.draft} userId={user.id} nameOf={nameOf} onClose={() => setShowText(false)} />}
       </div>
       {visible && <div className="pager flex flex-wrap items-center justify-center gap-3 text-sm text-dim">
         <Button size="sm" title="Volumen y opciones de cada persona" data-people={everyone.length} onClick={() => setDialog('people')}><Icon name="users" size={16} />Personas</Button>
@@ -236,7 +267,19 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
         {visible && <>
           <MediaButtons place="call" camera={camera} screen={screen} busy={busy} />
           {moreButtons('call')}
-          {transcription.canStart && !guest && <Button className="h-12 rounded-xl px-4 text-sm" title="Pasar a texto lo que se hable" disabled={state !== ConnectionState.Connected} onClick={transcription.start}><Icon name="transcript" size={22} />Transcribir</Button>}
+          <CheerPicker channelId={channelId} onError={report} button={(open, toggle) => <CallButton place="call" icon="smile" label="Reaccionar" tone={open ? 'on' : undefined} aria-expanded={open} onClick={toggle} />} />
+          {isRoom ? <Menu align="end" trigger={<CallButton place="call" icon="tools" label="Herramientas" />}>
+            <MenuItem icon="notes" onClick={() => tools.open('notes')}>Notas</MenuItem>
+            <MenuItem icon="cards" onClick={() => tools.open('cards')}>Tablero</MenuItem>
+            <MenuItem icon="poll" onClick={() => tools.open('poll')}>Votación</MenuItem>
+            <MenuItem icon="draw" onClick={onBoard}>Pizarra</MenuItem>
+            <MenuItem icon="clock" onClick={() => setDialog('timer')}>Temporizador</MenuItem>
+            <MenuItem icon="decided" onClick={() => setDialog('decision')}>Anotar decisión</MenuItem>
+            <MenuSeparator />
+            <MenuItem icon="template" onClick={() => setDialog('template')}>{template ? 'Cambiar de plantilla' : 'Usar una plantilla'}</MenuItem>
+            {canRecord && <MenuItem icon="transcript" onClick={transcription.start}>Transcribir</MenuItem>}
+            {moderate && <><MenuSeparator /><MenuItem icon="hang" onClick={endMeeting}>Terminar reunión</MenuItem></>}
+          </Menu> : canRecord && <CallButton place="call" icon="transcript" label="Transcribir" title="Pasar a texto lo que se hable" onClick={transcription.start} />}
         </>}
         <CallButton place={visible ? 'call' : 'bar'} icon="hang" tone="danger" label="Salir" className={visible ? 'w-17 max-md:w-13' : undefined} onClick={() => onLeave()} />
       </div>
@@ -251,6 +294,9 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
         </section>, panel)}
       {dialog === 'camera' && <CameraDialog room={room} live={camera.on} blurs={camera.blurs} initialBlur={camera.blur} onStart={camera.start} onClose={() => setDialog(null)} />}
       {dialog === 'sound' && <AddSoundDialog onClose={() => { setDialog(null); setBoard(visible ? boardPlace.current : 'side') }} />}
+      {dialog === 'template' && <TemplateDialog onPick={(id) => void begun(id)} onClose={() => setDialog(null)} />}
+      {dialog === 'timer' && <TimerDialog onPick={(minutes) => report(api(`/voice/${channelId}/timer`, { method: 'PUT', body: { minutes } }))} onClose={() => setDialog(null)} />}
+      {dialog === 'decision' && <DecisionDialog path={`/voice/${channelId}/decisions`} onClose={() => setDialog(null)} />}
       {dialog === 'devices' && <DevicesDialog room={room} ptt={mic.ptt} onPtt={mic.changePtt} onClose={() => setDialog(null)} />}
       {dialog === 'people' && <PeopleDialog people={everyone} me={me} channelId={channelId} moderate={moderate} rooms={rooms} onClose={() => setDialog(null)} />}
     </div>
