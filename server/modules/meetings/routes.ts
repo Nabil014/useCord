@@ -68,8 +68,8 @@ export function meetingRoutes(api: Router, ctx: Context) {
 
   /** Something decided out loud, written down while it is fresh. */
   api.post('/voice/:id/decisions', json, (req, res) => {
-    const channel = inside(req), m = meetings.ensure(channel)
-    meetings.addDecision(m.id, req.user.id, parse(input.newDecision, req.body))
+    const channel = inside(req), decision = parse(input.newDecision, req.body)
+    meetings.addDecision(meetings.ensure(channel).id, req.user.id, decision)
     res.status(201).json({ ok: true })
   })
 

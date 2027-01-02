@@ -21,6 +21,16 @@ export async function toGeneral(page: Page) {
   await page.getByLabel('Mensaje', { exact: true }).waitFor()
 }
 
+/** In the room, with the microphone on: if there is someone in it, it starts off. */
+export const enterRoom = async (page: Page) => {
+  await page.getByRole('button', { name: /Sala principal/ }).first().click()
+  await page.getByRole('main').getByRole('button', { name: 'Entrar', exact: true }).click()
+  const main = page.getByRole('main'), on = main.getByRole('button', { name: 'Silenciar', exact: true }), off = main.getByRole('button', { name: 'Activar micro', exact: true })
+  await on.or(off).and(page.locator(':enabled')).waitFor()
+  if (await off.isVisible()) await off.click()
+  await on.waitFor()
+}
+
 export async function start(args: string[] = [], options: Partial<Options> = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'usecord-e2e-'))
   const app = await createApp({ ...options, dataDir: dir, livekit: {
@@ -68,15 +78,6 @@ export async function start(args: string[] = [], options: Partial<Options> = {})
     const me = await (await page.request.get(base + '/api/me')).json()
     return (me.channels as { id: string; type: string }[]).find((c) => c.type === 'voice')!.id
   }
-  /** In the room, with the microphone on: if there is someone in it, it starts off. */
-  const join_ = async (page: Page) => {
-    await page.getByRole('button', { name: /Sala principal/ }).first().click()
-    await page.getByRole('main').getByRole('button', { name: 'Entrar', exact: true }).click()
-    const main = page.getByRole('main'), on = main.getByRole('button', { name: 'Silenciar', exact: true }), off = main.getByRole('button', { name: 'Activar micro', exact: true })
-    await on.or(off).and(page.locator(':enabled')).waitFor()
-    if (await off.isVisible()) await off.click()
-    await on.waitFor()
-  }
   const dump = async () => {
     for (const p of pages) console.log('--- pantalla:', (await p.locator('main').innerText().catch(() => '')).slice(0, 600))
     console.log(logs.slice(-12).join('\n'), errors)
@@ -87,7 +88,7 @@ export async function start(args: string[] = [], options: Partial<Options> = {})
     await app.close()
     await rm(dir, { recursive: true, force: true })
   }
-  return { app, base, browser, errors, person, invite, roomId, join: join_, dump, stop }
+  return { app, base, browser, errors, person, invite, roomId, join: enterRoom, dump, stop }
 }
 
 export type Stage = Awaited<ReturnType<typeof start>>

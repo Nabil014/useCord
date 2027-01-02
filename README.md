@@ -1,12 +1,18 @@
 # useCord
 
-App web privada de comunicación para un equipo, parecida a Discord: canales de texto, salas de voz y video de hasta 100 personas, cámaras por páginas y pantalla compartida hasta 1440p a 60 fps. Acceso solo por invitación.
+La oficina de un equipo en una pantalla: salas de voz y video por equipo, canales de texto, pedidos de ayuda, y reuniones que dejan escrito lo que se decidió y lo que le toca a cada quien. Acceso solo por invitación. Cada instalación sirve a una empresa.
 
 Esta guía es para personas y para agentes de IA que continúen el desarrollo.
 
-## Estado (26 dic 2026)
+## Estado (2 ene 2027)
 
-- **Funciona:** cuentas por invitación, chat en vivo, archivos (200 MB), expulsar miembros, no leídos, voz, cámara, pantalla compartida categorías, equipos, canales privados, límites por sala, salas temporales y, desde la etapa 3, edición, respuestas, reenvío, reacciones, menciones, búsqueda y mensajes privados. Desde la etapa 4, elegir dispositivos, volumen por persona, pulsar para hablar, moderación y llamadas privadas. Desde la etapa 5, perfil con foto y estado, cambio y recuperación de contraseña, verificación en dos pasos, registro de administración y diseño para teléfono.
+- **Funciona:**
+  - *El día:* «Mi día», pedidos de ayuda, pendientes, reporte, «Mi equipo» y modo de concentración.
+  - *Reuniones:* plantillas, notas, tablero, votación, pizarra, temporizador, transcripción, ficha y registro de decisiones.
+  - *Llamadas:* voz, cámara y pantalla compartida, llamar con un motivo, tocar la puerta y llamar a todos.
+  - *Chat:* canales públicos, privados y de comunicados, mensajes privados y grupos, archivos (200 MB), búsqueda, reacciones y menciones.
+  - *Administración:* equipos, roles, categorías, límites por sala, registro de acciones y verificación en dos pasos.
+- **Aún no existe:** integraciones (Google Calendar, GitHub, Telegram, OpenProject), agenda, envío de correos, varias empresas en una instalación y cobro.
 - **Etapa 6, publicar:** preparada y probada en local ([deploy/README.md](deploy/README.md)). **Todavía no está instalada en ningún servidor**; faltan servidor, dominios y la [beta](deploy/BETA.md).
 - **Sin probar:** pantalla real a 60 fps, Edge, Firefox, Safari, teléfonos reales, lectores de pantalla, avisos en iPhone, Android, Safari, Edge y Firefox, micrófonos y altavoces reales, una aplicación de autenticación real, uso por internet y el modo `dev`.
 
@@ -104,7 +110,7 @@ Cada carpeta de `src/` solo usa las que están antes en esta lista: `lib`, `ui`,
 
 **Estilos.** Lo nuevo se escribe con Tailwind en el propio componente, con los colores del tema (`bg-surface`, `text-dim`, `border-line`…) que define `src/styles/tailwind.css`. El CSS propio queda para lo que Tailwind no dice bien: los temas, el reparto de la llamada, los perfiles y algunas animaciones. Está en una capa de menos prioridad (`own`): cualquier clase de Tailwind le gana, salvo en `call.css` y `board.css`, que van sin capa. Para botones, campos, ventanas y textos usa las piezas de `src/ui/` (`Button`, `Field`, `Dialog`, `Text`…); un `button` o un `input` sueltos no traen estilo. Los iconos son de Lucide (`src/ui/Icon.tsx`) y los menús, de Base UI.
 
-**Direcciones.** `/` es «Mi día», lo que se ve al entrar, y `/equipo`, «Mi equipo». Cada conversación tiene la suya (`/c/<id>`, y `/mensajes` para los mensajes privados), así que funcionan «atrás», «adelante» y recargar. Las lleva `useAddress`, en `src/app/effects.ts`.
+**Direcciones.** `/` es «Mi día», lo que se ve al entrar; `/equipo`, «Mi equipo»; `/personas` y `/decisiones`, sus páginas. Cada conversación tiene la suya (`/c/<id>`, y `/mensajes` para los mensajes privados), así que funcionan «atrás», «adelante» y recargar. Las lleva `useAddress`, en `src/app/effects.ts`.
 
 Variables del servidor: `PORT`, `HOST` (por defecto `127.0.0.1`), `DATA_DIR`, `MAX_UPLOAD_MB`, `PUBLIC_HTTPS=1` (cookie segura detrás de un proxy), `PUSH_CONTACT` (dirección `https:` o `mailto:` para los servicios de avisos; en producción y con Tailscale se pone sola) y las `LIVEKIT_*` que genera `npm run setup`.
 

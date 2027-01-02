@@ -12,7 +12,7 @@ import { connect } from 'node:tls'
 import { promisify } from 'node:util'
 import { randomBytes } from 'node:crypto'
 import { chromium, type Page } from 'playwright-core'
-import { playing, step, toGeneral } from './support/browser.ts'
+import { enterRoom, playing, step, toGeneral } from './support/browser.ts'
 
 const run = promisify(execFile)
 const alerts: string[] = []
@@ -112,8 +112,7 @@ try {
   step('cuentas, chat en vivo y archivos por HTTPS')
 
   for (const page of [ana, beto]) {
-    await page.getByRole('button', { name: /Sala principal/ }).first().click()
-    await page.getByRole('main').getByRole('button', { name: 'Silenciar' }).waitFor()
+    await enterRoom(page)
     await page.getByRole('main').getByRole('button', { name: 'Encender cámara' }).click()
     await page.getByRole('button', { name: 'Activar cámara' }).click()
   }

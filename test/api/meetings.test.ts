@@ -156,6 +156,18 @@ test('the most voted option is written down as a decision; a tie is not', async 
   assert.deepEqual([all[0]!.text, all[0]!.why, all[0]!.discarded], ['¿Quién presenta? Beto', 'Votación: 1 de 1 voto', 'Ana, Caro'])
 })
 
+test('a decision is written down from inside the room, and an empty one starts nothing', async () => {
+  const path = `/voice/${room}/decisions`
+  assert.equal((await api.call(ana, 'POST', '/api' + path, { text: 'Desde fuera' })).status, 409)
+  const a = await enter(ana)
+  assert.equal((await api.call(ana, 'POST', '/api' + path, { text: ' ' })).status, 400)
+  assert.equal((await work()).live, null)
+  await ok(ana, 'POST', path, { text: 'Salimos el lunes', why: 'Está listo', discarded: 'El viernes' })
+  a.close()
+  await until(async () => (await work()).past.length === 1)
+  assert.deepEqual((await read(ana, (await work()).past[0]!.id)).decisions.map((d) => [d.text, d.why, d.discarded]), [['Salimos el lunes', 'Está listo', 'El viernes']])
+})
+
 test('ending it for everyone: only who runs the room, and the whiteboard stays in the room with a copy apart', async () => {
   const drawing = (id: string) => ({ id, type: 'rectangle', version: 1, versionNonce: 1, isDeleted: false, x: 0, y: 0, width: 50, height: 50 })
   const a = await enter(ana), b = await enter(beto)
