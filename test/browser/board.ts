@@ -135,9 +135,9 @@ try {
 
   // In a call: the board takes the screen, the call goes on, and the key to talk isn't a tool.
   await t.join(ana)
-  await ana.getByRole('main').getByRole('button', { name: 'Dispositivos' }).click()
+  await ana.getByRole('main').getByRole('button', { name: 'Opciones de audio' }).click()
   await ana.getByLabel('Pulsar para hablar').check()
-  await ana.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await ana.keyboard.press('Escape')
   await toggle(ana)
   await canvas(ana).waitFor()
   await ana.getByRole('region', { name: 'Llamada en curso' }).getByRole('button', { name: /Sala principal/ }).waitFor()

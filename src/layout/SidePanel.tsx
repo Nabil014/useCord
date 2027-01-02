@@ -9,6 +9,7 @@ import { channelOf, themeNow, useLed, useSelf } from '../store/selectors.ts'
 import { set, useApp, usePick } from '../store/store.ts'
 import { cn } from '../ui/cn.ts'
 import { Icon } from '../ui/Icon.tsx'
+import { Ask } from './Ask.tsx'
 import { DayLink } from './DayLink.tsx'
 import { MessagesLink } from './MessagesLink.tsx'
 import { TeamMenu } from './TeamMenu.tsx'
@@ -28,6 +29,7 @@ export function SidePanel({ writing, push }: { writing: Record<string, string>; 
       !menu && 'max-md:invisible max-md:-translate-x-full')}>
       <ServerBanner theme={theme} />
       <TeamMenu />
+      <Ask />
       <button data-slot="button" type="button" onClick={() => set({ searching: true, menu: false })}
         className="mx-3 mb-2 flex min-h-9 shrink-0 items-center gap-2.5 rounded-md bg-raised px-3 text-left text-dim transition-colors hover:bg-high hover:text-ink pointer-coarse:min-h-11">
         <Icon name="search" size={16} />Buscar

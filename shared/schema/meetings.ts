@@ -79,8 +79,6 @@ export interface Meeting extends Omit<MeetingBrief, 'decisions' | 'tasks'> {
 }
 /** What a room has on the table. */
 export interface RoomWork { live: LiveMeeting | null; notes: Notes; cards: Card[]; pending: MeetingTask[]; past: MeetingBrief[] }
-/** A decision with where and among whom it was made. */
-export interface LoggedDecision extends Decision { place: string; people: string[] }
 
 export type MeetingEvent =
   | { t: 'meeting'; channelId: string; live: LiveMeeting | null }

@@ -7,6 +7,7 @@ import { talkTo } from '../store/talk.ts'
 import { Avatar } from '../ui/Avatar.tsx'
 import { Badge } from '../ui/Badge.tsx'
 import { Button, IconButton } from '../ui/Button.tsx'
+import { cn } from '../ui/cn.ts'
 import { Icon } from '../ui/Icon.tsx'
 
 export function TopBar() {
@@ -17,17 +18,18 @@ export function TopBar() {
     <div className="top flex h-15 shrink-0 items-center gap-1.5 border-b border-line pr-3 pl-5 max-md:gap-0 max-md:px-2">
       {!!channel?.direct && <IconButton icon="left" label="Volver a mensajes" className="md:hidden" onClick={showMessages} />}
       <IconButton icon="menu" label="Canales" aria-expanded={menu} className="md:hidden" onClick={() => set({ menu: !menu })} />
-      <span className="small-face max-md:ml-1">{channel?.group ? <GroupFace /> : channel?.direct ? <Avatar id={channel.peer!} name={channel.name} online={online.has(channel.peer!)} />
+      <span className={cn('small-face max-md:ml-1', !channel?.direct && 'max-sm:hidden')}>{channel?.group ? <GroupFace /> : channel?.direct ? <Avatar id={channel.peer!} name={channel.name} online={online.has(channel.peer!)} />
         : channel && <Icon name={channel.private ? 'lock' : channel.mode === 'announce' ? 'news' : channel.type === 'text' ? 'hash' : 'voice'} className="text-dim" />}</span>
       <div className="ml-1 min-w-0 flex-1 leading-tight">
         <h2 className="truncate text-lg leading-tight font-bold">{channel?.name ?? 'Sin canales'}</h2>
         {channel?.purpose && <p className="truncate text-sm text-dim" title={channel.purpose}>{channel.purpose}</p>}
       </div>
       {!connected && <span className="text-sm font-semibold text-live" role="status">Reconectando…</span>}
+      {/* In a private chat, «Hablar» already takes what you need to that person. */}
+      {!channel?.peer && <IconButton icon="news" label="Avisar" className="md:hidden" onClick={() => edit({ kind: 'ask' })} />}
       {channel?.type === 'voice' && !channel.guest && <IconButton icon="chat" label="Chat de la sala" aria-pressed={chatOpen} onClick={() => toggleRoomChat(channel, chatOpen)}>
         <Badge unread={unread[channel.id]} className="absolute -top-0.5 -right-0.5" />
       </IconButton>}
-      {channel?.manage && !channel.temporary && <IconButton icon="phone" label="Llamar a todos" onClick={() => edit({ kind: 'call-all', channel })} />}
       {channel && !channel.guest && <IconButton icon="draw" label="Pizarra" aria-pressed={boardOpen} onClick={() => toggleBoard(channel)} />}
       <IconButton icon="users" label="Miembros" aria-expanded={people[kind]} onClick={() => togglePeople(kind)} />
       {!!channel?.peer && callId !== channel.id && <>

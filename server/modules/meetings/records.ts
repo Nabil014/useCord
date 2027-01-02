@@ -24,11 +24,6 @@ export function meetingRecordRoutes(api: Router, ctx: Context) {
   api.get('/meetings', (req, res) => {
     res.json(meetings.briefs(req.user.id, 'm.ended > ? ORDER BY m.ended DESC LIMIT 60', Date.now() - input.MISSED_MS))
   })
-  api.get('/decisions', (req, res) => {
-    const list = all<input.Decision & { place: string }>(`SELECT d.id, d.meeting_id meetingId, d.text, d.why, d.discarded, d.created, d.user_id userId, m.place
-      FROM decisions d JOIN meetings m ON m.id = d.meeting_id LEFT JOIN channels c ON c.id = m.channel_id WHERE ${meetings.READS} ORDER BY d.created DESC, d.rowid DESC LIMIT 300`, req.user.id, req.user.id)
-    res.json(list.map((d): input.LoggedDecision => ({ ...d, people: meetings.attendees(d.meetingId).map((p) => p.id) })))
-  })
   api.get('/meetings/:id', (req, res) => {
     const m = reading(req), brief = meetings.briefs(req.user.id, 'm.id = ?', m.id)[0]
     need(brief, 409, 'Esa reunión no ha terminado.')

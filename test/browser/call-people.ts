@@ -10,16 +10,13 @@ await scenario(async (t) => {
   await api(t, ana, 'POST', '/channels', { name: 'Reuniones', type: 'voice' })
 
   // Calls: devices, push-to-talk, volume, moderation and private calls.
-  await t.join(ana)
-  const entryMic = beto.getByRole('button', { name: 'Entrar con el micrófono silenciado' })
-  const entryDeaf = beto.getByRole('button', { name: 'Entrar ensordecido' })
-  await entryMic.click()
-  await entryDeaf.click()
+  const audio = (p: typeof ana) => p.getByRole('main').getByRole('button', { name: 'Opciones de audio' }).click()
   await beto.getByRole('button', { name: /Sala principal/ }).first().click()
+  await beto.getByLabel('Entrar con el micrófono apagado').check()
   await open(beto, 'Entrar')
+  await beto.getByRole('main').getByRole('button', { name: 'Activar micro' }).waitFor()
+  await t.join(ana)
   await inRoom(beto, 2)
-  assert.equal(await beto.locator('.call audio').count(), 0)
-  await beto.getByRole('main').getByRole('button', { name: 'Dejar de ensordecer' }).click()
   await beto.locator('.call audio').first().waitFor({ state: 'attached' })
   await beto.getByRole('main').getByRole('button', { name: 'Activar micro' }).click()
   await beto.getByRole('main').getByRole('button', { name: 'Silenciar', exact: true }).waitFor()
@@ -35,12 +32,14 @@ await scenario(async (t) => {
   await off.waitFor()
   await beto.getByRole('main').getByRole('button', { name: 'Activar micro' }).click()
   await off.waitFor({ state: 'detached' })
-  await beto.getByRole('main').getByRole('button', { name: 'Ensordecer', exact: true }).click()
+  await audio(beto)
+  await beto.getByLabel('No oír a nadie').check()
+  await beto.keyboard.press('Escape')
   await deafened.waitFor()
   await off.waitFor()
   assert.equal(await beto.locator('.call audio').count(), 0)
   if (shots) await ana.screenshot({ path: join(shots, 'ensordecido.png') })
-  await beto.getByRole('main').getByRole('button', { name: 'Dejar de ensordecer' }).click()
+  await beto.getByRole('button', { name: 'Volver a oír', exact: true }).click()
   await deafened.waitFor({ state: 'detached' })
   await off.waitFor({ state: 'detached' })
   // Only who is inside writes the room's status; everyone who sees the room reads it.
@@ -54,16 +53,19 @@ await scenario(async (t) => {
   if (shots) await ana.screenshot({ path: join(shots, 'parlante.png') })
   step('quien está fuera ve quién está silenciado o ensordecido')
 
-  await beto.getByRole('main').getByRole('button', { name: 'Dispositivos' }).click()
-  for (const label of ['Micrófono', 'Cámara', 'Altavoz']) {
-    const select = beto.getByRole('dialog').getByLabel(label)
+  await audio(beto)
+  for (const label of ['Micrófono', 'Altavoz', 'Cámara']) {
+    if (label === 'Cámara') await beto.getByRole('main').getByRole('button', { name: 'Opciones de cámara' }).click()
+    const select = beto.locator('.options').getByRole('combobox', { name: label, exact: true })
     await select.waitFor()
     const values = await select.locator('option').evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value))
     assert.ok(values.length >= 1, label)
     await select.selectOption(values.at(-1)!)
   }
+  await audio(beto)
   await beto.getByLabel('Pulsar para hablar').check()
-  await open(beto, 'Cerrar')
+  if (shots) await beto.screenshot({ path: join(shots, 'opciones-audio.png') })
+  await beto.keyboard.press('Escape')
   const talkButton = beto.getByRole('main').getByRole('button', { name: 'Mantén para hablar (Espacio)' })
   await betoMuted.waitFor()
   await beto.keyboard.down('Space')
@@ -78,9 +80,9 @@ await scenario(async (t) => {
   await betoMuted.waitFor()
   step('elegir dispositivos y pulsar para hablar')
 
-  await beto.getByRole('main').getByRole('button', { name: 'Dispositivos' }).click()
+  await audio(beto)
   await beto.getByLabel('Pulsar para hablar').uncheck()
-  await open(beto, 'Cerrar')
+  await beto.keyboard.press('Escape')
   await beto.getByRole('main').getByRole('button', { name: 'Activar micro' }).click()
   await betoMuted.waitFor({ state: 'detached' })
   // Someone without a camera can be focused too.
@@ -92,7 +94,7 @@ await scenario(async (t) => {
   const betoTile = ana.locator('.tile', { hasText: 'Beto' })
   const tileBox = () => betoTile.evaluate((el) => getComputedStyle(el).backgroundColor)
   // The bar and the controls follow the pointer; the person's box is always there, and the same.
-  const bars = (opacity: string) => ana.waitForFunction((want) => ['.calling > .top', '.calling .pager', '.calling .call > .controls']
+  const bars = (opacity: string) => ana.waitForFunction((want) => ['.calling > .top', '.calling .call > .controls']
     .every((s) => getComputedStyle(document.querySelector(s)!).opacity === want), opacity)
   await betoTile.hover()
   await bars('1')
@@ -152,9 +154,6 @@ await scenario(async (t) => {
 
   await messages(ana)
   await ana.getByRole('region', { name: 'Mensajes privados' }).getByRole('button', { name: /Beto/ }).click()
-  assert.equal(await entryDeaf.getAttribute('aria-pressed'), 'true')
-  await entryDeaf.click()
-  assert.equal(await entryMic.getAttribute('aria-pressed'), 'true')
   await ana.getByRole('main').getByRole('button', { name: 'Hablar' }).click()
   await ana.getByRole('dialog').getByLabel('¿Para qué?').fill('Probar la llamada')
   await ana.getByRole('dialog').getByRole('button', { name: 'Llamar' }).last().click()
@@ -163,7 +162,7 @@ await scenario(async (t) => {
   for (const p of [ana, beto]) await inRoom(p, 2)
   await beto.getByRole('main').getByRole('button', { name: 'Activar micro' }).waitFor()
   await beto.locator('.call audio').first().waitFor({ state: 'attached' })
-  step('entrar ensordecido o solo con el micrófono apagado')
+  step('entrar con el micrófono apagado')
   await ana.getByLabel('Mensaje', { exact: true }).waitFor() // The conversation stays in view.
   await ana.getByRole('main').getByRole('button', { name: 'Personas', exact: true }).click()
   assert.equal(await ana.getByRole('button', { name: 'Sacar a Beto' }).count(), 0)

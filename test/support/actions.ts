@@ -30,7 +30,10 @@ export const heard = async (page: Page, name: string) => {
 /** The soundboard, and opening it if it is closed. */
 export const board = (page: Page) => page.getByRole('region', { name: 'Panel de sonidos' })
 export const openBoard = async (page: Page) => {
-  if (!(await board(page).isVisible())) await page.getByRole('main').getByRole('button', { name: 'Sonidos', exact: true }).click()
+  if (!(await board(page).isVisible())) {
+    await page.getByRole('main').getByRole('button', { name: 'Herramientas' }).click()
+    await page.getByRole('menuitem', { name: 'Sonidos' }).click()
+  }
   await board(page).waitFor()
 }
 

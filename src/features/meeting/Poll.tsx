@@ -44,7 +44,7 @@ export function Poll({ channelId, poll, me, manage, nameOf }: { channelId: strin
       })}
       <ErrorText>{error}</ErrorText>
       {poll.closed ? <>
-        <p role="status">{winners.length === 1 ? <>Se decidió: <strong className="font-semibold">{winners[0]}</strong>. Quedó en Decisiones.</> : winners.length ? 'Hubo empate: no se guardó ninguna decisión.' : 'Nadie votó.'}</p>
+        <p role="status">{winners.length === 1 ? <>Se decidió: <strong className="font-semibold">{winners[0]}</strong>. Queda en la ficha de la reunión.</> : winners.length ? 'Hubo empate: no se guardó ninguna decisión.' : 'Nadie votó.'}</p>
         <Button className="justify-self-start" onClick={() => setAsking(true)}>Nueva votación</Button>
       </> : poll.userId === me || manage ? <Button className="justify-self-start" onClick={() => act(api(path, { method: 'DELETE' }))}>Terminar votación</Button>
         : <Hint>La termina {nameOf(poll.userId)}. Puedes cambiar tu voto hasta entonces.</Hint>}

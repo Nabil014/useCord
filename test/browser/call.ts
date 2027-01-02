@@ -39,11 +39,11 @@ await scenario(async (t) => {
   // From the menu, on a live camera.
   await options()
   await blurBox.click()
-  await ana.locator('.cam .menu input:checked').waitFor()
+  await ana.locator('.options input:checked').waitFor()
   await playing(ana, own)
   await playing(beto, '.tile:nth-child(2) video, .tile:nth-child(3) video')
   await blurBox.click()
-  await ana.locator('.cam .menu input:not(:checked)').waitFor()
+  await ana.locator('.options input[type=checkbox]:not(:checked)').waitFor()
   await ana.keyboard.press('Escape')
   await blurBox.waitFor({ state: 'detached' })
   // From the preview: on a live camera, and before turning it on.

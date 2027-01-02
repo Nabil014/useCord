@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, before, beforeEach, test } from 'node:test'
-import type { LoggedDecision, Me, Meeting, MeetingBrief, RoomWork } from '../../shared/schema.ts'
+import type { Me, Meeting, MeetingBrief, RoomWork } from '../../shared/schema.ts'
 import { TINYASR_FILES } from '../../shared/transcription.ts'
 import { startApi, until, type Api } from '../support/api.ts'
 
@@ -84,8 +84,6 @@ test('a template gives it topics, and what was written is left for who was there
   assert.deepEqual(whole.decisions.map((d) => [d.text, d.why, d.discarded]), [['Salimos el lunes', 'Está listo', 'El viernes']])
   assert.equal((await work()).notes.text, '# Hoy\n- Revisar') // They stay in the room.
   assert.deepEqual((await work()).pending.map((t) => t.text), ['Avisar al cliente', 'Actualizar la web'])
-  const log: LoggedDecision[] = (await api.call(caro, 'GET', '/api/decisions')).data
-  assert.deepEqual([log[0]!.text, log[0]!.place, log[0]!.people.length], ['Salimos el lunes', 'Reuniones', 2])
 
   // Only who was there or runs the room corrects it.
   for (const [method, path, body] of [['POST', 'decisions', { text: 'x' }], ['POST', 'tasks', { text: 'x' }], ['POST', 'send'], ['DELETE', `tasks/${whole.tasks[0]!.id}`], ['DELETE', `decisions/${whole.decisions[0]!.id}`], ['DELETE', '']] as const)
@@ -143,29 +141,14 @@ test('the most voted option is written down as a decision; a tie is not', async 
   await ok(beto, 'PUT', path + '/vote', { option: 1 }) // Changed their mind.
   assert.equal((await api.call(beto, 'DELETE', '/api' + path)).status, 403) // Not theirs.
   await ok(ana, 'DELETE', path)
-  const log = async (): Promise<LoggedDecision[]> => (await api.call(ana, 'GET', '/api/decisions')).data
-  const before = (await log()).length
   await ok(beto, 'POST', path, { question: '¿Quién presenta?', options: ['Ana', 'Beto', 'Caro'] })
   await ok(ana, 'PUT', path + '/vote', { option: 1 })
   await ok(ana, 'DELETE', path) // Who runs the room can.
   a.close(); b.close()
   await until(() => over(b)?.kept || a.events)
   await new Promise((r) => setTimeout(r, 200))
-  const all = await log()
-  assert.equal(all.length, before + 1)
-  assert.deepEqual([all[0]!.text, all[0]!.why, all[0]!.discarded], ['¿Quién presenta? Beto', 'Votación: 1 de 1 voto', 'Ana, Caro'])
-})
-
-test('a decision is written down from inside the room, and an empty one starts nothing', async () => {
-  const path = `/voice/${room}/decisions`
-  assert.equal((await api.call(ana, 'POST', '/api' + path, { text: 'Desde fuera' })).status, 409)
-  const a = await enter(ana)
-  assert.equal((await api.call(ana, 'POST', '/api' + path, { text: ' ' })).status, 400)
-  assert.equal((await work()).live, null)
-  await ok(ana, 'POST', path, { text: 'Salimos el lunes', why: 'Está listo', discarded: 'El viernes' })
-  a.close()
-  await until(async () => (await work()).past.length === 1)
-  assert.deepEqual((await read(ana, (await work()).past[0]!.id)).decisions.map((d) => [d.text, d.why, d.discarded]), [['Salimos el lunes', 'Está listo', 'El viernes']])
+  const { decisions } = await read(ana, (await work()).past[0]!.id)
+  assert.deepEqual(decisions.map((d) => [d.text, d.why, d.discarded]), [['¿Quién presenta? Beto', 'Votación: 1 de 1 voto', 'Ana, Caro']])
 })
 
 test('ending it for everyone: only who runs the room, and the whiteboard stays in the room with a copy apart', async () => {
@@ -231,7 +214,6 @@ test('a private room keeps its meetings to itself, and a temporary one leaves th
   a.close()
   await until(async () => (await briefs(ana)).some((m) => m.id === id))
   assert.ok(!(await briefs(beto)).some((m) => m.id === id))
-  assert.ok(!(await api.call(beto, 'GET', '/api/decisions')).data.some((d: LoggedDecision) => d.text === 'Secreta'))
 
   const passing = (await ok(ana, 'POST', '/channels', { name: 'De paso', type: 'voice', temporary: true })).id
   const t = await enter(ana, passing), u = await enter(beto, passing)

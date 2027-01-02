@@ -13,9 +13,7 @@ import { boardVolume, secondsOf } from './audio.ts'
 
 const OURS = Object.entries(BOARD).map(([id, sound]) => ({ id, ...sound }))
 
-export function Soundboard({ channelId, me, admin, deaf, subscribe, side, onAdd }: {
-  /** In the sidebar's panel, which is narrower than it. */
-  side: boolean
+export function Soundboard({ channelId, me, admin, deaf, subscribe, onAdd }: {
   channelId: string; me: string; admin: boolean; deaf: boolean; subscribe: Subscribe; onAdd: () => void
 }) {
   const [sounds, setSounds] = useState<BoardSound[]>([])
@@ -35,8 +33,7 @@ export function Soundboard({ channelId, me, admin, deaf, subscribe, side, onAdd 
     <button data-slot="button" type="button" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 text-left text-sm font-semibold hover:bg-high" disabled={deaf} onClick={() => play(s.id)}><span aria-hidden="true" className="text-lg">{s.emoji}</span><span className="truncate">{s.name}</span></button>
   const list = 'grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2', item = 'flex min-w-0 items-center rounded-lg bg-raised', title = 'text-sm font-semibold text-dim'
   return (
-    <section className={cn('absolute bottom-[calc(100%+8px)] z-5 grid max-h-[min(440px,55dvh)] gap-3 overflow-y-auto rounded-2xl border border-line bg-rail p-4 text-left shadow-pop',
-      side ? 'left-0 w-[min(440px,calc(100vw-40px))]' : 'left-1/2 w-[min(440px,100%)] -translate-x-1/2')} aria-label="Panel de sonidos">
+    <section className="absolute bottom-[calc(100%+8px)] left-1/2 z-5 grid max-h-[min(440px,55dvh)] w-[min(440px,100%)] -translate-x-1/2 gap-3 overflow-y-auto rounded-2xl border border-line bg-rail p-4 text-left shadow-pop" aria-label="Panel de sonidos">
       <header className="flex items-center justify-between">
         <h3 className="text-base font-bold">Panel de sonidos</h3>
         <Button size="sm" onClick={onAdd}><Icon name="plus" size={16} />Añadir</Button>

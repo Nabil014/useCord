@@ -10,7 +10,7 @@ import { set, useApp, usePick } from '../../store/store.ts'
 import { talkTo } from '../../store/talk.ts'
 import { Button, IconButton } from '../../ui/Button.tsx'
 import { cn } from '../../ui/cn.ts'
-import { Icon } from '../../ui/Icon.tsx'
+import { Icon, type IconName } from '../../ui/Icon.tsx'
 import { Hint } from '../../ui/Text.tsx'
 import { MissedMeetings, missedOf, TodayMeetings, useMeetings } from '../meeting/index.ts'
 import { Part } from './Part.tsx'
@@ -42,6 +42,15 @@ function TaskRow({ task, now }: { task: Task; now: number }) {
   )
 }
 
+/** What you can do from here, in big. */
+const Action = ({ icon, title, text, main, pressed, onClick }: { icon: IconName; title: string; text: string; main?: boolean; pressed?: boolean; onClick: () => void }) => (
+  <button data-slot="button" type="button" aria-pressed={pressed} onClick={onClick} className={cn('flex min-h-18 items-center gap-3.5 rounded-xl px-4 py-3 text-left transition-colors',
+    main ? 'bg-accent text-on-accent hover:bg-accent/85' : 'bg-raised hover:bg-high aria-pressed:bg-mention')}>
+    <Icon name={icon} size={24} className="shrink-0" />
+    <span className="min-w-0 leading-snug"><strong className="block font-bold">{title}</strong><span className={cn('block text-sm', !main && 'text-dim')}>{text}</span></span>
+  </button>
+)
+
 function Mine({ now, subscribe }: { now: number; subscribe: Subscribe }) {
   const { requests, tasks, members, announcements, channels } = usePick('requests', 'tasks', 'members', 'announcements', 'channels')
   const self = useSelf(), waiting = useApp(waitingOf)
@@ -59,10 +68,11 @@ function Mine({ now, subscribe }: { now: number; subscribe: Subscribe }) {
   return <>
     <div className="grid justify-items-start gap-4">
       <p className="text-2xl font-bold text-balance">{waiting ? waiting === 1 ? 'Tienes una cosa por atender' : `Tienes ${waiting} cosas por atender` : 'Nadie te espera ahora'}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button look="primary" onClick={() => edit({ kind: 'ask' })}><Icon name="hand" size={18} />Pedir ayuda</Button>
-        <Button onClick={() => edit({ kind: 'report', report })}>{report ? 'Corregir mi reporte' : 'Reporte del día'}</Button>
-        <Button aria-pressed={!!self.focus} className="aria-pressed:bg-mention" onClick={() => attempt(() => api('/me/focus', { method: 'PUT', body: { on: !self.focus } }))}>{self.focus ? 'Terminar concentración' : 'Concentrarme 1 hora'}</Button>
+      <div className="grid w-full gap-3 sm:grid-cols-3">
+        <Action icon="news" main title="Avisar" text="Una duda, un bloqueo, una reunión…" onClick={() => edit({ kind: 'ask' })} />
+        <Action icon="report" title={report ? 'Corregir mi reporte' : 'Reporte del día'} text={report ? `Enviado a las ${hour.format(report.updated)}` : 'Se arma solo con lo que hiciste'} onClick={() => edit({ kind: 'report' })} />
+        <Action icon="bellOff" title={self.focus ? 'Terminar concentración' : 'Concentrarme 1 hora'} text={self.focus ? `Hasta las ${hour.format(self.focus)}` : 'Solo te avisa un bloqueo'} pressed={!!self.focus}
+          onClick={() => attempt(() => api('/me/focus', { method: 'PUT', body: { on: !self.focus } }))} />
       </div>
       {self.focus && <Hint role="status">Nadie te interrumpe hasta las {hour.format(self.focus)}. Los avisos te esperan aquí; solo un bloqueo suena una vez.</Hint>}
     </div>
@@ -76,7 +86,7 @@ function Mine({ now, subscribe }: { now: number; subscribe: Subscribe }) {
           </article>
         ) })}</Part>}
         <Part title="Te esperan">{forMe.map(card)}{!forMe.length && <Hint className="py-4">Aquí verás las dudas, los bloqueos y las revisiones que te pidan.</Hint>}</Part>
-        <Part title="Lo que pediste">{mine.map(card)}{!mine.length && <Hint className="py-4">Cuando pidas ayuda o una revisión, verás aquí cómo va.</Hint>}</Part>
+        <Part title="Lo que pediste">{mine.map(card)}{!mine.length && <Hint className="py-4">Cuando preguntes algo o pidas una revisión, verás aquí cómo va.</Hint>}</Part>
       </div>
       <div className="grid gap-8">
         <Part title="Tus pendientes" action={<IconButton icon="plus" label="Añadir pendiente" onClick={() => edit({ kind: 'task' })} />}>
@@ -106,6 +116,7 @@ export function Day({ subscribe, onPerson }: { subscribe: Subscribe; onPerson: (
         <button data-slot="button" type="button" className={tab} aria-current={mine ? undefined : 'page'} onClick={showTeam}>Mi equipo</button>
       </nav>
       {!connected && <span className="text-sm font-semibold text-live" role="status">Reconectando…</span>}
+      {!mine && <IconButton icon="news" label="Avisar" className="md:hidden" onClick={() => edit({ kind: 'ask' })} />}
     </header>
     <div key={view} className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto grid max-w-260 gap-8 px-5 py-7 max-md:px-4 max-md:py-5">

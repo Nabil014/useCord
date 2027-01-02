@@ -1,62 +1,14 @@
-// Devices and push-to-talk, and the list of people with their volume and what a moderator can do.
-import type { Participant, RemoteParticipant, Room } from 'livekit-client'
-import { useEffect, useState } from 'react'
+// The list of people with their volume and what a moderator can do.
+import type { Participant, RemoteParticipant } from 'livekit-client'
+import { useState } from 'react'
 import type { Channel } from '../../../shared/schema.ts'
 import { api, messageOf } from '../../lib/api.ts'
 import { Avatar } from '../../ui/Avatar.tsx'
 import { Button } from '../../ui/Button.tsx'
 import { Dialog } from '../../ui/Dialog.tsx'
-import { box, Check, Select } from '../../ui/Field.tsx'
-import { ErrorText, Hint } from '../../ui/Text.tsx'
-import { keyName, type PushToTalk } from './useMicrophone.ts'
+import { box } from '../../ui/Field.tsx'
+import { ErrorText } from '../../ui/Text.tsx'
 import { applyVolume, setOff, volumeOf } from './volumes.ts'
-
-const KINDS = [['audioinput', 'Micrófono'], ['videoinput', 'Cámara'], ['audiooutput', 'Altavoz']] as const
-
-export function DevicesDialog({ room, ptt, onPtt, onClose }: { room: Room; ptt: PushToTalk; onPtt: (next: PushToTalk) => void; onClose: () => void }) {
-  const [devices, setDevices] = useState<MediaDeviceInfo[] | null>(null)
-  const [waiting, setWaiting] = useState(false)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    const list = () => navigator.mediaDevices.enumerateDevices().then(setDevices)
-    list()
-    navigator.mediaDevices.addEventListener('devicechange', list)
-    return () => navigator.mediaDevices.removeEventListener('devicechange', list)
-  }, [])
-  const choose = async (kind: MediaDeviceKind, id: string) => {
-    setError('')
-    try {
-      await room.switchActiveDevice(kind, id)
-      localStorage[kind] = id
-    } catch (e) { setError(`No se pudo usar ese dispositivo: ${messageOf(e)}`) }
-  }
-  return (
-    <Dialog title="Dispositivos" onClose={onClose}>
-      {devices && KINDS.map(([kind, label]) => {
-        const options = devices.filter((d) => d.kind === kind && d.deviceId)
-        if (!options.length) {
-          return <Hint key={kind}>{label}: {kind === 'audiooutput' ? 'este navegador usa el del sistema.' : 'sin permiso o sin dispositivo.'}</Hint>
-        }
-        return (
-          <Select key={kind} label={label} defaultValue={localStorage[kind] ?? room.getActiveDevice(kind) ?? ''} onChange={(e) => choose(kind, e.target.value)}>
-              {options.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `${label} ${i + 1}`}</option>)}
-          </Select>
-        )
-      })}
-      <Check checked={ptt.enabled} onChange={(e) => onPtt({ ...ptt, enabled: e.target.checked })}>Pulsar para hablar</Check>
-      {ptt.enabled && <>
-        <Button size="sm" className="justify-self-start" onClick={() => setWaiting(true)} onKeyDown={(e) => {
-          if (!waiting) return
-          e.preventDefault(); e.stopPropagation()
-          if (e.code !== 'Escape' && e.code !== 'Tab') onPtt({ ...ptt, key: e.code })
-          setWaiting(false)
-        }}>{waiting ? 'Pulsa la tecla…' : `Tecla: ${keyName(ptt.key)} (cambiar)`}</Button>
-        <Hint>Funciona con esta pestaña activa. También puedes mantener pulsado el botón del micrófono.</Hint>
-      </>}
-      <ErrorText>{error}</ErrorText>
-    </Dialog>
-  )
-}
 
 function Person({ p, local, channelId, moderate, rooms, onError }: {
   p: Participant; local: boolean; channelId: string; moderate: boolean; rooms: Channel[]; onError: (message: string) => void

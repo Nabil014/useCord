@@ -111,4 +111,4 @@ export const playing = (page: Page, selector: string) => page.waitForFunction((s
   const v = document.querySelector<HTMLVideoElement>(s); return !!v && v.videoWidth > 0 && v.currentTime > 0 }, selector, { timeout: 20_000 })
 
 /** Waits until the call has that many people. The number isn't on screen, only in the button's data. */
-export const inRoom = (page: Page, people: number, timeout = 15_000) => page.locator(`.pager [data-people="${people}"]`).waitFor({ timeout })
+export const inRoom = (page: Page, people: number, timeout = 15_000) => page.locator(`.controls [data-people="${people}"]`).waitFor({ timeout })

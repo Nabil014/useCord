@@ -58,9 +58,8 @@ export function useConnection(onSignedOut: () => void) {
   }, [])
 
   const { callId, entry, media } = usePick('callId', 'entry', 'media')
-  const micOff = entry.muted || entry.deaf
   useEffect(() => {
-    if (!callId) set({ media: { muted: micOff, deaf: entry.deaf, camera: false } })
-  }, [callId, micOff, entry.deaf])
+    if (!callId) set({ media: { muted: entry.muted, deaf: false, camera: false } })
+  }, [callId, entry.muted])
   useEffect(sayVoice, [callId, media.muted, media.deaf, media.camera])
 }

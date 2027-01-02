@@ -1,7 +1,7 @@
 // What you can do from anywhere in the app. Each one changes the shared state, and asks the server when it has to.
 import type { Channel, HelpRequest, Member, Message, Task, TemplateId } from '../../shared/schema.ts'
 import { api, messageOf } from '../lib/api.ts'
-import { channelIn, DAY, DECISIONS, MESSAGES, PEOPLE, TEAM } from '../lib/address.ts'
+import { channelIn, DAY, MESSAGES, PEOPLE, TEAM } from '../lib/address.ts'
 import { narrow } from '../lib/screen.ts'
 import { selfOf } from './selectors.ts'
 import { get, set, type Editing, type Ring } from './store.ts'
@@ -45,7 +45,6 @@ export const showMessages = () => set({ focus: null, drawing: null, view: 'direc
 /** Your day. A call goes on meanwhile. */
 export const showDay = () => set({ focus: null, drawing: null, view: 'day', menu: false, ...hidePeople() })
 export const showWho = () => { showDay(); set({ view: 'people' }) }
-export const showDecisions = () => { showDay(); set({ view: 'decisions' }) }
 export const showTeam = () => { showDay(); set({ view: 'crew' }) }
 /** Back or forward in the browser. A room is shown, not entered. */
 export const visit = (path: string) => {
@@ -54,7 +53,6 @@ export const visit = (path: string) => {
   else if (path === DAY) showDay()
   else if (path === TEAM) showTeam()
   else if (path === PEOPLE) showWho()
-  else if (path === DECISIONS) showDecisions()
   else set({ focus: null, drawing: null, ...at(c), roomChat: null })
 }
 export const jumpTo = (channel: string, message: number) => { goTo(channel); set({ searching: false, focus: { channel, message } }) }

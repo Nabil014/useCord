@@ -23,6 +23,7 @@ export function DirectList({ writing }: { writing: Record<string, string> }) {
       <header className="flex h-15 shrink-0 items-center gap-1 border-b border-line pr-3 pl-5 max-md:pl-2">
         <IconButton icon="menu" label="Canales" className="md:hidden" onClick={() => set({ menu: true })} />
         <h2 className="flex-1 text-lg font-bold">Mensajes</h2>
+        <IconButton icon="news" label="Avisar" className="md:hidden" onClick={() => edit({ kind: 'ask' })} />
         <IconButton icon="plus" label="Nuevo grupo" title="Crear un grupo" onClick={() => edit({ kind: 'new-group' })} />
       </header>
       {!conversations.length && <div className="grid justify-items-start gap-3 p-5 text-dim">

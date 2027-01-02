@@ -1,7 +1,7 @@
 // Decorative line icons, from Lucide: the button around them carries the name.
 import {
   ArrowLeft, ArrowRight, ArrowUp, Bell, BellOff, Captions, ChartNoAxesColumn, Check, ChevronDown, CircleQuestionMark, Hand, Megaphone, OctagonAlert, Sun, Clock, Code, Eye, EyeOff,
-  FileText, FolderPlus, Forward, Hash, HeadphoneOff, Headphones, List, ListOrdered, Lock, LogOut, Maximize, Menu, MessageCircle,
+  ClipboardCheck, FileText, FolderPlus, Forward, Hash, HeadphoneOff, Headphones, List, ListOrdered, Lock, LogOut, Maximize, Menu, MessageCircle,
   Mic, MicOff, MonitorUp, Music, Pencil, Phone, PhoneOff, Pin, Plus, Presentation, Reply, Search, Settings, Shuffle, Smile,
   Sparkles, SquareKanban, NotebookPen, Vote, LayoutGrid, ListChecks, LayoutTemplate, TextQuote, Trash2, Upload, UserRound, UsersRound, Video, VideoOff, Volume2, VolumeX, X,
   type LucideProps,
@@ -17,7 +17,7 @@ const AddVoice = ({ size, ...props }: LucideProps) => (
 const icons = {
   bell: Bell, bellOff: BellOff, code: Code, bullet: List, number: ListOrdered, quote: TextQuote, chat: MessageCircle, hash: Hash,
   voice: Volume2, voiceOff: VolumeX, camOff: VideoOff, user: UserRound, mic: Mic, micOff: MicOff, cam: Video, screen: MonitorUp,
-  plus: Plus, users: UsersRound, send: ArrowUp, full: Maximize, close: X, menu: Menu, leave: LogOut, file: FileText,
+  plus: Plus, users: UsersRound, send: ArrowUp, full: Maximize, close: X, menu: Menu, leave: LogOut, file: FileText, report: ClipboardCheck,
   right: ArrowRight, left: ArrowLeft, down: ChevronDown, transcript: Captions, search: Search, reply: Reply, forward: Forward,
   smile: Smile, spark: Sparkles, phone: Phone, board: Music, draw: Presentation, bars: ChartNoAxesColumn, folder: FolderPlus,
   settings: Settings, lock: Lock, headphones: Headphones, deaf: HeadphoneOff, eye: Eye, eyeOff: EyeOff, shuffle: Shuffle,

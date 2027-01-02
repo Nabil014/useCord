@@ -19,7 +19,7 @@ const saved = (kind: MediaDeviceKind): string | undefined => localStorage[kind] 
 
 /** `firstPage` is how many people fit on the first page: whoever talks comes to it. */
 export function useRoom({ channelId, entry, firstPage, onError, onLeave }: {
-  channelId: string; entry: { muted: boolean; deaf: boolean }; firstPage: RefObject<number>
+  channelId: string; entry: { muted: boolean }; firstPage: RefObject<number>
   onError: (message: string) => void; onLeave: (message?: string) => void
 }) {
   // Dynacast stops sending the sizes nobody watches; adaptiveStream asks for the size each tile needs.
@@ -96,7 +96,7 @@ export function useRoom({ channelId, entry, firstPage, onError, onLeave }: {
       }
       try {
         if (savedPtt().enabled) await publishMuted(room, room.options.audioCaptureDefaults!)
-        else if (!entry.muted && !entry.deaf) await room.localParticipant.setMicrophoneEnabled(true)
+        else if (!entry.muted) await room.localParticipant.setMicrophoneEnabled(true)
         if (!stopped) setJoined(true)
       } catch (e) {
         if (!stopped) onError(e instanceof Error && e.name === 'NotAllowedError' ? 'Sin permiso para el micrófono: puedes escuchar, pero no hablar.' : `No se pudo usar el micrófono: ${messageOf(e)}`)

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { problems } from '../support/a11y.ts'
-import { board, turnCameraOn, write } from '../support/actions.ts'
+import { board, openBoard, turnCameraOn, write } from '../support/actions.ts'
 import { inRoom, playing, scenario, shots, step } from '../support/browser.ts'
 
 await scenario(async (t) => {
@@ -29,34 +29,31 @@ await scenario(async (t) => {
 
   await ana.getByRole('button', { name: /general/ }).first().click()
   assert.equal(await ana.getByText('Perfecta').count(), 0)
-  // Elsewhere in the app, the sidebar keeps the whole call at hand.
+  // Elsewhere in the app, the sidebar keeps the call at hand: going back, the microphone and turning off what is on.
   const panel = ana.getByRole('region', { name: 'Llamada en curso' }), foot = ana.locator('nav footer')
-  await panel.getByText('Voz conectada').waitFor()
+  await panel.getByText('Volver a la sala').waitFor()
   await foot.getByText('En Sala principal').waitFor()
   assert.equal(await foot.getByText('En línea').count(), 0)
   await foot.locator('.me').hover()
   await foot.getByText('@Ana', { exact: true }).waitFor()
   await foot.getByText('En Sala principal').waitFor({ state: 'hidden' })
-  await foot.getByRole('button', { name: 'Silenciar' }).click()
-  await foot.getByRole('button', { name: 'Activar micro' }).click()
-  await foot.getByRole('button', { name: 'Ensordecer', exact: true }).click()
-  await foot.getByRole('button', { name: 'Dejar de ensordecer' }).click()
-  await foot.getByRole('button', { name: 'Silenciar' }).waitFor()
+  await panel.getByRole('button', { name: 'Silenciar' }).click()
+  await panel.getByRole('button', { name: 'Activar micro' }).click()
+  await panel.getByRole('button', { name: 'Silenciar' }).waitFor()
   await panel.getByRole('button', { name: 'Apagar cámara' }).click()
-  await panel.getByRole('button', { name: 'Opciones de cámara' }).click()
-  await panel.getByRole('button', { name: 'Vista previa de la cámara' }).click()
-  await ana.getByRole('button', { name: 'Activar cámara' }).click()
-  await panel.getByRole('button', { name: 'Compartir pantalla' }).click()
-  await playing(beto, '.tile.shared video')
-  await panel.getByRole('button', { name: 'Dejar de compartir' }).click()
-  await panel.getByRole('button', { name: 'Sonidos' }).click()
-  await board(ana).getByRole('button', { name: 'Campana' }).click()
-  await beto.getByRole('img', { name: 'Sonido de Ana' }).waitFor()
+  await panel.getByRole('button', { name: 'Apagar cámara' }).waitFor({ state: 'detached' })
   assert.deepEqual(await problems(ana), [])
   if (shots) await ana.screenshot({ path: join(shots, 'panel-lateral.png') })
-  await ana.keyboard.press('Escape')
-  await panel.getByRole('button', { name: 'Dispositivos' }).click()
-  await ana.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
+  await ana.getByTitle('Ver la llamada').click()
+  await panel.waitFor({ state: 'detached' }) // The call has all of it: nothing twice.
+  await ana.getByRole('main').getByRole('button', { name: 'Compartir pantalla' }).click()
+  await ana.getByRole('button', { name: /general/ }).first().click()
+  await playing(beto, '.tile.shared video')
+  await panel.getByRole('button', { name: 'Dejar de compartir' }).click()
+  await openBoard(beto)
+  await board(beto).getByRole('button', { name: 'Campana' }).click()
+  await beto.getByRole('img', { name: 'Sonido de Beto' }).waitFor()
+  await beto.keyboard.press('Escape')
   await ana.getByRole('button', { name: 'Salir', exact: true }).last().click()
   await inRoom(beto, 1)
   step('chat durante la llamada y salir')

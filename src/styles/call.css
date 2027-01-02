@@ -51,8 +51,8 @@
 /* In a room, the bar above and the controls below fade out when the pointer leaves. They keep their place, so nothing moves.
    They stay for the keyboard, for an open menu and while the connection is lost. */
 @media (hover: hover) and (min-width: 761px) {
-  .calling:not(:hover, :has(:is(.top, .call) :focus-visible, .controls [aria-expanded=true], > .top > [role=status])) > .top,
-  .calling:not(:hover, :has(:is(.top, .call) :focus-visible, .controls [aria-expanded=true], > .top > [role=status])) > .call > :is(.pager, .controls) { opacity: 0; }
+  .calling:not(:hover, :has(:is(.top, .call) :focus-visible, .controls :is([aria-expanded=true], section), > .top > [role=status])) > .top,
+  .calling:not(:hover, :has(:is(.top, .call) :focus-visible, .controls :is([aria-expanded=true], section), > .top > [role=status])) > .call > :is(.pager, .controls) { opacity: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .calling > .top, .calling > .call > :is(.pager, .controls) { transition: opacity .25s ease; }

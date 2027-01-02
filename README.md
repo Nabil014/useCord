@@ -8,7 +8,7 @@ Esta guía es para personas y para agentes de IA que continúen el desarrollo.
 
 - **Funciona:**
   - *El día:* «Mi día», pedidos de ayuda, pendientes, reporte, «Mi equipo» y modo de concentración.
-  - *Reuniones:* plantillas, notas, tablero, votación, pizarra, temporizador, transcripción, ficha y registro de decisiones.
+  - *Reuniones:* plantillas, notas, tablero, votación, pizarra, temporizador, transcripción y ficha de cada reunión.
   - *Llamadas:* voz, cámara y pantalla compartida, llamar con un motivo, tocar la puerta y llamar a todos.
   - *Chat:* canales públicos, privados y de comunicados, mensajes privados y grupos, archivos (200 MB), búsqueda, reacciones y menciones.
   - *Administración:* equipos, roles, categorías, límites por sala, registro de acciones y verificación en dos pasos.
@@ -110,7 +110,7 @@ Cada carpeta de `src/` solo usa las que están antes en esta lista: `lib`, `ui`,
 
 **Estilos.** Lo nuevo se escribe con Tailwind en el propio componente, con los colores del tema (`bg-surface`, `text-dim`, `border-line`…) que define `src/styles/tailwind.css`. El CSS propio queda para lo que Tailwind no dice bien: los temas, el reparto de la llamada, los perfiles y algunas animaciones. Está en una capa de menos prioridad (`own`): cualquier clase de Tailwind le gana, salvo en `call.css` y `board.css`, que van sin capa. Para botones, campos, ventanas y textos usa las piezas de `src/ui/` (`Button`, `Field`, `Dialog`, `Text`…); un `button` o un `input` sueltos no traen estilo. Los iconos son de Lucide (`src/ui/Icon.tsx`) y los menús, de Base UI.
 
-**Direcciones.** `/` es «Mi día», lo que se ve al entrar; `/equipo`, «Mi equipo»; `/personas` y `/decisiones`, sus páginas. Cada conversación tiene la suya (`/c/<id>`, y `/mensajes` para los mensajes privados), así que funcionan «atrás», «adelante» y recargar. Las lleva `useAddress`, en `src/app/effects.ts`.
+**Direcciones.** `/` es «Mi día», lo que se ve al entrar; `/equipo`, «Mi equipo»; y `/personas`, quién puede hablar ahora. Cada conversación tiene la suya (`/c/<id>`, y `/mensajes` para los mensajes privados), así que funcionan «atrás», «adelante» y recargar. Las lleva `useAddress`, en `src/app/effects.ts`.
 
 Variables del servidor: `PORT`, `HOST` (por defecto `127.0.0.1`), `DATA_DIR`, `MAX_UPLOAD_MB`, `PUBLIC_HTTPS=1` (cookie segura detrás de un proxy), `PUSH_CONTACT` (dirección `https:` o `mailto:` para los servicios de avisos; en producción y con Tailscale se pone sola) y las `LIVEKIT_*` que genera `npm run setup`.
 
@@ -272,17 +272,19 @@ Entre comillas invertidas se muestra como código: `` `así` `` en la línea, o 
 
 ## Panel de sonidos
 
-En una sala o llamada privada, el botón «Sonidos» abre un panel: al pulsar uno lo oye quien esté dentro y no esté ensordecido, y, mientras suena, quien lo puso lleva su emoji sobre la cámara y el punto verde de quien habla. Hay diez sonidos fijos y cualquiera puede añadir los suyos para todo el equipo: MP3, WAV u OGG de hasta 5 segundos y 512 KB, con un máximo de 48. Cada persona borra los suyos y un administrador, cualquiera. Los audios se guardan en la base de datos.
+En una sala o llamada privada, «Herramientas» → «Sonidos» abre un panel: al pulsar uno lo oye quien esté dentro y no haya elegido «No oír a nadie», y, mientras suena, quien lo puso lleva su emoji sobre la cámara y el punto verde de quien habla. Hay diez sonidos fijos y cualquiera puede añadir los suyos para todo el equipo: MP3, WAV u OGG de hasta 5 segundos y 512 KB, con un máximo de 48. Cada persona borra los suyos y un administrador, cualquiera. Los audios se guardan en la base de datos.
 
 Cada persona puede poner un sonido por segundo. El volumen del panel es solo para ti (0 % lo calla) y se suma al que hayas elegido para esa persona. El audio no pasa por LiveKit: el servidor avisa por el WebSocket y cada app lo reproduce. El servidor no comprueba la duración; cada app corta a los 5 segundos.
 
-## Silenciado y ensordecido
+## Controles de la llamada
 
-Antes de entrar a una sala o llamada privada, usa el micrófono o los auriculares junto a tu perfil. El rojo indica qué está apagado. La elección se conserva hasta que la cambies o recargues la página. Los controles dentro de la llamada solo afectan a esa llamada.
+- **Abajo:** micrófono, cámara, compartir, «Reaccionar», «Herramientas», «Personas» y «Salir». La flecha junto al micrófono, la cámara y la pantalla abre sus opciones: qué aparato usar, «No oír a nadie», pulsar para hablar, desenfocar el fondo, cuántas cámaras a la vez o la resolución. No hay una ventana aparte de dispositivos.
+- **No oír a nadie** apaga también tu micrófono. Mientras dura, un aviso en la llamada ofrece «Volver a oír».
+- **Mientras miras otra cosa,** la barra lateral muestra «Llamada en curso»: volver, el micrófono, apagar la cámara o la pantalla si están puestas, y salir. Con la llamada a la vista no sale, para no repetir botones.
+- **Antes de entrar** a una sala vacía eliges si el micrófono empieza apagado. Si ya hay gente, empieza apagado siempre.
+- En el ordenador, la barra superior y los controles solo se ven con el puntero encima, al usar el teclado o con un menú abierto. Bajo tu nombre se lee en qué sala estás; al pasar el puntero, tu nombre de usuario.
 
-Mientras estás en una llamada, la barra lateral muestra siempre un panel con la sala, cámara, pantalla, «Sonidos», dispositivos y salir. El micrófono y los auriculares siguen junto a tu perfil. En la vista principal de la llamada, el botón «Personas» abre la lista de personas, con su volumen y la moderación. En una sala de voz, en el ordenador, la barra superior y los controles solo se ven con el puntero encima, al usar el teclado o con un menú abierto. Bajo tu nombre se lee en qué sala estás; al pasar el puntero, tu nombre de usuario. `Call.tsx` dibuja ahí esos controles con portales, así que muchos botones están dos veces: en las pruebas, búscalos dentro de `main` o de la barra.
-
-La lista de canales muestra quién tiene el micrófono o el sonido apagado, también a quien no está en la sala (y puede verla). «Ensordecer» apaga además el micrófono. Cada app informa de su estado por el WebSocket. Con pulsar para hablar no se cuenta como silenciado.
+La lista de canales muestra quién tiene el micrófono o el sonido apagado, también a quien no está en la sala (y puede verla). Cada app informa de su estado por el WebSocket. Con pulsar para hablar no se cuenta como silenciado.
 
 ## Reloj de las salas
 
@@ -292,7 +294,7 @@ Junto a cada sala de voz ocupada, la lista de canales muestra cuánto lleva con 
 
 Lo primero que se ve al entrar: quién te espera, lo que pediste y tus pendientes. El número del menú cuenta los pedidos en los que te toca hacer algo.
 
-- **Pedir ayuda:** está en el menú y en «Mi día». Puede ser una revisión, una duda o un bloqueo, para una persona y con un enlace si hace falta. El turno pasa de una a otra: responder, pedir cambios o aprobar se lo da a quien pidió, y volver a escribir se lo devuelve. Cualquiera de las dos puede darlo por resuelto.
+- **«Avisar» y «Mi reporte»:** siempre a mano, arriba en el menú, en «Mi día» y, en el teléfono, con el megáfono de la cabecera (en un privado hace lo mismo «Hablar»). Comparten ventana, y al pasar de una a otra no se pierde lo escrito. Salen primero las personas que pueden atender ahora; con ellas también se puede «Enviar y hablar». Con más de ocho personas hay buscador (Intro elige a la primera) y filtro por equipo, y al elegir la lista se recoge. Una duda, un bloqueo o una revisión van a una persona, con un enlace si hace falta. Quien administra algún canal ve además «Reunión ahora» (ver «Llamar a todos») y, si hay un canal de comunicados, «Comunicado». El turno pasa de una a otra: responder, pedir cambios o aprobar se lo da a quien pidió, y volver a escribir se lo devuelve. Cualquiera de las dos puede darlo por resuelto.
 - **En 15 min:** lo deja para luego. Cuando pasan, avisa otra vez; lo revisa el servidor cada 10 segundos, así que funciona con la página cerrada.
 - **Pendientes:** cada persona ve los suyos. Quien le apunta uno a otra puede cambiarlo o borrarlo. Los terminados se ven tachados hasta el día siguiente.
 - **Quién lo ve:** un pedido, solo sus dos personas; un pendiente, su dueño y quien lo apuntó, hasta el día que vence. Los administradores tampoco. Lo comprueba `test/api/requests.test.ts`.
@@ -327,14 +329,14 @@ El código está en `server/modules/talk/`, `src/features/talk/`, `src/store/tal
 
 Lo que pasa en una sala desde que hay dos personas, o alguien usa una plantilla o herramienta, hasta que sale la última. El código está en `server/modules/meetings/` y `src/features/meeting/`. Las llamadas privadas no tienen nada de esto, salvo las reacciones.
 
-- **En la sala:** «Herramientas» abre notas, tablero, votación, pizarra, temporizador y plantillas, y permite anotar una decisión. «Reaccionar» lanza emojis con tu nombre. Lo abierto queda como pestaña arriba.
+- **En la sala:** «Herramientas» abre notas, tablero, votación, pizarra, temporizador y plantillas, además de transcribir y los sonidos. «Ver completo» da a las notas, el tablero o la votación todo el ancho de la llamada, sin las personas; los controles siguen abajo y no se descarga ninguna cámara. «Reaccionar» lanza emojis con tu nombre. Lo abierto queda como pestaña arriba.
 - **Plantillas:** sus temas, minutos y herramientas están en `TEMPLATES` (`shared/schema/meetings.ts`). Al usar una se empieza a transcribir, si el servidor puede; cada persona decide si se anota lo suyo.
 - **Notas:** cada cambio se guarda solo. Si dos personas escriben a la vez, `shared/mergeText.ts` une los dos textos.
 - **Votación:** la opción ganadora se guarda como decisión. Con empate no se guarda nada.
 - **Al terminar:** sale la última persona (se esperan 10 segundos) o quien administra la sala la termina para todos. Solo queda ficha si se usó una plantilla, se transcribió o se escribió algo.
 - **La ficha:** resumen, pendientes, decisiones y transcripción, con una copia de las notas y de la pizarra, que también siguen en la sala. La lee quien ve la sala y la corrige quien estuvo o la administra.
 - **Pendientes del resumen:** van a la lista de alguien solo si se nombra a una única persona que estuvo (`shared/owner.ts`). Los demás esperan a que se les ponga responsable.
-- **Después:** las reuniones salen en «Mi día» («Reuniones de hoy» y «Qué me perdí»), al asomarse a la sala y en «Decisiones».
+- **Después:** las reuniones salen en «Mi día» («Reuniones de hoy» y «Qué me perdí») y al asomarse a la sala.
 - **Si se borra la sala**, se borra lo que quedó. Una sala temporal que se cierra sola deja la ficha a quienes estuvieron, sin la pizarra.
 
 ## Comunicados y llamar a todos
@@ -345,7 +347,7 @@ Al crear o editar un canal de texto se escribe para qué sirve, que sale bajo su
 - **Solo quien lo administra:** los administradores y, en un canal privado, quien lidere todos sus equipos. Los demás leen y reaccionan.
 - **Comunicados:** igual, y además cada mensaje avisa a todos, muestra «Visto por 8 de 11» y se queda en «Mi día» hasta pulsar «Enterado» (como mucho un mes). «Visto» sale de lo que cada persona ha leído (`reads`); «Enterado», de la tabla `acks`. A quien entra después no le llegan los anteriores.
 
-**Llamar a todos** (el teléfono de la barra superior) pide un motivo y lo puede hacer quien administra el canal. Desde un canal de texto abre una sala temporal con las mismas personas; desde una sala, llama a esa sala. Suena 30 segundos a quien está disponible y deja un aviso a quien está en otra llamada. «Es urgente» suena también en concentración; «No molestar», nunca. El mensaje se queda en el canal con «Unirme» mientras haya alguien. El código está en `server/modules/messages/announcements.ts`, `src/features/chat/Announcement.tsx` y `src/features/call/CallAll.tsx`.
+**Llamar a todos** («Avisar» → «Reunión ahora», o el botón de «Personas») pide un motivo y lo puede hacer quien administra el canal. Desde un canal de texto abre una sala temporal con las mismas personas; desde una sala, llama a esa sala. Suena 30 segundos a quien está disponible y deja un aviso a quien está en otra llamada. «Es urgente» suena también en concentración; «No molestar», nunca. El mensaje se queda en el canal con «Unirme» mientras haya alguien. El código está en `server/modules/messages/announcements.ts`, `src/features/chat/Announcement.tsx` y `src/features/day/AskDialog.tsx`.
 
 ## Estados
 
@@ -407,6 +409,8 @@ Se guarda el identificador de Google y el correo verificado al registrarse. El s
 En «Mi cuenta» → «Verificación en dos pasos» pulsa «Configurar» y confirma con tu contraseña o con la misma cuenta de Google. Añade la clave a tu aplicación de autenticación, introduce el código y guarda los ocho códigos de respaldo.
 
 ### Perfil
+
+Quien no tiene foto ve una cara dibujada, siempre la misma, sobre su color (`src/lib/faces.ts`). «Elegir avatar», en «Mi perfil» y en «Mi cuenta», ofrece otras; la elegida se guarda como foto.
 
 Pulsa tu foto en «Mi perfil» para cambiarla. En «Mi cuenta» también puedes ajustar la actual o quitarla. Para una foto fija, arrastra la imagen o usa las flechas y ajusta el zoom en la vista circular. «Guardar» sube solo el recorte y «Cancelar» conserva la foto anterior.
 

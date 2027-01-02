@@ -32,7 +32,8 @@ export function People() {
       <IconButton icon="menu" label="Canales" className="md:hidden" onClick={() => set({ menu: true })} />
       <h2 className="min-w-0 flex-1 truncate text-lg font-bold">Personas</h2>
       {!connected && <span className="text-sm font-semibold text-live" role="status">Reconectando…</span>}
-      {everyone && !!people.length && <Button size="sm" onClick={() => edit({ kind: 'call-all', channel: everyone })}><Icon name="phone" size={16} />Llamar a todos</Button>}
+      <IconButton icon="news" label="Avisar" className="md:hidden" onClick={() => edit({ kind: 'ask' })} />
+      {everyone && !!people.length && <Button size="sm" onClick={() => edit({ kind: 'ask', what: 'meeting' })}><Icon name="phone" size={16} />Llamar a todos</Button>}
     </header>
     <div className="min-h-0 flex-1 overflow-y-auto"><div className="mx-auto grid max-w-190 gap-8 px-5 py-7 max-md:px-4 max-md:py-5">
       {!people.length && <Hint>Aún no hay nadie más en el equipo.</Hint>}

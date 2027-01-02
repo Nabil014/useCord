@@ -3,7 +3,6 @@
 export const DAY = '/'
 export const TEAM = '/equipo'
 export const PEOPLE = '/personas'
-export const DECISIONS = '/decisiones'
 export const MESSAGES = '/mensajes'
 /** Signing in, with an account or with an invitation, and the first steps of who opens the office. */
 export const ENTER = '/entrar'

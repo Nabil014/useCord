@@ -9,11 +9,11 @@ export const savedPtt = (): PushToTalk => ({ enabled: localStorage.ptt === '1', 
 export const keyName = (code: string) => code === 'Space' ? 'Espacio' : code.replace(/^(Key|Digit)/, '')
 
 export function useMicrophone({ room, entry, joined, tried, act }: {
-  room: Room; entry: { muted: boolean; deaf: boolean }; joined: boolean; tried: boolean; act: Act
+  room: Room; entry: { muted: boolean }; joined: boolean; tried: boolean; act: Act
 }) {
   const me = room.localParticipant
   const [ptt, setPtt] = useState(savedPtt)
-  const [deaf, setDeaf] = useState(entry.deaf)
+  const [deaf, setDeaf] = useState(false)
   const micBefore = useRef(!entry.muted)
   const talk = usePushToTalk(room, ptt.enabled && joined && !deaf, ptt.key)
   const changePtt = (next: PushToTalk) => {
@@ -21,7 +21,7 @@ export function useMicrophone({ room, entry, joined, tried, act }: {
     localStorage.pttKey = next.key
     setPtt(next)
   }
-  // As in Discord: turning your sound off closes the microphone too, and turning it back on restores it.
+  // Turning your sound off closes the microphone too, and turning it back on restores it.
   const toggleDeaf = () => act(async () => {
     if (!deaf) {
       micBefore.current = me.isMicrophoneEnabled
