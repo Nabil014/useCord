@@ -1,0 +1,47 @@
+// The middle of the page: the whiteboard, the conversation and the call, which goes on while you look at anything else.
+import { Suspense } from 'react'
+import { Board } from '../features/board/index.tsx'
+import { Call } from '../features/call/index.ts'
+import { Chat } from '../features/chat/index.ts'
+import { narrow } from '../lib/screen.ts'
+import { TopBar } from '../layout/TopBar.tsx'
+import { awaitTranscript, leaveCall, messageTo, open, setNotice, showCall } from '../store/actions.ts'
+import { callOf, channelOf, isBoardOpen, isCalling, isRoomChatOpen, readingOf, useSelf } from '../store/selectors.ts'
+import { get, set, useApp, usePick, type AppState } from '../store/store.ts'
+import { Icon } from '../ui/Icon.tsx'
+import { subscribe, tell } from './connection.ts'
+
+const onPeople = (talking: AppState['talking']) => set({ talking })
+const onMedia = (media: AppState['media']) => set({ media })
+const writeTo = (id: string) => { const m = get().members.find((x) => x.id === id); if (m) messageTo(m) }
+
+function CurrentCall({ callId }: { callId: string }) {
+  const { channels, members, presence, entry, panelSlot, voiceSlot } = usePick('channels', 'members', 'presence', 'entry', 'panelSlot', 'voiceSlot')
+  const call = useApp(callOf), calling = useApp(isCalling), chatOpen = useApp(isRoomChatOpen), self = useSelf()
+  return <Call channelId={callId} name={call?.name ?? ''} panel={panelSlot} voice={voiceSlot} visible={calling && !(chatOpen && narrow())} // On a phone the chat takes the screen.
+    onShow={showCall} onLeave={leaveCall} user={self} subscribe={subscribe} onPeople={onPeople} entry={entry} onMedia={onMedia}
+    transcribing={presence.transcribing[callId]} nameOf={(id) => members.find((m) => m.id === id)?.name ?? 'Alguien'} onTranscriptEnd={awaitTranscript}
+    deafened={presence.deaf} moderate={!!call?.manage} onMessage={writeTo}
+    rooms={channels.filter((c) => !c.direct && c.type === 'voice' && c.id !== callId && (self.admin || c.manage))} />
+}
+
+export function Content({ typists }: { typists: Record<string, string[]> }) {
+  const { channels, members, maxUpload, focus, preparing, callId, notice } = usePick('channels', 'members', 'maxUpload', 'focus', 'preparing', 'callId', 'notice')
+  const channel = useApp(channelOf), boardOpen = useApp(isBoardOpen), chatOpen = useApp(isRoomChatOpen), calling = useApp(isCalling)
+  const reading = useApp(readingOf), self = useSelf()
+  return (
+    <main className={(calling && channel?.type === 'voice' ? 'calling' : '') + (chatOpen && calling ? ' with-chat' : '')} id="content" tabIndex={-1}>
+      <TopBar />
+      {notice && <p className="notice" role="alert">{notice}<button className="icon" aria-label="Cerrar aviso" onClick={() => setNotice('')}><Icon name="close" size={16} /></button></p>}
+      {channel && boardOpen && <Suspense fallback={<p className="empty" role="status">Abriendo la pizarra…</p>}>
+        <Board key={'board' + channel.id} channel={channel} members={members} subscribe={subscribe} tell={tell} />
+      </Suspense>}
+      {channel && reading && <Chat key={'chat' + channel.id} channel={channel} channels={channels} user={self} members={members} maxUpload={maxUpload} subscribe={subscribe} tell={tell}
+        typists={typists[channel.id] ?? []} preparing={preparing === channel.id} focus={focus?.channel === channel.id ? focus.message : undefined} />}
+      {channel?.type === 'voice' && callId !== channel.id && !boardOpen && (
+        <div className="empty"><p>No estás en esta sala.</p><button className="primary" onClick={() => open(channel)}>Entrar</button></div>
+      )}
+      {callId && <CurrentCall key={'call' + callId} callId={callId} />}
+    </main>
+  )
+}

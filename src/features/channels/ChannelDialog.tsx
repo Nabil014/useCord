@@ -1,0 +1,45 @@
+// Making and editing a channel. The server checks every one of these permissions again.
+import { useState } from 'react'
+import type { Category, Channel, Role } from '../../../shared/schema.ts'
+import { api } from '../../lib/api.ts'
+import { Dialog } from '../../ui/Dialog.tsx'
+import { Teams } from '../../ui/TeamPicker.tsx'
+
+export function ChannelDialog({ channel, categoryId, categories, roles, led, onMove, onClose }: {
+  channel?: Channel | undefined; categoryId: string | null; categories: Category[]; roles: Role[]
+  /** For a team leader: their teams. The channel is private, only for those, and can't be deleted. */
+  led?: string[] | undefined
+  onMove: (channelId: string, categoryId: string | null) => Promise<unknown>; onClose: () => void
+}) {
+  const [type, setType] = useState(channel?.type ?? 'text')
+  const [isPrivate, setPrivate] = useState(!!led || !!channel?.private)
+  return (
+    <Dialog title={channel ? `Editar ${channel.name}` : 'Crear canal'} onClose={onClose}
+      danger={!channel || led ? undefined : { label: 'Borrar canal', confirm: `¿Borrar "${channel.name}" con todo su contenido? No se puede deshacer.`,
+        run: () => api('/channels/' + channel.id, { method: 'DELETE' }) }}
+      onSave={async (data) => {
+        const name = data.get('name'), category = led && channel ? channel.categoryId : String(data.get('category')) || null
+        const access = { private: isPrivate, roles: data.getAll('roles') }
+        if (!channel) return api('/channels', { method: 'POST', body: { name, type, categoryId: category, ...access } })
+        await api('/channels/' + channel.id, { method: 'PATCH', body: { name, ...access,
+          ...(channel.type === 'voice' && { maxPeople: Number(data.get('maxPeople')), maxScreens: Number(data.get('maxScreens')) }) } })
+        if (category !== channel.categoryId) await onMove(channel.id, category)
+      }}>
+      <label>Nombre del canal<input name="name" defaultValue={channel?.name} maxLength={40} required autoFocus /></label>
+      {!channel && <label>Tipo<select value={type} onChange={(e) => setType(e.target.value === 'voice' ? 'voice' : 'text')}>
+        <option value="text">Texto</option><option value="voice">Voz y video</option>
+      </select></label>}
+      <label>Categoría<select name="category" defaultValue={channel ? channel.categoryId ?? '' : categoryId ?? ''} disabled={!!led && !!channel}>
+        <option value="">Sin categoría</option>
+        {categories.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+      </select></label>
+      {channel?.type === 'voice' && <div className="pair">
+        <label>Máximo de personas<input name="maxPeople" type="number" min={2} max={100} defaultValue={channel.maxPeople} required /></label>
+        <label>Pantallas a la vez<input name="maxScreens" type="number" min={0} max={10} defaultValue={channel.maxScreens} required /></label>
+      </div>}
+      <label className="check"><input type="checkbox" checked={isPrivate} disabled={!!led} onChange={(e) => setPrivate(e.target.checked)} />Canal privado</label>
+      {isPrivate && <fieldset><legend>Equipos con acceso (los administradores siempre entran)</legend>
+        <Teams roles={led ? roles.filter((r) => led.includes(r.id)) : roles} selected={channel?.roles ?? (led?.length === 1 ? led : [])} /></fieldset>}
+    </Dialog>
+  )
+}

@@ -1,0 +1,70 @@
+// The dialog that is open, if any. Anyone opens one with `edit({ kind: … })`.
+import { AccountDialog } from '../features/account/index.ts'
+import { LogDialog, MemberDialog, TeamMemberDialog, TeamsDialog } from '../features/admin/index.ts'
+import { CategoryDialog, ChannelDialog, moveChannel, TopicDialog } from '../features/channels/index.ts'
+import { AddPeopleDialog, GroupDialog, NewGroupDialog } from '../features/groups/index.ts'
+import { MemberCard, ProfileDialog, ProfileEditor } from '../features/profile/index.ts'
+import type { Push } from '../features/push/index.ts'
+import { ServerDialog } from '../features/server/index.ts'
+import { api } from '../lib/api.ts'
+import { teamsOf } from '../lib/teams.ts'
+import { closeDialog, edit, messageTo, open, openGroup, startCall } from '../store/actions.ts'
+import { themeNow, useLed, useOnline, useSelf } from '../store/selectors.ts'
+import { get, set, useApp, usePick, type Editing } from '../store/store.ts'
+
+const close = closeDialog
+
+/** Someone else's card. */
+function Person({ id }: { id: string }) {
+  const { members, channels, roles, positions, presence, since, callId } = usePick('members', 'channels', 'roles', 'positions', 'presence', 'since', 'callId')
+  const online = useOnline()
+  const person = members.find((m) => m.id === id)
+  if (!person) return null
+  const room = channels.find((c) => c.id === presence.voice[id])
+  return <MemberCard key={id} member={person} online={online.has(id)} teams={teamsOf(person, roles, positions)}
+    room={room && { name: room.direct ? 'En llamada' : `En ${room.name}`, since: since[room.id],
+      onJoin: room.direct || room.id === callId ? undefined : () => { close(); open(room) } }}
+    onMessage={() => { set({ editing: null, menu: false }); messageTo(person) }}
+    onCall={() => { set({ editing: null, menu: false }); messageTo(person, startCall) }} onClose={close} />
+}
+
+/** Who is in a group, or its name. It closes by itself if you are taken out of it. */
+function GroupEditing({ id, adding }: { id: string; adding: boolean }) {
+  const { channels, members } = usePick('channels', 'members')
+  const self = useSelf(), channel = channels.find((c) => c.id === id), group = channel?.group
+  if (!channel || !group) return null
+  return adding
+    ? <AddPeopleDialog channel={channel} people={members.filter((m) => m.id !== self.id && !group.people.includes(m.id))} onClose={close} />
+    : <GroupDialog channel={channel} owner={group.owner === self.id} onClose={close} />
+}
+
+function Managing({ id, member }: Extract<Editing, { kind: 'member' }> & { id: string }) {
+  const { members, roles, positions } = usePick('members', 'roles', 'positions')
+  const self = useSelf(), led = useLed(), now = members.find((m) => m.id === id) ?? member
+  return self.admin
+    ? <MemberDialog member={now} self={id === self.id} roles={roles} positions={positions} onClose={close} />
+    : <TeamMemberDialog member={now} roles={roles.filter((r) => led.includes(r.id))} positions={positions} onClose={close} />
+}
+
+export function Dialogs({ push, onSignedOut }: { push: Push; onSignedOut: () => void }) {
+  const { editing, server, categories, roles, positions, members, presence, account } =
+    usePick('editing', 'server', 'categories', 'roles', 'positions', 'members', 'presence', 'account')
+  const theme = useApp(themeNow), self = useSelf(), led = useLed()
+  switch (editing?.kind) {
+    case 'channel': return <ChannelDialog channel={editing.channel} categoryId={editing.categoryId} categories={categories} roles={roles} led={self.admin ? undefined : led}
+      onMove={(id, categoryId) => api('/layout', { method: 'PUT', body: moveChannel(categories, get().channels.filter((c) => !c.direct), id, categoryId) })} onClose={close} />
+    case 'server': return <ServerDialog server={server} theme={theme} onTheme={(trial) => set({ trial })} onSaved={(saved) => set({ server: saved })} onClose={() => set({ trial: undefined, editing: null })} />
+    case 'category': return <CategoryDialog category={editing.category} onClose={close} />
+    case 'topic': return <TopicDialog room={editing.channel} topic={presence.topics[editing.channel.id] ?? ''} onClose={close} />
+    case 'person': return <Person id={editing.id} />
+    case 'profile': return <ProfileDialog me={self} teams={teamsOf(self, roles, positions)} onStyle={() => edit({ kind: 'style' })} onSettings={() => edit({ kind: 'account' })} onClose={close} />
+    case 'account': return <AccountDialog me={self} push={push} account={account} onStyle={() => edit({ kind: 'style' })} onSignOut={() => api('/logout', { method: 'POST' }).finally(onSignedOut)} onClose={close} />
+    case 'style': return <ProfileEditor me={self} teams={teamsOf(self, roles, positions)} onClose={close} />
+    case 'log': return <LogDialog onClose={close} />
+    case 'new-group': return <NewGroupDialog people={members.filter((m) => m.id !== self.id)} onMade={openGroup} onClose={close} />
+    case 'group': case 'add-people': return <GroupEditing id={editing.id} adding={editing.kind === 'add-people'} />
+    case 'teams': return <TeamsDialog roles={roles} positions={positions} onClose={close} />
+    case 'member': return <Managing {...editing} id={editing.member.id} />
+    default: return null
+  }
+}

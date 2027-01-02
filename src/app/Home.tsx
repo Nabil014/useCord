@@ -1,0 +1,53 @@
+// The app once you are in: the left side, what you are looking at, the people, and what opens over them.
+import { useMemo } from 'react'
+import { IncomingCall } from '../features/call/index.ts'
+import { typingText, useTypists } from '../features/chat/index.ts'
+import { usePush } from '../features/push/index.ts'
+import { Search } from '../features/search/index.ts'
+import { useTheme } from '../features/server/index.ts'
+import { PeoplePanel } from '../layout/PeoplePanel.tsx'
+import { SidePanel } from '../layout/SidePanel.tsx'
+import { assignPeople, ShowProfile } from '../lib/people.ts'
+import { edit, jumpTo, startCall } from '../store/actions.ts'
+import { channelOf, isQuiet, readingOf, ringingOf, themeNow } from '../store/selectors.ts'
+import { get, set, useApp, usePick } from '../store/store.ts'
+import { subscribe, useConnection } from './connection.ts'
+import { Content } from './Content.tsx'
+import { Dialogs } from './Dialogs.tsx'
+import { useAppEffects } from './effects.ts'
+
+const showProfile = (id: string) => edit(id === get().account.id ? { kind: 'profile' } : { kind: 'person', id })
+
+export function Home({ onSignedOut }: { onSignedOut: () => void }) {
+  const { account, members, channels, menu, people, searching } = usePick('account', 'members', 'channels', 'menu', 'people', 'searching')
+  // Before anything is drawn. Everything below is drawn again with it when a photo or a name changes.
+  useMemo(() => assignPeople(members), [members])
+  useTheme(useApp(themeNow))
+  useConnection(onSignedOut)
+  useAppEffects()
+  const push = usePush(account.id)
+  const kind = useApp(channelOf)?.type ?? 'text', reading = useApp(readingOf)
+  const ringing = useApp(ringingOf), quiet = useApp(isQuiet)
+
+  const typists = useTypists(subscribe)
+  // What the side panel says about the chats that aren't on screen; the open one says it over its own box.
+  const writing: Record<string, string> = {}
+  for (const [id, who] of Object.entries(typists)) {
+    const text = typingText(who.map((u) => members.find((m) => m.id === u)?.name ?? '').filter(Boolean))
+    if (text && id !== reading) writing[id] = text
+  }
+
+  return (
+    <ShowProfile value={showProfile}>
+      <div className={'home' + (menu ? ' menu-open' : '') + (people[kind] ? ' people-open' : '')}>
+        <a className="skip" href="#content" onClick={(e) => { e.preventDefault(); document.getElementById('content')!.focus() }}>Saltar al contenido</a>
+        <SidePanel writing={writing} push={push} />
+        <Content typists={typists} />
+        {people[kind] && <PeoplePanel />}
+        {ringing && <IncomingCall silent={quiet} from={ringing} onAnswer={() => startCall(ringing)} onIgnore={() => set((s) => ({ ignored: [...s.ignored, ringing.id] }))} />}
+        {searching && <Search channels={channels} onClose={() => set({ searching: false })} onPick={(m) => jumpTo(m.channelId, m.id)} />}
+        <Dialogs push={push} onSignedOut={onSignedOut} />
+      </div>
+    </ShowProfile>
+  )
+}

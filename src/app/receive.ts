@@ -1,0 +1,51 @@
+// What each event from the server changes in the shared state.
+import type { ServerEvent } from '../../shared/schema.ts'
+import { isSubscribed, notify } from '../features/push/index.ts'
+import { summarize, summaryChanged, support } from '../features/transcription/index.ts'
+import { play } from '../lib/sounds.ts'
+import { goTo, setNotice, updateChannels } from '../store/actions.ts'
+import { isQuiet, readingOf } from '../store/selectors.ts'
+import { get, set } from '../store/store.ts'
+
+type Arrived<T extends ServerEvent['t']> = Extract<ServerEvent, { t: T }>
+
+/** A message you aren't looking at: it is counted, and interrupts only if it is meant for you. */
+function unseen({ message }: Arrived<'message'>) {
+  const s = get(), me = s.account.id
+  const { channelId, author, text, files } = message
+  if (message.userId === me || (channelId === readingOf(s) && !document.hidden)) return
+  const mentioned = message.mentions.includes(me), before = s.unread[channelId]
+  set({ unread: { ...s.unread, [channelId]: { count: (before?.count ?? 0) + 1, mentions: (before?.mentions ?? 0) + Number(mentioned) } } })
+  const from = s.channels.find((c) => c.id === channelId)
+  if (isQuiet(s) || s.muted.includes(channelId) || !(mentioned || from?.direct)) return
+  play('message')
+  if (document.hidden && isSubscribed()) return // Out of sight, the server sends it to this browser.
+  const title = from?.group ? `${author} en ${from.name}` : from?.direct ? author : `${author} en #${from?.name ?? ''}`
+  notify(me, title, (text || files[0]?.name || '').slice(0, 140), channelId, channelId, () => goTo(channelId))
+}
+
+/** You ended a transcript and it is ready: your browser sums it up if it can right away. Otherwise the card offers to. */
+function transcriptDone({ channelId, file, empty }: Arrived<'transcript-done'>) {
+  if (channelId !== get().preparing) return
+  set({ preparing: null })
+  if (file) support().then((s) => { if (s === 'ready') summarize(file).catch(() => {}) })
+  if (empty) setNotice('No se anotó nada, así que no hay transcripción.')
+}
+
+export function receive(e: ServerEvent) {
+  const { callId } = get()
+  switch (e.t) {
+    case 'server': return set({ server: e.server })
+    case 'channels': updateChannels(e.channels); return set({ categories: e.categories })
+    case 'roles': return set({ roles: e.roles })
+    case 'positions': return set({ positions: e.positions })
+    case 'members': return set({ members: e.members })
+    case 'presence': return set({ presence: e, since: Object.fromEntries(Object.entries(e.ages).map(([id, age]) => [id, Date.now() - age])) })
+    case 'message': return unseen(e)
+    case 'channel-muted': return set((s) => ({ muted: [...s.muted.filter((id) => id !== e.channelId), ...(e.muted ? [e.channelId] : [])] }))
+    case 'muted': if (e.channelId === callId) setNotice('Un administrador te ha silenciado.'); return
+    case 'move': if (e.from === callId) set({ callId: e.channelId, current: e.channelId, notice: 'Un administrador te ha movido de sala.' }); return
+    case 'summary': return summaryChanged(e.file)
+    case 'transcript-done': return transcriptDone(e)
+  }
+}
