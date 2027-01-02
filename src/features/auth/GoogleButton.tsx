@@ -53,13 +53,13 @@ export function GoogleButton({ onCredential, required = false }: {
         },
       })
       host.current!.replaceChildren()
-      google.renderButton(host.current!, { theme: 'filled_black', size: 'large', text: 'continue_with', locale: 'es' })
+      google.renderButton(host.current!, { theme: 'outline', size: 'large', text: 'continue_with', locale: 'es' })
     }
     render().catch(err => { if (active) setError(messageOf(err)) })
     return () => { active = false }
   }, [retry, required])
   return <>
-    <div ref={host} className="google-button" />
-    {error && <p className="error" role="alert">{error}</p>}
+    <div ref={host} className="google-button min-w-0 scheme-light empty:hidden" />
+    {error && <p className="text-sm font-medium text-bad" role="alert">{error}</p>}
   </>
 }
