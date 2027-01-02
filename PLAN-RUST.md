@@ -37,7 +37,7 @@ En orden de ejecución: primero lo que puede tumbar el plan.
 - [~] **R1. Medir la web actual** (S). Memoria, procesador y fps en Chrome, en un Windows y un Mac normales del equipo: en reposo, en llamada con 6 y 15 cámaras, y compartiendo en las cuatro calidades (1440p15, 1080p30, 1080p60 y 1440p60).
   - Anotar modelo, memoria y tarjeta gráfica de cada equipo (en Windows: Intel, AMD o NVIDIA).
   - Anotar si Chrome codificó con la tarjeta gráfica o con el procesador.
-  - Sumar la memoria y el procesador de todos los procesos de Chrome (`test/load.ts` no los mide).
+  - Sumar la memoria y el procesador de todos los procesos de Chrome (`test/performance/load.ts` no los mide).
   - Fijar las cámaras simuladas, el contenido compartido, el tamaño de ventana y la duración, y repetir cada medida varias veces. R3 y R4 usan las mismas condiciones.
 
   *Listo:* tabla con los números y las condiciones en este archivo. **Hecho en un Mac y en un PC con Windows (NVIDIA)** (ver «Resultados»).
@@ -76,7 +76,7 @@ En orden de ejecución: primero lo que puede tumbar el plan.
 - El sistema decodifica y codifica video fuera de Chrome: sumó 0–2 % más.
 - **Chrome codificó la pantalla con el procesador (OpenH264)**, no con la tarjeta gráfica. En una prueba aparte en este Mac, a 1080p60, el perfil H.264 `42e01f` usó OpenH264 y los perfiles `42001f` y `4d001f` usaron VideoToolbox. Arreglado después en la configuración de LiveKit (ver «Windows: R1 y R3»); falta volver a medir en Mac.
 
-Para repetir: `npm run livekit`, `npm run build` y `node --env-file=.env test/measure.ts`.
+Para repetir: `npm run livekit`, `npm run build` y `node --env-file=.env test/performance/measure.ts`.
 
 #### R3. Llamada mínima en Rust (Mac)
 
@@ -157,7 +157,7 @@ Compartiendo una pestaña animada en la web (su coste está incluido; sola gasta
 
 - [ ] **R6. Proyecto Rust** (S). Carpeta `rust/` con tres partes: `shared` (contrato), `client` y `server`. Formato, `clippy` y pruebas con un comando.
 - [ ] **R7. Contrato en Rust** (M). Pasar `shared/schema.ts`: tipos, eventos del WebSocket, límites y mensajes de error en español. *Listo:* lee respuestas reales grabadas del servidor actual.
-- [ ] **R8. Pruebas de la API contra cualquier servidor** (M). `test/api-harness.ts` arranca hoy el servidor dentro de la prueba; debe poder apuntar a una dirección. *Listo:* pasan igual contra el servidor actual arrancado aparte.
+- [ ] **R8. Pruebas de la API contra cualquier servidor** (M). `test/support/api.ts` arranca hoy el servidor dentro de la prueba; debe poder apuntar a una dirección. *Listo:* pasan igual contra el servidor actual arrancado aparte.
 - [ ] **R9. Conexión del cliente** (M). Peticiones, WebSocket con reconexión y subida de archivos con progreso. Enviar la cabecera `Origin`, que el servidor exige. *Listo:* al volver la red se recuperan los mensajes perdidos.
 - [ ] **R10. Sesión guardada con seguridad** (S). En el Llavero de Mac y el Administrador de credenciales de Windows, nunca en un archivo.
 
@@ -192,7 +192,7 @@ Compartiendo una pestaña animada en la web (su coste está incluido; sola gasta
 - [ ] **R31. Sonidos** (S). Los tonos de `src/sounds.ts`.
 - [ ] **R32. Accesibilidad** (M). NVDA en Windows y VoiceOver en Mac, contraste y uso completo con teclado.
 - [ ] **R33. Instaladores firmados y actualizaciones** (L). Windows y Mac (Apple e Intel). Necesita certificados de pago.
-- [ ] **R34. Pruebas de la app** (L). Equivalentes a `test/e2e.ts`: dos apps en una llamada real, en Windows y Mac.
+- [ ] **R34. Pruebas de la app** (L). Equivalentes a `test/browser/`: dos apps en una llamada real, en Windows y Mac.
 
 ## Etapa F. Servidor
 

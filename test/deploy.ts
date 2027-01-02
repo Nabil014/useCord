@@ -12,7 +12,7 @@ import { connect } from 'node:tls'
 import { promisify } from 'node:util'
 import { randomBytes } from 'node:crypto'
 import { chromium, type Page } from 'playwright-core'
-import { playing, step } from './harness.ts'
+import { playing, step } from './support/browser.ts'
 
 const run = promisify(execFile)
 const alerts: string[] = []

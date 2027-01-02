@@ -8,7 +8,8 @@ useCord es una app web privada de equipo parecida a Discord. Antes de cambiar na
 - **TypeScript:** Node ejecuta los `.ts` sin compilar: importa con `.ts`, usa `import type` y no uses `enum`.
 - **Servidor por módulos:** cada tema tiene sus rutas en `server/modules/`, lo común está en `server/core/` y `server/app.ts` solo los une.
 - **Idioma:** interfaz, errores, documentación, commits, issues y PR en español.
-- **Permisos:** se comprueban en el servidor. Una ruta o un evento sobre un canal pasa por `visible` o `channelFor` y lleva su prueba en `test/permissions.test.ts`.
+- **Permisos:** se comprueban en el servidor. Una ruta o un evento sobre un canal pasa por `visible` o `channelFor` y lleva su prueba en `test/api/permissions.test.ts`.
+- **Pruebas:** las de una pieza van junto a su código (`drafts.test.ts`); las del servidor en `test/api/` y las de navegador en `test/browser/`, un archivo por tema.
 - **Base de datos:** las migraciones van al final de `migrations` en `server/core/db.ts` y se numeran por posición. Antes de añadir una, mira si otra rama abierta también lo hace.
 - **Rust:** [PLAN-RUST.md](PLAN-RUST.md) explica qué implica para las funciones nuevas mientras el plan siga.
 

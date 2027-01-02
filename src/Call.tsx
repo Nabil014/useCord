@@ -470,7 +470,7 @@ export function Call({ panel, voice, channelId, name, visible, onShow, onLeave, 
       systemAudio: 'include',
       surfaceSwitching: 'include',
     }, {
-      videoCodec: 'h264', // Can use the graphics hardware; check the encoder on each platform (see test/load.ts).
+      videoCodec: 'h264', // Can use the graphics hardware; check the encoder on each platform (see test/performance/load.ts).
       screenShareEncoding: { maxBitrate: q.rate, maxFramerate: q.fps },
       // A lighter copy for people on slow connections.
       screenShareSimulcastLayers: q.height <= 720 ? [] : [new VideoPreset(1280, 720, 1.5 * M, Math.min(30, q.fps))],

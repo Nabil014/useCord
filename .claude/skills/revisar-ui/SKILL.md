@@ -26,4 +26,4 @@ Un cambio visible no está terminado porque las pruebas pasen. Míralo.
 - **Movimiento:** sin animación en lo que se ve muchas veces al día; si la hay, corta y respetando `prefers-reduced-motion`.
 - **Textos:** en español, breves y con las mismas palabras que el resto de la app.
 
-`test/a11y.ts` (`problems(page)`) detecta contraste, nombres, tamaño táctil y desbordes. Llámalo en la prueba de navegador con lo nuevo a la vista. No detecta que algo se vea apretado.
+`test/support/a11y.ts` (`problems(page)`) detecta contraste, nombres, tamaño táctil y desbordes. Llámalo en la prueba de navegador con lo nuevo a la vista. No detecta que algo se vea apretado.

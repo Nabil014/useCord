@@ -1,0 +1,120 @@
+// Private messages and groups, also on a phone.
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { problems } from '../support/a11y.ts'
+import { phone, write } from '../support/actions.ts'
+import { scenario, shots, step } from '../support/browser.ts'
+
+await scenario(async (t) => {
+  const ana = await t.person('Ana', t.app.firstInvite!)
+  const code = await t.invite(ana)
+  const beto = await t.person('Beto', code)
+  await write(ana, 'Hola a todos')
+
+  if (!(await ana.getByRole('complementary', { name: 'Miembros' }).isVisible())) await ana.getByRole('button', { name: 'Miembros', exact: true }).click()
+  await ana.getByRole('button', { name: 'Mensaje a Beto' }).click({ force: true })
+  await ana.getByPlaceholder('Mensaje a Beto').waitFor()
+  await write(ana, 'Solo para ti')
+  const talks = beto.getByRole('list', { name: 'Mensajes sin leer' })
+  await talks.locator('.badge', { hasText: '1' }).waitFor()
+  await beto.reload() // What you haven't read waits for you.
+  await talks.locator('.badge', { hasText: '1' }).waitFor()
+  await talks.getByRole('button', { name: /Ana/ }).click()
+  await beto.getByText('Solo para ti').waitFor()
+  step('mensajes privados')
+  if (shots) await beto.screenshot({ path: join(shots, 'dm.png') })
+  // The sidebar follows the conversation: back to the team's channels.
+  const team = (p: typeof ana) => p.getByRole('button', { name: 'useCord', exact: true }).click()
+  for (const p of [ana, beto]) await team(p)
+  await beto.getByRole('button', { name: /general/ }).first().click()
+  // The same for a private message: on its button while you are among the channels, and on the avatar in the list.
+  const privately = (p: typeof ana) => p.getByRole('button', { name: 'Mensajes privados' }).click()
+  const talk = (p: typeof ana, name: RegExp) => p.getByRole('region', { name: 'Mensajes privados' }).getByRole('button', { name }).click()
+  await ana.getByRole('button', { name: /general/ }).first().click()
+  await privately(beto)
+  await talk(beto, /Ana/)
+  await beto.getByLabel('Mensaje', { exact: true }).pressSequentially('oye')
+  const privateDots = ana.getByRole('navigation', { name: 'Canales' }).getByRole('img', { name: 'Beto está escribiendo…' })
+  await privateDots.waitFor()
+  if (shots) await ana.screenshot({ path: join(shots, 'escribiendo-boton.png') })
+  await privately(ana)
+  await privateDots.waitFor() // Now on Beto's avatar.
+  assert.deepEqual(await problems(ana), [])
+  if (shots) await ana.screenshot({ path: join(shots, 'escribiendo-privado.png') })
+  await beto.getByLabel('Mensaje', { exact: true }).fill('')
+  await privateDots.waitFor({ state: 'detached', timeout: 2000 })
+  for (const p of [ana, beto]) await team(p)
+  await beto.getByRole('button', { name: /general/ }).first().click()
+  await beto.locator('article').last().hover()
+  if (shots) await beto.screenshot({ path: join(shots, 'chat.png') })
+
+  // Private groups.
+  // The link made at the start still has uses left.
+  const [dina, eloy] = [await t.person('Dina', code), await t.person('Eloy', code)]
+  const list = (p: typeof ana) => p.getByRole('region', { name: 'Mensajes privados' })
+  const side = (p: typeof ana) => p.getByRole('complementary', { name: 'Miembros' })
+  const snap = async (p: typeof ana, name: string, touch = false) => {
+    assert.deepEqual(await problems(p, { touch }), [], name)
+    if (shots) await p.screenshot({ path: join(shots, name + '.png') })
+  }
+  await ana.getByRole('button', { name: 'Mensajes privados' }).click()
+  await ana.getByRole('button', { name: 'Nuevo grupo' }).click()
+  const newGroup = ana.getByRole('dialog', { name: 'Nuevo grupo' })
+  await newGroup.getByRole('checkbox', { name: 'Dina' }).check()
+  await newGroup.getByRole('button', { name: 'Crear grupo' }).click()
+  await newGroup.getByRole('alert').getByText('al menos otras dos').waitFor()
+  await newGroup.getByLabel('Buscar persona').fill('elo')
+  await newGroup.getByRole('checkbox', { name: 'Eloy' }).check()
+  await newGroup.getByLabel('Buscar persona').fill('')
+  assert.ok(await newGroup.getByRole('checkbox', { name: 'Dina' }).isChecked())
+  await snap(ana, 'grupo-nuevo')
+  await newGroup.getByRole('button', { name: 'Crear grupo' }).click()
+  await ana.getByRole('main').getByRole('heading', { name: 'Dina, Eloy' }).waitFor()
+  assert.equal(await ana.getByRole('button', { name: 'Llamar', exact: true }).count(), 0)
+  await ana.getByLabel('Mensaje', { exact: true }).fill('Hola a los dos')
+  await ana.getByRole('button', { name: 'Enviar', exact: true }).click()
+  await dina.getByRole('button', { name: 'Ana, Eloy, 1 sin leer' }).click()
+  await dina.getByRole('main').getByText('Hola a los dos').waitFor()
+  await side(dina).getByRole('button', { name: 'Ver perfil de Eloy' }).waitFor()
+  assert.equal(await side(dina).getByRole('button', { name: 'Ver perfil de Beto' }).count(), 0)
+  await side(dina).getByRole('button', { name: 'Editar' }).click()
+  const groupForm = dina.getByRole('dialog', { name: 'Editar grupo' })
+  assert.equal(await groupForm.getByLabel('Máximo de personas').count(), 0) // Only whoever made it.
+  await groupForm.getByLabel('Nombre').fill('Viaje a Tarija')
+  await groupForm.getByRole('button', { name: 'Guardar' }).click()
+  await ana.getByRole('main').getByRole('heading', { name: 'Viaje a Tarija' }).waitFor()
+  await list(ana).getByRole('button', { name: /Viaje a Tarija.*3 personas/ }).waitFor()
+  await side(ana).getByRole('button', { name: 'Añadir' }).click()
+  const addForm = ana.getByRole('dialog', { name: 'Añadir personas' })
+  await addForm.getByRole('checkbox', { name: 'Beto' }).check()
+  await snap(ana, 'grupo-anadir')
+  await addForm.getByRole('button', { name: 'Añadir' }).click()
+  await list(ana).getByRole('button', { name: /4 personas/ }).waitFor()
+  await side(ana).getByRole('button', { name: 'Editar' }).click()
+  await snap(ana, 'grupo-editar')
+  await ana.getByRole('dialog', { name: 'Editar grupo' }).getByRole('button', { name: 'Cancelar' }).click()
+  await snap(ana, 'grupo-chat')
+  step('grupos privados: crear, nombrar y añadir')
+
+  // Dina again, on a phone.
+  const { context: small, page: hand } = await phone(t, 'móvil de grupos', { storageState: await dina.context().storageState() })
+  await hand.goto(t.base)
+  await hand.getByRole('button', { name: 'Canales', exact: true }).tap()
+  await hand.getByRole('button', { name: 'Mensajes privados' }).tap()
+  await snap(hand, 'grupo-lista-390', true)
+  await list(hand).getByRole('button', { name: /Viaje a Tarija/ }).tap()
+  await hand.getByRole('button', { name: 'Miembros', exact: true }).tap()
+  await snap(hand, 'grupo-miembros-390', true)
+  await hand.setViewportSize({ width: 320, height: 640 })
+  await snap(hand, 'grupo-miembros-320', true)
+  await side(hand).getByRole('button', { name: 'Añadir' }).tap()
+  await snap(hand, 'grupo-anadir-320', true)
+  await hand.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).tap() // Everyone is in already.
+  await side(hand).getByRole('button', { name: 'Salir' }).tap()
+  await hand.getByRole('main').getByRole('heading', { name: 'Viaje a Tarija' }).waitFor({ state: 'detached' })
+  await small.close()
+  await list(ana).getByRole('button', { name: /3 personas/ }).waitFor()
+  await eloy.getByRole('button', { name: 'Mensajes privados' }).first().click()
+  await list(eloy).getByRole('button', { name: /Viaje a Tarija/ }).waitFor()
+  step('grupos privados: teléfono y salir')
+})

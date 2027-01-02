@@ -37,16 +37,31 @@ Cada persona tiene su propia base de datos en `data/` y su propio `.env`. Ningun
 | Comando | Qué comprueba | Necesita |
 |---|---|---|
 | `npm run typecheck` | Tipos de TypeScript | Nada |
-| `npm test` | Servidor, migraciones y distribución de cámaras | Nada |
+| `npm test` | Las dos siguientes | Nada |
+| `npm run test:unit` | Piezas sueltas: textos, borradores, migraciones, distribución de cámaras | Nada |
+| `npm run test:api` | El servidor completo, por tema | Nada |
 | `npm run build && npm run test:e2e` | Funciones completas en Chrome | LiveKit, `.env` |
+| `npm run test:e2e -- chat call` | Solo esas pruebas de navegador | LiveKit, `.env` |
 | `npm run test:deploy` | La configuración de producción completa | Docker, puertos 443 y 8443 |
 | `npm run test:load -- crowd` | 100 personas en una sala | LiveKit, Docker |
 | `npm run test:load -- quality` | Resolución y fps reales de la pantalla | LiveKit |
 | `npm run test:load -- screens` | 1 y 3 pantallas, hasta 96 espectadores | LiveKit, Docker |
 
-Variables opcionales: `SHOTS=<carpeta>` guarda capturas, `HEADED=1` muestra el navegador, `GPU=1` intenta usar la tarjeta gráfica en `test:load`.
+Variables opcionales: `SHOTS=<carpeta>` guarda capturas, `HEADED=1` muestra el navegador, `JOBS=1` pasa las de navegador de una en una (por defecto, tres a la vez), `GPU=1` intenta usar la tarjeta gráfica en `test:load`.
 
 Las pruebas usan bases de datos temporales y no tocan `data/`. `test:e2e` prueba lo compilado en `dist/`, así que compila antes.
+
+Dónde va una prueba nueva:
+
+| Qué prueba | Dónde |
+|---|---|
+| Una sola pieza | Junto a su código, con el mismo nombre: `src/drafts.ts` y `src/drafts.test.ts` |
+| El servidor completo | `test/api/`, un archivo por tema |
+| La app en Chrome | `test/browser/`, un archivo por función |
+| Carga y mediciones | `test/performance/` |
+| Lo que comparten | `test/support/` |
+
+Cada archivo de `test/browser/` arranca su propio servidor y crea sus datos, así que no depende de los demás. Los intentos sin permiso van todos juntos en `test/api/permissions.test.ts`.
 
 ## Arquitectura
 
@@ -85,7 +100,7 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `server/modules/auth/totp.ts` | Códigos de verificación |
 | `server/modules/auth/google-token.ts` | Validación de la identidad de Google con `node:crypto` |
 | `src/layout.ts` | Qué cámaras se ven y en qué orden |
-| `test/` | Pruebas; `harness.ts` es la base de las de navegador |
+| `test/` | Pruebas del servidor, de navegador y de carga (ver [Pruebas](#pruebas)) |
 | `deploy/livekit.yaml`, `compose.yml` | LiveKit local, solo accesible desde tu máquina |
 | `compose.prod.yml`, `Dockerfile`, `deploy/` | Producción |
 | `ops/` | Copias, restauración y alertas |
@@ -145,7 +160,7 @@ Un mensaje privado es un canal con `direct = 1`: solo lo ven sus dos personas, *
 
 Un grupo privado es lo mismo entre tres o más (`grouped = 1`); tampoco lo ven los administradores que no estén dentro. Se crea con «+» en «Mensajes privados». Cualquiera de sus miembros puede ponerle nombre, añadir gente (quien entra lee todo lo anterior) y salir. No tiene límite de personas, salvo que quien lo creó le ponga uno; si se va, eso pasa al miembro más antiguo. Cuando sale el último, el grupo se borra con sus mensajes y archivos. No se puede sacar a otra persona y todavía no tiene llamadas.
 
-**Si añades una ruta o un evento sobre un canal**, pásalo por esas funciones y añade el intento sin permiso en `test/permissions.test.ts`.
+**Si añades una ruta o un evento sobre un canal**, pásalo por esas funciones y añade el intento sin permiso en `test/api/permissions.test.ts`.
 
 - Al perder el acceso se saca a la persona de la llamada. Como un token ya entregado sigue valiendo un rato, una revisión cada 10 segundos la vuelve a sacar si regresa.
 - Compartir pantalla necesita permiso del servidor (`POST /api/voice/:id/screen`), que respeta el límite de la sala.
@@ -340,7 +355,7 @@ Los banners están en `public/banners/`. `scripts/pixel-banners.ts` dibuja los c
 - **Aviso:** con esos dos poderes, un administrador puede entrar en la cuenta de otra persona y leer sus mensajes privados. Queda en el «Registro», y la persona nota que su contraseña ya no funciona.
 - Toda acción de administración nueva se anota con `log(...)` (`server/core/directory.ts`), sin contraseñas, códigos ni texto de mensajes.
 
-`test/a11y.ts` revisa nombres de controles, contraste, tamaño táctil y desbordes. Pásalo por las pantallas nuevas.
+`test/support/a11y.ts` revisa nombres de controles, contraste, tamaño táctil y desbordes. Pásalo por las pantallas nuevas.
 
 ## Trabajo en equipo
 
