@@ -183,7 +183,7 @@ await scenario(async (t) => {
   let connect = () => {}
   t.app.server.removeAllListeners('upgrade')
   t.app.server.once('upgrade', (...a: unknown[]) => { connect = () => { for (const f of upgrade) f.apply(t.app.server, a) } })
-  await beto.goto(t.base)
+  await beto.goto(`${t.base}/c/${general}`)
   await beto.getByText('Tercer mensaje').waitFor()
   await ana.request.post(`${t.base}/api/channels/${general}/messages`, { data: { text: 'antes de conectar' } })
   t.app.server.removeAllListeners('upgrade')

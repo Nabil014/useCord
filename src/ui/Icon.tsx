@@ -1,6 +1,6 @@
 // Decorative line icons, from Lucide: the button around them carries the name.
 import {
-  ArrowLeft, ArrowRight, ArrowUp, Bell, BellOff, Captions, ChartNoAxesColumn, Check, ChevronDown, Clock, Code, Eye, EyeOff,
+  ArrowLeft, ArrowRight, ArrowUp, Bell, BellOff, Captions, ChartNoAxesColumn, Check, ChevronDown, CircleQuestionMark, Hand, OctagonAlert, Sun, Clock, Code, Eye, EyeOff,
   FileText, FolderPlus, Forward, Hash, HeadphoneOff, Headphones, List, ListOrdered, Lock, LogOut, Maximize, Menu, MessageCircle,
   Mic, MicOff, MonitorUp, Music, Pencil, Phone, PhoneOff, Pin, Plus, Presentation, Reply, Search, Settings, Shuffle, Smile,
   Sparkles, TextQuote, Trash2, Upload, UserRound, UsersRound, Video, VideoOff, Volume2, VolumeX, X,
@@ -21,7 +21,8 @@ const icons = {
   right: ArrowRight, left: ArrowLeft, down: ChevronDown, transcript: Captions, search: Search, reply: Reply, forward: Forward,
   smile: Smile, spark: Sparkles, phone: Phone, board: Music, draw: Presentation, bars: ChartNoAxesColumn, folder: FolderPlus,
   settings: Settings, lock: Lock, headphones: Headphones, deaf: HeadphoneOff, eye: Eye, eyeOff: EyeOff, shuffle: Shuffle,
-  trash: Trash2, upload: Upload, check: Check, pin: Pin, edit: Pencil, clock: Clock, hang: PhoneOff, addVoice: AddVoice,
+  trash: Trash2, upload: Upload, check: Check, pin: Pin, edit: Pencil, clock: Clock, hang: PhoneOff, sun: Sun, hand: Hand, question: CircleQuestionMark,
+  blocked: OctagonAlert, addVoice: AddVoice,
 }
 export type IconName = keyof typeof icons
 

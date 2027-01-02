@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { problems } from '../support/a11y.ts'
 import { api, dress, hang, phone, write } from '../support/actions.ts'
-import { inRoom, scenario, shots, step } from '../support/browser.ts'
+import { inRoom, scenario, shots, step, toGeneral } from '../support/browser.ts'
 
 await scenario(async (t) => {
   const ana = await t.person('Ana', t.app.firstInvite!)
@@ -19,7 +19,7 @@ await scenario(async (t) => {
   await beto.close() // From here on, Beto is on the phone.
   await mobile.goto(t.base)
 
-  await mobile.getByLabel('Mensaje', { exact: true }).waitFor()
+  await toGeneral(mobile)
   await mobile.getByLabel('Mensaje', { exact: true }).fill('desde el teléfono')
   await mobile.getByRole('button', { name: 'Enviar', exact: true }).tap()
   await mobile.getByText('desde el teléfono').waitFor()

@@ -5,6 +5,7 @@ import type { BoardElement } from './board.ts'
 import type { Category, Channel } from './channels.ts'
 import { id, coordinate } from './common.ts'
 import type { Message } from './messages.ts'
+import type { HelpRequest, Task } from './requests.ts'
 import type { Member, Role, Position, ServerProfile } from './team.ts'
 import type { BoardSound } from './voice.ts'
 
@@ -46,6 +47,10 @@ export type ServerEvent =
   /** `key` tells apart two windows of the same person. */
   | { t: 'pointer'; channelId: string; key: string; userId: string; x: number; y: number; laser: boolean; down: boolean }
   | { t: 'pointer-gone'; channelId: string; key: string }
+  /** `due`: you put it off, and it is time. */
+  | { t: 'request'; request: HelpRequest; due?: boolean }
+  | { t: 'task'; task: Task }
+  | { t: 'task-deleted'; id: string }
   /** What a moderator did to you in a call. */
   | { t: 'muted'; channelId: string }
   | { t: 'move'; from: string; channelId: string }

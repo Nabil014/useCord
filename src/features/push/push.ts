@@ -94,11 +94,11 @@ export function usePush(userId: string): Push {
   }
 }
 
-/** A notice from the page itself. Returns how to take it away. */
-export function notify(userId: string, title: string, body: string, tag: string, channel: string, onClick: () => void): () => void {
+/** A notice from the page itself, about a channel or, without one, about your day. Returns how to take it away. */
+export function notify(userId: string, title: string, body: string, tag: string, channel: string | null, onClick: () => void): () => void {
   if (!('Notification' in window) || Notification.permission !== 'granted' || choiceOf(userId) === 'off') return () => {}
   if (worker) { // The only way on Android. `sw.js` answers the click.
-    const shown = worker.showNotification(title, { body, tag, icon: '/icons/192.png', data: { channel } }).catch(() => {})
+    const shown = worker.showNotification(title, { body, tag, icon: '/icons/192.png', data: channel ? { channel } : { path: '/' } }).catch(() => {})
     return () => { shown.then(() => clearNotices(tag)) }
   }
   try {

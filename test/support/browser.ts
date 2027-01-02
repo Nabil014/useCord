@@ -12,6 +12,15 @@ const env = process.env as Record<string, string>
 export const shots = env.SHOTS
 export const step = (s: string) => console.log('ok ', s)
 
+/** People come in to «Mi día»; most tests start from the first channel. */
+export async function toGeneral(page: Page) {
+  await page.getByRole('heading', { name: 'Mi día' }).waitFor()
+  const menu = page.getByRole('button', { name: 'Canales', exact: true })
+  if (await menu.isVisible()) await menu.click()
+  await page.getByRole('navigation', { name: 'Canales' }).getByRole('button', { name: 'general', exact: true }).click()
+  await page.getByLabel('Mensaje', { exact: true }).waitFor()
+}
+
 export async function start(args: string[] = [], options: Partial<Options> = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'usecord-e2e-'))
   const app = await createApp({ ...options, dataDir: dir, livekit: {
@@ -45,7 +54,7 @@ export async function start(args: string[] = [], options: Partial<Options> = {})
     await page.getByLabel('Correo electrónico').fill(crypto.randomUUID() + '@example.com')
     await page.getByLabel('Contraseña', { exact: true }).fill('contraseña-de-prueba')
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
-    await page.getByLabel('Mensaje', { exact: true }).waitFor()
+    await toGeneral(page)
     return page
   }
   const invite = async (admin: Page) => {

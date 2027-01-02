@@ -4,8 +4,8 @@ import { generateVAPIDKeys, sendNotification, type PushSubscription, type Reques
 import type { openDb } from './db.ts'
 
 export type SendPush = (to: PushSubscription, payload: string, options: RequestOptions) => Promise<unknown>
-/** What `public/sw.js` shows. */
-export interface Notice { title: string; body: string; tag: string; channel?: string }
+/** What `public/sw.js` shows. Clicking it opens the channel, or that page. */
+export interface Notice { title: string; body: string; tag: string; channel?: string; path?: string }
 export interface Device { endpoint: string; p256dh: string; auth: string }
 
 export function createPush(db: ReturnType<typeof openDb>, contact: string, deliver: SendPush = sendNotification) {

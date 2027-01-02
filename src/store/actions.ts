@@ -1,7 +1,7 @@
 // What you can do from anywhere in the app. Each one changes the shared state, and asks the server when it has to.
-import type { Channel, Member } from '../../shared/schema.ts'
+import type { Channel, HelpRequest, Member, Task } from '../../shared/schema.ts'
 import { api, messageOf } from '../lib/api.ts'
-import { channelIn, MESSAGES } from '../lib/address.ts'
+import { channelIn, DAY, MESSAGES } from '../lib/address.ts'
 import { narrow } from '../lib/screen.ts'
 import { selfOf } from './selectors.ts'
 import { get, set, type Editing } from './store.ts'
@@ -37,10 +37,13 @@ export const showChat = (c: Channel) => set({ focus: null, ...at(c), roomChat: c
 export const goTo = (id: string) => set({ focus: null, ...at(find(id)), roomChat: id, drawing: null })
 /** Your private messages, with none open. */
 export const showMessages = () => set({ focus: null, drawing: null, view: 'direct', current: undefined, menu: false, ...hidePeople() })
+/** Your day. A call goes on meanwhile. */
+export const showDay = () => set({ focus: null, drawing: null, view: 'day', menu: false, ...hidePeople() })
 /** Back or forward in the browser. A room is shown, not entered. */
 export const visit = (path: string) => {
   const c = find(channelIn(path) ?? null)
   if (path === MESSAGES) showMessages()
+  else if (path === DAY) showDay()
   else set({ focus: null, drawing: null, ...at(c), roomChat: null })
 }
 export const jumpTo = (channel: string, message: number) => { goTo(channel); set({ searching: false, focus: { channel, message } }) }
@@ -77,3 +80,10 @@ export const createInvite = () => attempt(async () => {
   const { code } = await api<{ code: string }>('/invites', { method: 'POST', body: { uses: 25 } })
   set({ invite: `${location.origin}/#invite=${code}` })
 })
+
+const put = <T extends { id: string }>(list: T[], item: T) => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item])
+/** Something asked of you or by you, new or changed. */
+export const putRequest = (request: HelpRequest) => set((s) => ({ requests: put(s.requests, request) }))
+/** In the order the server gives them: first what is due first. */
+export const putTask = (task: Task) => set((s) => ({ tasks: put(s.tasks, task).sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9') || a.created - b.created) }))
+export const dropTask = (id: string) => set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }))

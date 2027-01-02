@@ -96,6 +96,7 @@ export async function reviewed(page: Page, name: string) {
   const size = page.viewportSize()!, bad: string[] = []
   for (const [label, next] of [[name, size], [`${name}-320`, { width: 320, height: 640 }]] as const) {
     await page.setViewportSize(next)
+    await settled(page) // The menu slides away on a narrow screen.
     for (const p of await problems(page)) bad.push(`${label}: ${p}`)
     if (shots) await page.screenshot({ path: join(shots, `${label}.png`) })
   }

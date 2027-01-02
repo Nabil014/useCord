@@ -8,7 +8,7 @@ import type { Context } from '../../core/context.ts'
 export function accountRoutes(api: Router, ctx: Context) {
   const {
     one, run, maxUpload, layoutFor, roles, positions, members, serverProfile, clients, sendLayout, membersChanged, cookie,
-    endSessions, passwordIsRight, unreadFor, mutedBy,
+    endSessions, passwordIsRight, unreadFor, mutedBy, requestsOf, tasksOf,
   } = ctx
 
   api.post('/logout', (req, res) => {
@@ -21,7 +21,7 @@ export function accountRoutes(api: Router, ctx: Context) {
     const { id, name, admin } = req.user
     const { twoStep, email, google } = one<{ twoStep: number; email: string | null; google: number }>(
       'SELECT totp IS NOT NULL twoStep, email, google_sub IS NOT NULL google FROM users WHERE id = ?', id)!
-    res.json({ server: serverProfile(), user: { id, name, admin, twoStep, email, google: !!google }, ...layoutFor(id), roles: roles(), positions: positions(), members: members(), unread: unreadFor(id), muted: mutedBy(id), maxUpload })
+    res.json({ server: serverProfile(), user: { id, name, admin, twoStep, email, google: !!google }, ...layoutFor(id), roles: roles(), positions: positions(), members: members(), unread: unreadFor(id), muted: mutedBy(id), requests: requestsOf(id), tasks: tasksOf(id), maxUpload })
   })
 
   api.patch('/me', json, (req, res) => {

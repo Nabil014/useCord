@@ -2,13 +2,13 @@
 // The data comes from the server; `actions.ts` changes the rest. Components read only what they need.
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
-import type { Category, Channel, Me, Member, Position, Presence, Role, ServerProfile, Theme, Unread } from '../../shared/schema.ts'
+import type { Category, Channel, HelpRequest, Me, Member, Position, Presence, Role, ServerProfile, Task, Theme, Unread } from '../../shared/schema.ts'
 import type { Live } from '../lib/events.ts'
 import { channelIn, MESSAGES } from '../lib/address.ts'
 import { narrow } from '../lib/screen.ts'
 
-/** What the page is about: the team's channels and rooms, or your private messages. */
-export type View = 'team' | 'direct'
+/** What the page is about: your day, the team's channels and rooms, or your private messages. */
+export type View = 'day' | 'team' | 'direct'
 
 /** The dialog that is open. */
 export type Editing =
@@ -25,6 +25,8 @@ export type Editing =
   | { kind: 'add-people'; id: string }
   | { kind: 'account' }
   | { kind: 'log' }
+  | { kind: 'ask'; to?: string }
+  | { kind: 'task'; task?: Task }
   | { kind: 'member'; member: Member }
 
 export interface AppState {
@@ -39,6 +41,9 @@ export interface AppState {
   unread: Record<string, Unread>
   /** Channels you silenced. */
   muted: string[]
+  /** What you asked others for, and they you. */
+  requests: HelpRequest[]
+  tasks: Task[]
   presence: Omit<Presence, 't'>
   /** When each room got its first person, on this computer's clock. */
   since: Record<string, number>
@@ -82,8 +87,8 @@ const linked = (channels: Channel[]) => {
 }
 
 /** What the server tells when you enter, and again when the connection comes back. */
-const teamData = ({ server, channels, categories, roles, positions, members, unread, muted }: Me) =>
-  ({ server, channels, categories, roles, positions, members, unread, muted })
+const teamData = ({ server, channels, categories, roles, positions, members, unread, muted, requests, tasks }: Me) =>
+  ({ server, channels, categories, roles, positions, members, unread, muted, requests, tasks })
 
 const fresh = (me: Me): AppState => {
   const first = linked(me.channels)
@@ -96,7 +101,7 @@ const fresh = (me: Me): AppState => {
   presence: { online: [], voice: {}, muted: [], deaf: [], cameras: [], topics: {}, ages: {}, transcribing: {} },
   since: {},
   connected: false,
-  view: first?.direct || (!first && location.pathname === MESSAGES) ? 'direct' : 'team',
+  view: first?.direct || (!first && location.pathname === MESSAGES) ? 'direct' : first ? 'team' : 'day',
   current: first?.id ?? me.channels.find((c) => c.type === 'text' && !c.direct)?.id,
   focus: null,
   roomChat: first?.id ?? null,

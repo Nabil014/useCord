@@ -12,7 +12,7 @@ import { connect } from 'node:tls'
 import { promisify } from 'node:util'
 import { randomBytes } from 'node:crypto'
 import { chromium, type Page } from 'playwright-core'
-import { playing, step } from './support/browser.ts'
+import { playing, step, toGeneral } from './support/browser.ts'
 
 const run = promisify(execFile)
 const alerts: string[] = []
@@ -90,7 +90,7 @@ try {
     await page.getByLabel('Correo electrónico').fill(crypto.randomUUID() + '@example.com')
     await page.getByLabel('Contraseña', { exact: true }).fill('contraseña-de-prueba')
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
-    await page.getByLabel('Mensaje', { exact: true }).waitFor()
+    await toGeneral(page)
     return page
   }
   const invite = (await compose('logs', 'app')).match(/invitación: ([\w-]+)/)![1]!

@@ -1,9 +1,11 @@
 // What each event from the server changes in the shared state.
 import type { ServerEvent } from '../../shared/schema.ts'
+import { toast } from 'sonner'
+import { newsOf } from '../features/day/index.ts'
 import { isSubscribed, notify } from '../features/push/index.ts'
 import { summarize, summaryChanged, support } from '../features/transcription/index.ts'
 import { play } from '../lib/sounds.ts'
-import { goTo, setNotice, updateChannels } from '../store/actions.ts'
+import { dropTask, goTo, putRequest, putTask, setNotice, showDay, updateChannels } from '../store/actions.ts'
 import { isQuiet, readingOf } from '../store/selectors.ts'
 import { get, set } from '../store/store.ts'
 
@@ -22,6 +24,19 @@ function unseen({ message }: Arrived<'message'>) {
   if (document.hidden && isSubscribed()) return // Out of sight, the server sends it to this browser.
   const title = from?.group ? `${author} en ${from.name}` : from?.direct ? author : `${author} en #${from?.name ?? ''}`
   notify(me, title, (text || files[0]?.name || '').slice(0, 140), channelId, channelId, () => goTo(channelId))
+}
+
+/** Something asked of you, or an answer: it stays in your day, and is told when it is your turn. */
+function requestChanged({ request, due }: Arrived<'request'>) {
+  const s = get(), me = s.account.id, before = s.requests.find((r) => r.id === request.id)
+  putRequest(request)
+  const news = due ? `Han pasado los 15 minutos de ${request.from === me ? request.toName : request.fromName}` : before?.updated === request.updated ? '' : newsOf(request, me)
+  if (!news || isQuiet(s)) return
+  play('message')
+  if (document.hidden && isSubscribed()) return
+  if (document.hidden) return void notify(me, news, request.text.slice(0, 140), request.id, null, showDay)
+  // In your day it is already on screen.
+  if (s.view !== 'day') toast(news, { id: request.id, description: request.text.slice(0, 140), action: { label: 'Ver', onClick: showDay } })
 }
 
 /** You ended a transcript and it is ready: your browser sums it up if it can right away. Otherwise the card offers to. */
@@ -45,6 +60,9 @@ export function receive(e: ServerEvent) {
     case 'channel-muted': return set((s) => ({ muted: [...s.muted.filter((id) => id !== e.channelId), ...(e.muted ? [e.channelId] : [])] }))
     case 'muted': if (e.channelId === callId) setNotice('Un administrador te ha silenciado.'); return
     case 'move': if (e.from === callId) set({ callId: e.channelId, current: e.channelId, notice: 'Un administrador te ha movido de sala.' }); return
+    case 'request': return requestChanged(e)
+    case 'task': return putTask(e.task)
+    case 'task-deleted': return dropTask(e.id)
     case 'summary': return summaryChanged(e.file)
     case 'transcript-done': return transcriptDone(e)
   }

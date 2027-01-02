@@ -1,6 +1,7 @@
 // What follows from the shared state. Each one returns something that is already in it, or a plain value.
 import { useMemo } from 'react'
-import { channelPath, MESSAGES } from '../lib/address.ts'
+import { channelPath, DAY, MESSAGES } from '../lib/address.ts'
+import { turnOf } from '../../shared/schema.ts'
 import { leads } from '../lib/teams.ts'
 import { useApp, usePick, type AppState } from './store.ts'
 
@@ -10,13 +11,16 @@ export const selfOf = (s: AppState) => s.members.find((m) => m.id === s.account.
 export const isQuiet = (s: AppState) => selfOf(s).availability === 'dnd'
 export const themeNow = (s: AppState) => s.trial ?? s.server.theme ?? 'oficina'
 
-/** The channel on screen. Among the private messages there may be none yet. */
+/** The channel on screen. In your day there is none, and among the private messages there may be none yet. */
 export const channelOf = (s: AppState) => {
+  if (s.view === 'day') return undefined
   const current = s.channels.find((c) => c.id === s.current)
   if (s.view === 'direct') return current?.direct ? current : undefined
   return current ?? s.channels.find((c) => c.type === 'text' && !c.direct)
 }
-export const addressOf = (s: AppState) => { const c = channelOf(s); return c ? channelPath(c.id) : s.view === 'direct' ? MESSAGES : '/' }
+export const addressOf = (s: AppState) => { const c = channelOf(s); return c ? channelPath(c.id) : s.view === 'direct' ? MESSAGES : DAY }
+/** How many requests wait for you to do something. */
+export const waitingOf = (s: AppState) => s.requests.filter((r) => turnOf(r) === s.account.id).length
 export const isBoardOpen = (s: AppState) => { const c = channelOf(s); return !!c && s.drawing === c.id }
 /** The chat of a voice room is open. */
 export const isRoomChatOpen = (s: AppState) => { const c = channelOf(s); return c?.type === 'voice' && s.roomChat === c.id && !isBoardOpen(s) }

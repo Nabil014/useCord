@@ -4,14 +4,17 @@ import { useLocation } from 'wouter'
 import { clearNotices, notify } from '../features/push/index.ts'
 import { narrow } from '../lib/screen.ts'
 import { goTo, visit } from '../store/actions.ts'
-import { addressOf, isQuiet, readingOf, ringingOf } from '../store/selectors.ts'
+import { addressOf, isQuiet, readingOf, ringingOf, waitingOf } from '../store/selectors.ts'
 import { get, set, useApp } from '../store/store.ts'
 
 /** Clicking a notice opens its chat in the tab that is already open. */
 function useNoticeClicks() {
   useEffect(() => {
     history.replaceState(null, '', location.pathname + location.hash) // Reloading must not open the notice's chat again.
-    const clicked = ({ data }: MessageEvent) => { if (data?.t === 'open' && get().channels.some((c) => c.id === data.channel)) goTo(data.channel) }
+    const clicked = ({ data }: MessageEvent) => {
+      if (data?.t === 'open' && data.path) visit(data.path)
+      else if (data?.t === 'open' && get().channels.some((c) => c.id === data.channel)) goTo(data.channel)
+    }
     navigator.serviceWorker?.addEventListener('message', clicked)
     return () => navigator.serviceWorker?.removeEventListener('message', clicked)
   }, [])
@@ -43,10 +46,10 @@ function useAddress() {
   useEffect(() => { if (location.pathname !== addressOf(get())) visit(location.pathname) }, [address])
 }
 
-/** Mentions and private messages also show on the browser tab. */
+/** Mentions, private messages and requests also show on the browser tab. */
 function useTitle() {
   const name = useApp((s) => s.server.name)
-  const waiting = useApp((s) => s.channels.reduce((n, c) => n + ((c.direct ? s.unread[c.id]?.count : s.unread[c.id]?.mentions) ?? 0), 0))
+  const waiting = useApp((s) => s.channels.reduce((n, c) => n + ((c.direct ? s.unread[c.id]?.count : s.unread[c.id]?.mentions) ?? 0), 0) + waitingOf(s))
   useEffect(() => { document.title = waiting ? `(${waiting}) ${name}` : name }, [waiting, name])
 }
 

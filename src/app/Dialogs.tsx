@@ -2,13 +2,14 @@
 import { AccountDialog } from '../features/account/index.ts'
 import { LogDialog, MemberDialog, TeamMemberDialog, TeamsDialog } from '../features/admin/index.ts'
 import { CategoryDialog, ChannelDialog, moveChannel, TopicDialog } from '../features/channels/index.ts'
+import { AskDialog, TaskDialog } from '../features/day/index.ts'
 import { AddPeopleDialog, GroupDialog, NewGroupDialog } from '../features/groups/index.ts'
 import { MemberCard, ProfileDialog, ProfileEditor } from '../features/profile/index.ts'
 import type { Push } from '../features/push/index.ts'
 import { ServerDialog } from '../features/server/index.ts'
 import { api } from '../lib/api.ts'
 import { teamsOf } from '../lib/teams.ts'
-import { closeDialog, edit, messageTo, open, openGroup, startCall } from '../store/actions.ts'
+import { closeDialog, edit, messageTo, open, openGroup, putRequest, startCall } from '../store/actions.ts'
 import { themeNow, useLed, useOnline, useSelf } from '../store/selectors.ts'
 import { get, set, useApp, usePick, type Editing } from '../store/store.ts'
 
@@ -61,6 +62,8 @@ export function Dialogs({ push, onSignedOut }: { push: Push; onSignedOut: () => 
     case 'account': return <AccountDialog me={self} push={push} account={account} onStyle={() => edit({ kind: 'style' })} onSignOut={() => api('/logout', { method: 'POST' }).finally(onSignedOut)} onClose={close} />
     case 'style': return <ProfileEditor me={self} teams={teamsOf(self, roles, positions)} onClose={close} />
     case 'log': return <LogDialog onClose={close} />
+    case 'ask': return <AskDialog people={members.filter((m) => m.id !== self.id)} to={editing.to} onSent={putRequest} onClose={close} />
+    case 'task': return <TaskDialog task={editing.task} onClose={close} />
     case 'new-group': return <NewGroupDialog people={members.filter((m) => m.id !== self.id)} onMade={openGroup} onClose={close} />
     case 'group': case 'add-people': return <GroupEditing id={editing.id} adding={editing.kind === 'add-people'} />
     case 'teams': return <TeamsDialog roles={roles} positions={positions} onClose={close} />

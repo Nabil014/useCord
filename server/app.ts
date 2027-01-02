@@ -25,7 +25,9 @@ import { messageRoutes } from './modules/messages/routes.ts'
 import { pushRoutes } from './modules/push/routes.ts'
 import { adminRoutes } from './modules/server/admin.ts'
 import { serverRoutes } from './modules/server/routes.ts'
+import { requestRoutes, startReminders } from './modules/requests/routes.ts'
 import { soundboardRoutes } from './modules/soundboard/routes.ts'
+import { taskRoutes } from './modules/tasks/routes.ts'
 import { positionRoutes } from './modules/teams/positions.ts'
 import { teamRoutes } from './modules/teams/routes.ts'
 import { moderationRoutes } from './modules/voice/moderation.ts'
@@ -63,7 +65,7 @@ export async function createApp(options: Options) {
   for (const routes of [
     accountRoutes, appearanceRoutes, twoFactorRoutes, pushRoutes, serverRoutes, adminRoutes, memberRoutes, teamRoutes, positionRoutes,
     channelRoutes, categoryRoutes, personalRoutes, messageRoutes, conversationRoutes, fileRoutes,
-    boardRoutes, soundboardRoutes, voiceRoutes, moderationRoutes,
+    requestRoutes, taskRoutes, boardRoutes, soundboardRoutes, voiceRoutes, moderationRoutes,
   ]) routes(api, ctx)
   transcripts.routes(api, json, (userId, id) => room(userId, id).id)
   api.use((_req, _res, next) => next(new HttpError(404, 'No existe.')))
@@ -86,10 +88,12 @@ export async function createApp(options: Options) {
   server.requestTimeout = 0 // Large uploads on slow connections.
   const stopListening = listen(server, ctx)
   const stopSweep = startSweep(ctx)
+  const stopReminders = startReminders(ctx)
 
   const close = async () => {
     stopListening()
     stopSweep()
+    stopReminders()
     transcripts.close()
     for (const ws of clients()) ws.terminate()
     server.closeAllConnections()

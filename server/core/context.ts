@@ -10,6 +10,7 @@ import { createChannels } from '../modules/channels/store.ts'
 import { createFiles } from '../modules/files/store.ts'
 import { createAnnouncer } from '../modules/messages/announce.ts'
 import { createMessages } from '../modules/messages/store.ts'
+import { createWork } from '../modules/requests/store.ts'
 import { createTranscripts } from '../modules/transcription/transcripts.ts'
 import { createAccess } from './access.ts'
 import { hashPassword } from './crypto.ts'
@@ -17,6 +18,7 @@ import { openDb } from './db.ts'
 import { createDirectory } from './directory.ts'
 import { need, parse } from './http.ts'
 import type { Options } from './options.ts'
+import { createNotifier } from './notify.ts'
 import { createPush } from './push.ts'
 import { createRealtime } from './realtime.ts'
 import { createRooms } from './rooms.ts'
@@ -69,6 +71,7 @@ export async function createContext(options: Options) {
     options, maxUpload, filesDir, avatarDir, transcriptionDir, livekit, rooms, dummyHash, push, db,
     one: db.one, all: db.all, run: db.run, together: db.together,
     ...access, ...directory, ...realtime, ...calls, ...sessions, ...messages, ...announcer, ...files, ...channels,
+    ...createNotifier(db, realtime, push), ...createWork(db),
     ...createGoogle(options), ...createSecondStep(db, realtime), transcripts,
   }
 }

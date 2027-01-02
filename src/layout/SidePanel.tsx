@@ -9,6 +9,7 @@ import { channelOf, themeNow, useLed, useSelf } from '../store/selectors.ts'
 import { set, useApp, usePick } from '../store/store.ts'
 import { cn } from '../ui/cn.ts'
 import { Icon } from '../ui/Icon.tsx'
+import { DayLink } from './DayLink.tsx'
 import { MessagesLink } from './MessagesLink.tsx'
 import { TeamMenu } from './TeamMenu.tsx'
 import { UserBar } from './UserBar.tsx'
@@ -31,6 +32,7 @@ export function SidePanel({ writing, push }: { writing: Record<string, string>; 
         className="mx-3 mb-2 flex min-h-9 shrink-0 items-center gap-2.5 rounded-md bg-raised px-3 text-left text-dim transition-colors hover:bg-high hover:text-ink pointer-coarse:min-h-11">
         <Icon name="search" size={16} />Buscar
       </button>
+      <DayLink />
       <MessagesLink writing={writing} />
       <div className="mt-2 min-h-0 flex-1 overflow-y-auto border-t border-line px-2 pb-3 [scrollbar-color:var(--high)_transparent] [scrollbar-width:thin]">
         <ChannelList categories={categories} channels={channels.filter((c) => !c.direct)} admin={!!self.admin} leader={!!led.length} current={current} callId={callId}

@@ -145,6 +145,20 @@ export const migrations: string[] = [
      user_id TEXT NOT NULL REFERENCES users(id), body TEXT NOT NULL, created INTEGER NOT NULL);`,
   // Version 2 brings its own look. Whoever had chosen another theme keeps it; the old default can be chosen again.
   `UPDATE server_profile SET theme = 'oficina' WHERE theme = 'classic';`,
+  // What people ask each other for, and what each one has to do. `due` is a day, as text.
+  `CREATE TABLE requests (
+     id TEXT PRIMARY KEY, kind TEXT NOT NULL, from_id TEXT NOT NULL REFERENCES users(id), to_id TEXT NOT NULL REFERENCES users(id),
+     text TEXT NOT NULL, link TEXT, status TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, later INTEGER);
+   CREATE INDEX requests_from ON requests(from_id, status);
+   CREATE INDEX requests_to ON requests(to_id, status);
+   CREATE TABLE request_replies (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, request_id TEXT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+     user_id TEXT NOT NULL REFERENCES users(id), text TEXT NOT NULL, created INTEGER NOT NULL);
+   CREATE INDEX request_replies_of ON request_replies(request_id);
+   CREATE TABLE tasks (
+     id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), created_by TEXT NOT NULL REFERENCES users(id),
+     text TEXT NOT NULL, due TEXT, created INTEGER NOT NULL, done INTEGER);
+   CREATE INDEX tasks_of ON tasks(user_id, done);`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

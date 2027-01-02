@@ -86,7 +86,7 @@ Navegador ──HTTP /api──► Node + Express ──► SQLite (data/usecord
 | `src/ui/` | Piezas que se repiten: botón, campo, menú, diálogo, avatar, iconos |
 | `src/lib/` | Utilidades sin pantalla: peticiones, fechas, sonidos |
 | `src/styles/` | La configuración de Tailwind, los colores de cada tema y el CSS que Tailwind no cubre |
-| `public/sw.js`, `server/core/push.ts` | Avisos, también con la app cerrada |
+| `public/sw.js`, `server/core/push.ts`, `server/core/notify.ts` | Avisos, también con la app cerrada |
 | `server/modules/auth/totp.ts` | Códigos de verificación |
 | `server/modules/auth/google-token.ts` | Validación de la identidad de Google con `node:crypto` |
 | `test/` | Pruebas del servidor, de navegador y de carga (ver [Pruebas](#pruebas)) |
@@ -104,7 +104,7 @@ Cada carpeta de `src/` solo usa las que están antes en esta lista: `lib`, `ui`,
 
 **Estilos.** Lo nuevo se escribe con Tailwind en el propio componente, con los colores del tema (`bg-surface`, `text-dim`, `border-line`…) que define `src/styles/tailwind.css`. El CSS propio queda para lo que Tailwind no dice bien: los temas, el reparto de la llamada, los perfiles y algunas animaciones. Está en una capa de menos prioridad (`own`): cualquier clase de Tailwind le gana, salvo en `call.css` y `board.css`, que van sin capa. Para botones, campos, ventanas y textos usa las piezas de `src/ui/` (`Button`, `Field`, `Dialog`, `Text`…); un `button` o un `input` sueltos no traen estilo. Los iconos son de Lucide (`src/ui/Icon.tsx`) y los menús, de Base UI.
 
-**Direcciones.** Cada conversación tiene la suya (`/c/<id>`, y `/mensajes` para los mensajes privados), así que funcionan «atrás», «adelante» y recargar. Las lleva `useAddress`, en `src/app/effects.ts`.
+**Direcciones.** `/` es «Mi día», lo que se ve al entrar. Cada conversación tiene la suya (`/c/<id>`, y `/mensajes` para los mensajes privados), así que funcionan «atrás», «adelante» y recargar. Las lleva `useAddress`, en `src/app/effects.ts`.
 
 Variables del servidor: `PORT`, `HOST` (por defecto `127.0.0.1`), `DATA_DIR`, `MAX_UPLOAD_MB`, `PUBLIC_HTTPS=1` (cookie segura detrás de un proxy), `PUSH_CONTACT` (dirección `https:` o `mailto:` para los servicios de avisos; en producción y con Tailscale se pone sola) y las `LIVEKIT_*` que genera `npm run setup`.
 
@@ -282,6 +282,17 @@ La lista de canales muestra quién tiene el micrófono o el sonido apagado, tamb
 
 Junto a cada sala de voz ocupada, la lista de canales muestra cuánto lleva con gente. Empieza al entrar la primera persona y se borra cuando sale la última. Vive en memoria: se reinicia con el servidor, o si la única persona que hay pierde la conexión o recarga.
 
+## Mi día
+
+Lo primero que se ve al entrar: quién te espera, lo que pediste y tus pendientes. El número del menú cuenta los pedidos en los que te toca hacer algo.
+
+- **Pedir ayuda:** está en el menú y en «Mi día». Puede ser una revisión, una duda o un bloqueo, para una persona y con un enlace si hace falta. El turno pasa de una a otra: responder, pedir cambios o aprobar se lo da a quien pidió, y volver a escribir se lo devuelve. Cualquiera de las dos puede darlo por resuelto.
+- **En 15 min:** lo deja para luego. Cuando pasan, avisa otra vez; lo revisa el servidor cada 10 segundos, así que funciona con la página cerrada.
+- **Pendientes:** cada persona ve los suyos. Quien le apunta uno a otra puede cambiarlo o borrarlo. Los terminados se ven tachados hasta el día siguiente.
+- **Quién lo ve:** un pedido, solo sus dos personas; un pendiente, su dueño y quien lo apuntó. Los administradores tampoco. Lo comprueba `test/api/requests.test.ts`.
+
+El código está en `src/features/day/`, `server/modules/requests/` y `server/modules/tasks/`. «No molestar» también calla estos avisos.
+
 ## Estados
 
 Cada persona elige en «Mi perfil» (al pulsar su nombre, abajo) si está disponible, ausente, ocupada o en «No molestar», y escribe un mensaje en el globo que sale de su foto (Intro lo guarda). También se puede en «Mi cuenta», donde además se cambia el nombre. «No molestar» calla los avisos de menciones, mensajes privados y llamadas; los contadores siguen.
@@ -290,7 +301,7 @@ Quien está dentro de una sala de voz puede ponerle un estado (`PUT /api/voice/:
 
 ## Avisos
 
-Las menciones y los mensajes privados avisan también con useCord cerrado, mediante Web Push. Cada persona lo activa en cada dispositivo, con «Activar avisos» en la barra lateral o en «Mi cuenta» → «Avisos», donde además puede ocultar el texto del mensaje, enviarse una prueba o desactivarlos. Por defecto el texto se ve, también en la pantalla bloqueada. Las llamadas solo avisan con la página abierta.
+Las menciones, los mensajes privados y los pedidos avisan también con useCord cerrado, mediante Web Push. Cada persona lo activa en cada dispositivo, con «Activar avisos» en la barra lateral o en «Mi cuenta» → «Avisos», donde además puede ocultar el texto del mensaje, enviarse una prueba o desactivarlos. Por defecto el texto se ve, también en la pantalla bloqueada. Las llamadas solo avisan con la página abierta.
 
 - **Quién avisa:** si la página está a la vista, ella misma; si está oculta o cerrada, el servidor. Se decide por dispositivo: tener el portátil abierto no calla el teléfono.
 - **Dónde llegan:** Android; iPhone y iPad desde iOS 16.4, solo si se añade a la pantalla de inicio (hay que volver a iniciar sesión ahí); y en un ordenador, mientras el navegador siga en segundo plano. Hace falta HTTPS, salvo en `localhost`.

@@ -207,7 +207,8 @@ Cada integración se conecta y desconecta en «Integraciones». La app funciona 
 | Comunicados con «Enterado» y llamar a todos | Por construir |
 | Resumen, tablero, ficha, pendientes y «Qué me perdí» | Por construir. Hay un primer resumen en la rama del issue #60 |
 | Notas, decisiones, plantillas, temporizador y emojis flotantes | Por construir |
-| Mi día, pedidos, reporte del día y vista de equipo | Por construir |
+| Mi día, pedidos y pendientes | Ya existen |
+| Reporte del día, concentración y vista de equipo | Por construir |
 | Agenda e integraciones | Por construir |
 | Registro abierto con varias empresas | Por construir; hoy cada instalación sirve a una sola |
 

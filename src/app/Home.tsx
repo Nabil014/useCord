@@ -8,6 +8,7 @@ import { useTheme } from '../features/server/index.ts'
 import { PeoplePanel } from '../layout/PeoplePanel.tsx'
 import { DirectList } from '../layout/DirectList.tsx'
 import { SidePanel } from '../layout/SidePanel.tsx'
+import { Toasts } from '../ui/Toasts.tsx'
 import { assignPeople, ShowProfile } from '../lib/people.ts'
 import { edit, jumpTo, startCall } from '../store/actions.ts'
 import { channelOf, isQuiet, readingOf, ringingOf, themeNow } from '../store/selectors.ts'
@@ -46,12 +47,14 @@ export function Home({ onSignedOut }: { onSignedOut: () => void }) {
         <div className="on-page relative flex min-h-0 min-w-0 overflow-hidden bg-surface md:my-2 md:mr-2 md:rounded-xl">
           {view === 'direct' && <DirectList writing={writing} />}
           <Content typists={typists} />
-          {people[kind] && <PeoplePanel />}
+          {view !== 'day' && people[kind] && <PeoplePanel />}
         </div>
         {ringing && <IncomingCall silent={quiet} from={ringing} onAnswer={() => startCall(ringing)} onIgnore={() => set((s) => ({ ignored: [...s.ignored, ringing.id] }))} />}
         {searching && <Search channels={channels} onClose={() => set({ searching: false })} onPick={(m) => jumpTo(m.channelId, m.id)} />}
         <Dialogs push={push} onSignedOut={onSignedOut} />
       </div>
+      {/* Outside the grid: inside, it would take a row of it. */}
+      <Toasts />
     </ShowProfile>
   )
 }

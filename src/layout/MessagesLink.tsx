@@ -7,8 +7,7 @@ import { Avatar } from '../ui/Avatar.tsx'
 import { Badge } from '../ui/Badge.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { TypingDots } from '../ui/TypingDots.tsx'
-
-const row = 'flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 text-left font-medium text-dim transition-colors hover:bg-raised hover:text-ink pointer-coarse:min-h-11'
+import { row } from './row.ts'
 
 export function MessagesLink({ writing }: { writing: Record<string, string> }) {
   const { view, channels, unread } = usePick('view', 'channels', 'unread')
