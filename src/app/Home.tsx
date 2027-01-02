@@ -6,6 +6,7 @@ import { usePush } from '../features/push/index.ts'
 import { Search } from '../features/search/index.ts'
 import { useTheme } from '../features/server/index.ts'
 import { PeoplePanel } from '../layout/PeoplePanel.tsx'
+import { DirectList } from '../layout/DirectList.tsx'
 import { SidePanel } from '../layout/SidePanel.tsx'
 import { assignPeople, ShowProfile } from '../lib/people.ts'
 import { edit, jumpTo, startCall } from '../store/actions.ts'
@@ -19,7 +20,7 @@ import { useAppEffects } from './effects.ts'
 const showProfile = (id: string) => edit(id === get().account.id ? { kind: 'profile' } : { kind: 'person', id })
 
 export function Home({ onSignedOut }: { onSignedOut: () => void }) {
-  const { account, members, channels, menu, people, searching } = usePick('account', 'members', 'channels', 'menu', 'people', 'searching')
+  const { account, members, channels, people, searching, view } = usePick('account', 'members', 'channels', 'people', 'searching', 'view')
   // Before anything is drawn. Everything below is drawn again with it when a photo or a name changes.
   useMemo(() => assignPeople(members), [members])
   useTheme(useApp(themeNow))
@@ -39,11 +40,14 @@ export function Home({ onSignedOut }: { onSignedOut: () => void }) {
 
   return (
     <ShowProfile value={showProfile}>
-      <div className={'home' + (menu ? ' menu-open' : '') + (people[kind] ? ' people-open' : '')}>
+      <div className="on-shell grid h-dvh bg-side md:grid-cols-[272px_minmax(0,1fr)]">
         <a className="skip" href="#content" onClick={(e) => { e.preventDefault(); document.getElementById('content')!.focus() }}>Saltar al contenido</a>
         <SidePanel writing={writing} push={push} />
-        <Content typists={typists} />
-        {people[kind] && <PeoplePanel />}
+        <div className="on-page relative flex min-h-0 min-w-0 overflow-hidden bg-surface md:my-2 md:mr-2 md:rounded-xl">
+          {view === 'direct' && <DirectList writing={writing} />}
+          <Content typists={typists} />
+          {people[kind] && <PeoplePanel />}
+        </div>
         {ringing && <IncomingCall silent={quiet} from={ringing} onAnswer={() => startCall(ringing)} onIgnore={() => set((s) => ({ ignored: [...s.ignored, ringing.id] }))} />}
         {searching && <Search channels={channels} onClose={() => set({ searching: false })} onPick={(m) => jumpTo(m.channelId, m.id)} />}
         <Dialogs push={push} onSignedOut={onSignedOut} />

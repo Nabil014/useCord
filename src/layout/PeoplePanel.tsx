@@ -21,7 +21,7 @@ export function PeoplePanel() {
   const channel = useApp(channelOf), self = useSelf(), led = useLed(), online = useOnline()
   const group = channel?.group, admin = !group && !!self.admin
   return (
-    <aside aria-label="Miembros">
+    <aside aria-label="Miembros" className="w-66 shrink-0 overflow-y-auto border-l border-line bg-surface px-2 py-2.5 [scrollbar-color:var(--high)_transparent] [scrollbar-width:thin] max-xl:absolute max-xl:top-15 max-xl:right-0 max-xl:bottom-0 max-xl:z-10 max-xl:shadow-pop max-md:w-full max-md:border-0">
       {group && <div className="manage">
         <button onClick={() => edit({ kind: 'add-people', id: channel.id })}>Añadir</button>
         <button onClick={() => edit({ kind: 'group', id: channel.id })}>Editar</button>

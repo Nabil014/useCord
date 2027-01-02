@@ -1,7 +1,7 @@
 // In a call: devices, each person's controls, moderation and private calls.
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { api, hang, heard, open } from '../support/actions.ts'
+import { api, hang, heard, messages, open } from '../support/actions.ts'
 import { inRoom, scenario, shots, step } from '../support/browser.ts'
 
 await scenario(async (t) => {
@@ -42,18 +42,14 @@ await scenario(async (t) => {
   await beto.getByRole('main').getByRole('button', { name: 'Dejar de ensordecer' }).click()
   await deafened.waitFor({ state: 'detached' })
   await off.waitFor({ state: 'detached' })
-  // The server's icon carries a speaker only while you are in one of its rooms.
-  const speaker = ana.getByRole('button', { name: 'useCord', exact: true }).locator('.in-voice')
-  assert.equal(await speaker.count(), 0)
   // Only who is inside writes the room's status; everyone who sees the room reads it.
   assert.equal(await ana.getByRole('button', { name: 'Poner estado' }).count(), 0)
   await beto.getByRole('button', { name: 'Poner estado' }).click()
   await beto.getByRole('dialog').getByLabel('¿Qué está pasando en la sala?').fill('Revisando el diseño')
   await beto.getByRole('button', { name: 'Guardar' }).click()
-  await ana.locator('p.topic', { hasText: 'Revisando el diseño' }).waitFor()
+  await ana.locator('nav p', { hasText: 'Revisando el diseño' }).waitFor()
   await t.join(ana)
   await inRoom(ana, 2)
-  await speaker.waitFor()
   if (shots) await ana.screenshot({ path: join(shots, 'parlante.png') })
   step('quien está fuera ve quién está silenciado o ensordecido')
 
@@ -153,7 +149,7 @@ await scenario(async (t) => {
   await hang(ana)
   step('silenciar, mover y sacar')
 
-  await ana.getByRole('button', { name: 'Mensajes privados' }).click()
+  await messages(ana)
   await ana.getByRole('region', { name: 'Mensajes privados' }).getByRole('button', { name: /Beto/ }).click()
   assert.equal(await entryDeaf.getAttribute('aria-pressed'), 'true')
   await entryDeaf.click()

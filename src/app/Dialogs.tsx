@@ -51,7 +51,7 @@ export function Dialogs({ push, onSignedOut }: { push: Push; onSignedOut: () => 
     usePick('editing', 'server', 'categories', 'roles', 'positions', 'members', 'presence', 'account')
   const theme = useApp(themeNow), self = useSelf(), led = useLed()
   switch (editing?.kind) {
-    case 'channel': return <ChannelDialog channel={editing.channel} categoryId={editing.categoryId} categories={categories} roles={roles} led={self.admin ? undefined : led}
+    case 'channel': return <ChannelDialog channel={editing.channel} type={editing.type} categoryId={editing.categoryId} categories={categories} roles={roles} led={self.admin ? undefined : led}
       onMove={(id, categoryId) => api('/layout', { method: 'PUT', body: moveChannel(categories, get().channels.filter((c) => !c.direct), id, categoryId) })} onClose={close} />
     case 'server': return <ServerDialog server={server} theme={theme} onTheme={(trial) => set({ trial })} onSaved={(saved) => set({ server: saved })} onClose={() => set({ trial: undefined, editing: null })} />
     case 'category': return <CategoryDialog category={editing.category} onClose={close} />

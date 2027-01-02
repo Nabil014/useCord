@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { THEMES } from '../../shared/schema.ts'
 import { problems } from '../support/a11y.ts'
-import { dress, picture, write } from '../support/actions.ts'
+import { dress, fromTeamMenu, picture, settled, write } from '../support/actions.ts'
 import { scenario, shots, step } from '../support/browser.ts'
 
 await scenario(async (t) => {
@@ -13,10 +13,10 @@ await scenario(async (t) => {
   await t.person('Caro', code)
   step('cuentas por invitación')
 
-  const editServer = ana.getByRole('button', { name: 'Editar servidor' })
-  assert.equal(await beto.getByRole('button', { name: 'Editar servidor' }).count(), 0)
+  const editServer = () => fromTeamMenu(ana, 'Editar servidor')
+  assert.equal(await beto.getByRole('button', { name: 'Opciones del equipo' }).count(), 0)
   const icon = await picture(ana)
-  await editServer.click()
+  await editServer()
   const settings = ana.getByRole('dialog', { name: 'Editar servidor' })
   await settings.getByLabel('Nombre del servidor').fill('Equipo Sur')
   await settings.getByLabel('Foto del servidor').setInputFiles({ name: 'sur.png', mimeType: 'image/png', buffer: icon })
@@ -38,13 +38,13 @@ await scenario(async (t) => {
   await settings.getByText('Guardar').click()
   await settings.waitFor({ state: 'hidden' })
   await beto.getByRole('heading', { name: 'Equipo Sur' }).waitFor()
-  await beto.waitForFunction(() => document.querySelector<HTMLImageElement>('.rail button > img')?.naturalWidth === 256)
-  assert.ok(await beto.locator('.rail button > img').evaluate(img => {
+  await beto.waitForFunction(() => document.querySelector<HTMLImageElement>('[data-slot=server-photo]')?.naturalWidth === 256)
+  assert.ok(await beto.locator('[data-slot=server-photo]').evaluate(img => {
     const ctx = document.createElement('canvas').getContext('2d')!
     ctx.drawImage(img as HTMLImageElement, 0, 0, 1, 1)
     return ctx.getImageData(0, 0, 1, 1).data[2]! > 240
   }))
-  await editServer.click()
+  await editServer()
   await settings.getByText('Ajustar foto').click()
   await crop.waitFor()
   await settings.getByText('Quitar foto').click()
@@ -62,29 +62,28 @@ await scenario(async (t) => {
   await ana.getByRole('button', { name: /general/ }).first().click()
   const themeOf = (page: typeof ana) => page.evaluate(() => document.documentElement.dataset.theme)
   const themes = ana.getByRole('dialog', { name: 'Editar servidor' })
-  await editServer.click()
+  await editServer()
   await themes.getByRole('button', { name: 'Abisal' }).click()
-  assert.deepEqual([await themeOf(ana), await themeOf(beto)], ['abisal', 'classic'])
+  assert.deepEqual([await themeOf(ana), await themeOf(beto)], ['abisal', 'oficina'])
   await themes.getByRole('button', { name: 'Cancelar' }).click()
   await themes.waitFor({ state: 'detached' })
-  assert.equal(await themeOf(ana), 'classic')
+  assert.equal(await themeOf(ana), 'oficina')
   const bad: string[] = []
-  const settled = () => ana.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished)).then(() => {}))
   for (const [id, label] of Object.entries(THEMES)) {
-    await editServer.click()
+    await editServer()
     await themes.getByRole('button', { name: label }).click()
-    await settled()
+    await settled(ana)
     for (const p of await problems(ana)) bad.push(`${label}, diálogo: ${p}`)
     if (shots && id === 'dracula') await ana.screenshot({ path: join(shots, 'tema-elegir.png') })
     await themes.getByRole('button', { name: 'Guardar' }).click()
     await themes.waitFor({ state: 'detached' })
     await beto.waitForFunction((id) => document.documentElement.dataset.theme === id, id)
-    await settled()
+    await settled(ana)
     for (const p of await problems(ana)) bad.push(`${label}: ${p}`)
     if (shots) await ana.screenshot({ path: join(shots, `tema-${id}.png`) })
   }
   assert.deepEqual(bad, [])
-  await editServer.click()
+  await editServer()
   await ana.setViewportSize({ width: 390, height: 844 })
   assert.deepEqual(await problems(ana), [])
   await themes.getByRole('button', { name: 'Solarized' }).scrollIntoViewIfNeeded()
@@ -93,7 +92,7 @@ await scenario(async (t) => {
   await themes.getByRole('button', { name: 'Cancha' }).click() // It stays, so calls and phones are checked with a theme too.
   await themes.getByRole('button', { name: 'Guardar' }).click()
   await themes.waitFor({ state: 'detached' })
-  const banner = ana.locator('.side > .banner')
+  const banner = ana.locator('nav > .banner')
   assert.equal(await banner.locator('img').count(), 0) // Still, until the pointer is over it.
   await banner.hover()
   await banner.locator('img').waitFor()

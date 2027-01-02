@@ -1,9 +1,10 @@
 // What the app does by itself while it is open, without drawing anything.
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { useLocation } from 'wouter'
 import { clearNotices, notify } from '../features/push/index.ts'
 import { narrow } from '../lib/screen.ts'
-import { goTo } from '../store/actions.ts'
-import { channelOf, isQuiet, readingOf, ringingOf } from '../store/selectors.ts'
+import { goTo, visit } from '../store/actions.ts'
+import { addressOf, isQuiet, readingOf, ringingOf } from '../store/selectors.ts'
 import { get, set, useApp } from '../store/store.ts'
 
 /** Clicking a notice opens its chat in the tab that is already open. */
@@ -29,6 +30,17 @@ function useReading() {
     document.addEventListener('visibilitychange', seen)
     return () => document.removeEventListener('visibilitychange', seen)
   }, [reading])
+}
+
+/** The address follows what is on screen, and the screen follows the browser's back and forward. */
+function useAddress() {
+  const path = useApp(addressOf), [address, go] = useLocation(), first = useRef(true)
+  useEffect(() => {
+    if (location.pathname !== path) go(path, { replace: first.current })
+    first.current = false
+  }, [path])
+  // From the browser itself: what the hook says can be from before the effect above.
+  useEffect(() => { if (location.pathname !== addressOf(get())) visit(location.pathname) }, [address])
 }
 
 /** Mentions and private messages also show on the browser tab. */
@@ -64,9 +76,7 @@ function useEscape() {
 
 export function useAppEffects() {
   useNoticeClicks()
-  // The sidebar follows the conversation you open, from wherever you open it.
-  const channel = useApp(channelOf)
-  useEffect(() => set({ view: channel?.direct ? 'direct' : 'team' }), [channel?.id])
+  useAddress()
   useReading()
   useTitle()
   useRinging()

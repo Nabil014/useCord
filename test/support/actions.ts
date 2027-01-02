@@ -11,6 +11,13 @@ export const write = async (page: Page, text: string) => {
   await page.getByLabel('Mensaje', { exact: true }).press('Enter')
 }
 export const open = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).click()
+/** Something from the menu beside the team's name. */
+export const fromTeamMenu = async (p: Page, item: string) => {
+  await p.getByRole('button', { name: 'Opciones del equipo' }).click()
+  await p.getByRole('menuitem', { name: item, exact: true }).click()
+}
+/** Opens your private messages. */
+export const messages = (p: Page) => p.getByRole('navigation', { name: 'Canales' }).getByRole('button', { name: /^Mensajes/ }).click()
 export const hang = (p: Page) => p.getByRole('main').getByRole('button', { name: 'Salir', exact: true }).click()
 
 /** Waits for a sound, and forgets what the person had heard until then. */
@@ -64,6 +71,9 @@ export const dress = async (t: Stage, page: Page, name: string) => {
   await api(t, page, 'PATCH', '/me', { name, status: 'Con un cliente', availability: 'busy' })
 }
 
+/** Waits for what is sliding or fading to stop. */
+export const settled = (page: Page) => page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished)).then(() => {}))
+
 /** A phone. `check` notes what is wrong on each screen in `review`, to see it all at the end. */
 export const phone = async (t: Stage, who: string, options: BrowserContextOptions = {}) => {
   const context = await t.browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, ...options })
@@ -73,6 +83,7 @@ export const phone = async (t: Stage, who: string, options: BrowserContextOption
   page.on('dialog', (d) => d.accept())
   const review: string[] = []
   const check = async (where: string) => {
+    await settled(page)
     for (const p of await problems(page, { touch: true })) review.push(`${where}: ${p}`)
     if (shots) await page.screenshot({ path: join(shots, `movil-${where}.png`) })
   }

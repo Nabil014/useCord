@@ -1,7 +1,7 @@
 // Categories, teams, private channels and temporary rooms.
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { write } from '../support/actions.ts'
+import { fromTeamMenu, write } from '../support/actions.ts'
 import { inRoom, scenario, shots, step } from '../support/browser.ts'
 
 await scenario(async (t) => {
@@ -10,7 +10,7 @@ await scenario(async (t) => {
   const room = await t.roomId(ana)
 
   // Teams and private channels, as an administrator sets them up.
-  await ana.getByRole('button', { name: 'Categoría', exact: true }).click()
+  await fromTeamMenu(ana, 'Crear categoría')
   await ana.getByLabel('Nombre de la categoría').fill('Laburo')
   await ana.getByRole('button', { name: 'Guardar' }).click()
   await ana.getByRole('button', { name: 'Equipos', exact: true }).click()
@@ -44,13 +44,13 @@ await scenario(async (t) => {
   await ana.getByRole('button', { name: 'Añadir rol' }).click()
   await ana.getByLabel('Team Leader gestiona el equipo').check()
   await ana.getByRole('button', { name: 'Cerrar', exact: true }).click()
-  assert.equal(await beto.getByRole('button', { name: 'Canal de equipo' }).count(), 0)
+  assert.equal(await beto.getByRole('button', { name: 'Opciones del equipo' }).count(), 0)
   await ana.getByRole('button', { name: 'Gestionar a Beto' }).click({ force: true })
   await ana.getByRole('dialog').getByLabel('Desarrollo', { exact: true }).check()
   await ana.getByLabel('Rol en Desarrollo').selectOption('Team Leader')
   await ana.getByRole('button', { name: 'Guardar' }).click()
   await ana.locator('.group', { hasText: 'Desarrollo —' }).locator('.member', { hasText: 'Beto' }).locator('em', { hasText: 'Team Leader' }).waitFor()
-  await beto.getByRole('button', { name: 'Canal de equipo' }).click()
+  await fromTeamMenu(beto, 'Crear canal de equipo')
   await beto.getByLabel('Nombre del canal').fill('solo-dev')
   assert.ok(await beto.getByLabel('Canal privado').isDisabled())
   if (shots) await beto.screenshot({ path: join(shots, 'lider-canal.png') })
@@ -71,7 +71,7 @@ await scenario(async (t) => {
   await beto.getByRole('dialog').waitFor({ state: 'detached' })
   // Without the role, the powers go.
   await access(false)
-  await beto.getByRole('button', { name: 'Canal de equipo' }).waitFor({ state: 'detached' })
+  await beto.getByRole('button', { name: 'Opciones del equipo' }).waitFor({ state: 'detached' })
   step('rol de líder de equipo: crea canales y gestiona a su equipo')
 
   await ana.getByRole('button', { name: 'Laburo', exact: true }).click()
@@ -81,8 +81,8 @@ await scenario(async (t) => {
   await ana.getByRole('region', { name: 'Laburo' }).getByRole('button', { name: /general/ }).first().waitFor()
   step('plegar y ordenar arrastrando')
 
-  assert.equal(await beto.getByRole('button', { name: 'Sala temporal' }).count(), 0)
-  await ana.getByRole('button', { name: 'Sala temporal' }).click()
+  assert.equal(await beto.getByRole('button', { name: 'Opciones del equipo' }).count(), 0)
+  await fromTeamMenu(ana, 'Abrir sala temporal')
   await inRoom(ana, 1)
   await beto.getByRole('button', { name: /Sala de Ana/ }).first().waitFor()
   await ana.getByRole('button', { name: 'Salir', exact: true }).last().click()

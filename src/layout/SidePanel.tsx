@@ -1,63 +1,51 @@
-// The left side: the bar with the conversations waiting, the channels or private messages, and you at the bottom.
-import type { Push } from '../features/push/index.ts'
-import { Rail } from './Rail.tsx'
+// The menu: the team, what is yours, its channels and rooms, the call you are in, and you at the bottom.
+// On a phone it is a drawer over the page. It is never unmounted: the call puts its controls in it.
 import { ChannelList } from '../features/channels/index.ts'
+import type { Push } from '../features/push/index.ts'
 import { ServerBanner } from '../features/server/index.ts'
 import { api } from '../lib/api.ts'
-import { attempt, edit, open, openTemporaryRoom, showChat, toggleMute } from '../store/actions.ts'
+import { attempt, edit, open, showChat, toggleMute } from '../store/actions.ts'
 import { channelOf, themeNow, useLed, useSelf } from '../store/selectors.ts'
-import { set, useApp, usePick, type View } from '../store/store.ts'
+import { set, useApp, usePick } from '../store/store.ts'
+import { cn } from '../ui/cn.ts'
 import { Icon } from '../ui/Icon.tsx'
-import { DirectList } from './DirectList.tsx'
+import { MessagesLink } from './MessagesLink.tsx'
+import { TeamMenu } from './TeamMenu.tsx'
 import { UserBar } from './UserBar.tsx'
 
-const setView = (view: View) => set({ view })
 const setPanelSlot = (panelSlot: HTMLElement | null) => set({ panelSlot })
-
-function PanelTop() {
-  const { view, server } = usePick('view', 'server')
-  const admin = !!useSelf().admin, led = useLed()
-  return (
-    <header className="side-top"><h1>{view === 'team' ? server.name : 'Mensajes privados'}</h1>
-      {view === 'direct' && <button className="icon" aria-label="Nuevo grupo" title="Crear un grupo" onClick={() => edit({ kind: 'new-group' })}><Icon name="plus" /></button>}
-      {view === 'team' && <>
-        {admin && <button className="icon" aria-label="Editar servidor" title="Editar servidor" onClick={() => edit({ kind: 'server' })}><Icon name="edit" /></button>}
-        {admin && <button className="icon" aria-label="Categoría" title="Crear categoría" onClick={() => edit({ kind: 'category' })}><Icon name="folder" /></button>}
-        {!admin && !!led.length && <button className="icon" aria-label="Canal de equipo" title="Crear canal de equipo" onClick={() => edit({ kind: 'channel', categoryId: null })}><Icon name="plus" /></button>}
-        {admin && <button className="icon" aria-label="Sala temporal" title="Abrir una sala temporal" onClick={openTemporaryRoom}><Icon name="addVoice" /></button>}
-      </>}
-    </header>
-  )
-}
 
 /** `writing` says who is writing in each chat that isn't on screen. */
 export function SidePanel({ writing, push }: { writing: Record<string, string>; push: Push }) {
-  const { view, server, channels, categories, members, unread, muted, presence, since, callId, talking } =
-    usePick('view', 'server', 'channels', 'categories', 'members', 'unread', 'muted', 'presence', 'since', 'callId', 'talking')
-  const theme = useApp(themeNow), current = useApp(channelOf)?.id, self = useSelf()
-  const shared = channels.filter((c) => !c.direct), direct = channels.filter((c) => c.direct)
-  return (
-    <nav aria-label="Canales">
-      <Rail server={server} view={view} direct={direct} unread={unread} writing={writing} inVoice={shared.some((c) => c.id === callId)} onView={setView} onOpen={open} />
-      <div className="side">
-        {view === 'team' && <ServerBanner theme={theme} />}
-        <PanelTop />
-        <div className="scroll">
-          {view === 'team'
-            ? <ChannelList categories={categories} channels={shared} admin={!!self.admin} current={current} callId={callId}
-              unread={unread} writing={writing} silenced={muted} onMute={toggleMute} inside={(id) => members.filter((m) => presence.voice[m.id] === id)}
-              live={talking} muted={presence.muted} deaf={presence.deaf} cameras={presence.cameras} topics={presence.topics} since={since}
-              onTopic={(channel) => edit({ kind: 'topic', channel })} onOpen={open} onChat={showChat}
-              onLayout={(layout) => attempt(() => api('/layout', { method: 'PUT', body: layout }))}
-              onEdit={(channel) => edit({ kind: 'channel', channel, categoryId: channel.categoryId })}
-              onAdd={(categoryId) => edit({ kind: 'channel', categoryId })}
-              onEditCategory={(category) => edit({ kind: 'category', category })} />
-            : <DirectList conversations={direct} writing={writing} />}
-          {push.state === 'off' && !push.asked && <button className="link" onClick={() => attempt(push.enable)}>Activar avisos</button>}
-        </div>
-        <div ref={setPanelSlot} />
-        <UserBar />
+  const { channels, categories, members, unread, muted, presence, since, callId, talking, menu } =
+    usePick('channels', 'categories', 'members', 'unread', 'muted', 'presence', 'since', 'callId', 'talking', 'menu')
+  const theme = useApp(themeNow), current = useApp(channelOf)?.id, self = useSelf(), led = useLed()
+  return <>
+    {menu && <div className="fixed inset-0 z-20 bg-black/55 md:hidden" onClick={() => set({ menu: false })} />}
+    <nav aria-label="Canales" className={cn('flex min-h-0 flex-col pb-[env(safe-area-inset-bottom)]',
+      'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:w-[min(320px,88vw)] max-md:bg-side max-md:shadow-pop max-md:transition-[translate,visibility] max-md:duration-200 max-md:ease-out motion-reduce:transition-none',
+      !menu && 'max-md:invisible max-md:-translate-x-full')}>
+      <ServerBanner theme={theme} />
+      <TeamMenu />
+      <button data-slot="button" type="button" onClick={() => set({ searching: true, menu: false })}
+        className="mx-3 mb-2 flex min-h-9 shrink-0 items-center gap-2.5 rounded-md bg-raised px-3 text-left text-dim transition-colors hover:bg-high hover:text-ink pointer-coarse:min-h-11">
+        <Icon name="search" size={16} />Buscar
+      </button>
+      <MessagesLink writing={writing} />
+      <div className="mt-2 min-h-0 flex-1 overflow-y-auto border-t border-line px-2 pb-3 [scrollbar-color:var(--high)_transparent] [scrollbar-width:thin]">
+        <ChannelList categories={categories} channels={channels.filter((c) => !c.direct)} admin={!!self.admin} leader={!!led.length} current={current} callId={callId}
+          unread={unread} writing={writing} silenced={muted} onMute={toggleMute} inside={(id) => members.filter((m) => presence.voice[m.id] === id)}
+          live={talking} muted={presence.muted} deaf={presence.deaf} cameras={presence.cameras} topics={presence.topics} since={since}
+          onTopic={(channel) => edit({ kind: 'topic', channel })} onOpen={open} onChat={showChat}
+          onLayout={(layout) => attempt(() => api('/layout', { method: 'PUT', body: layout }))}
+          onEdit={(channel) => edit({ kind: 'channel', channel, categoryId: channel.categoryId })}
+          onAdd={(type, categoryId) => edit({ kind: 'channel', categoryId, type })}
+          onEditCategory={(category) => edit({ kind: 'category', category })} />
+        {push.state === 'off' && !push.asked && <button data-slot="button" type="button" onClick={() => attempt(push.enable)}
+          className="mt-3 flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 text-left font-medium text-dim hover:bg-raised hover:text-ink pointer-coarse:min-h-11"><Icon name="bell" size={18} />Activar avisos</button>}
       </div>
+      <div ref={setPanelSlot} />
+      <UserBar />
     </nav>
-  )
+  </>
 }

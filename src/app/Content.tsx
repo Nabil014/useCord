@@ -8,6 +8,7 @@ import { TopBar } from '../layout/TopBar.tsx'
 import { awaitTranscript, leaveCall, messageTo, open, setNotice, showCall } from '../store/actions.ts'
 import { callOf, channelOf, isBoardOpen, isCalling, isRoomChatOpen, readingOf, useSelf } from '../store/selectors.ts'
 import { get, set, useApp, usePick, type AppState } from '../store/store.ts'
+import { cn } from '../ui/cn.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { subscribe, tell } from './connection.ts'
 
@@ -28,11 +29,13 @@ function CurrentCall({ callId }: { callId: string }) {
 export function Content({ typists }: { typists: Record<string, string[]> }) {
   const { channels, members, maxUpload, focus, preparing, callId, notice } = usePick('channels', 'members', 'maxUpload', 'focus', 'preparing', 'callId', 'notice')
   const channel = useApp(channelOf), boardOpen = useApp(isBoardOpen), chatOpen = useApp(isRoomChatOpen), calling = useApp(isCalling)
-  const reading = useApp(readingOf), self = useSelf()
+  const reading = useApp(readingOf), self = useSelf(), choosing = useApp((s) => s.view === 'direct') && !channel
   return (
-    <main className={(calling && channel?.type === 'voice' ? 'calling' : '') + (chatOpen && calling ? ' with-chat' : '')} id="content" tabIndex={-1}>
-      <TopBar />
+    <main className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden outline-0 max-md:pb-[env(safe-area-inset-bottom)]', choosing && 'max-md:hidden',
+      calling && channel?.type === 'voice' && 'calling bg-stage', chatOpen && calling && 'with-chat xl:grid xl:grid-cols-[minmax(0,1fr)_340px] xl:grid-rows-[auto_auto_minmax(0,1fr)]')} id="content" tabIndex={-1}>
+      {!choosing && <TopBar />}
       {notice && <p className="notice" role="alert">{notice}<button className="icon" aria-label="Cerrar aviso" onClick={() => setNotice('')}><Icon name="close" size={16} /></button></p>}
+      {choosing && <div className="m-auto grid justify-items-center gap-2 p-6 text-center text-dim"><Icon name="chat" size={32} /><p>Elige una conversación para leerla aquí.</p></div>}
       {channel && boardOpen && <Suspense fallback={<p className="empty" role="status">Abriendo la pizarra…</p>}>
         <Board key={'board' + channel.id} channel={channel} members={members} subscribe={subscribe} tell={tell} />
       </Suspense>}

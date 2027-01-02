@@ -5,13 +5,15 @@ import { api } from '../../lib/api.ts'
 import { Dialog } from '../../ui/Dialog.tsx'
 import { Teams } from '../../ui/TeamPicker.tsx'
 
-export function ChannelDialog({ channel, categoryId, categories, roles, led, onMove, onClose }: {
+export function ChannelDialog({ channel, categoryId, categories, roles, led, type: asked = 'text', onMove, onClose }: {
   channel?: Channel | undefined; categoryId: string | null; categories: Category[]; roles: Role[]
   /** For a team leader: their teams. The channel is private, only for those, and can't be deleted. */
   led?: string[] | undefined
+  /** What a new one starts as. */
+  type?: Channel['type'] | undefined
   onMove: (channelId: string, categoryId: string | null) => Promise<unknown>; onClose: () => void
 }) {
-  const [type, setType] = useState(channel?.type ?? 'text')
+  const [type, setType] = useState(channel?.type ?? asked)
   const [isPrivate, setPrivate] = useState(!!led || !!channel?.private)
   return (
     <Dialog title={channel ? `Editar ${channel.name}` : 'Crear canal'} onClose={onClose}

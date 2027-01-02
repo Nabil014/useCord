@@ -19,7 +19,7 @@ await scenario(async (t) => {
   await ana.getByLabel('Mensaje', { exact: true }).press('Enter') // Picks the suggestion.
   assert.equal(await ana.getByLabel('Mensaje', { exact: true }).inputValue(), 'Reunión con @Beto ')
   await ana.getByLabel('Mensaje', { exact: true }).press('Enter')
-  await beto.locator('.badge', { hasText: '@' }).waitFor()
+  await beto.locator('[data-slot=badge]', { hasText: '@' }).waitFor()
   await heard(beto, 'message')
   await beto.waitForFunction(() => document.title.startsWith('(1)'))
   await beto.getByRole('button', { name: /general/ }).first().click()

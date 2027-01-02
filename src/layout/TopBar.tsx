@@ -1,9 +1,11 @@
-// Over the conversation: which one it is, and what you can open beside it.
+// Over the page: what is on screen, and what you can open beside it. In a room it fades out with the controls.
 import { GroupFace } from '../features/groups/index.ts'
-import { startCall, toggleBoard, togglePeople, toggleRoomChat } from '../store/actions.ts'
+import { showMessages, startCall, toggleBoard, togglePeople, toggleRoomChat } from '../store/actions.ts'
 import { channelOf, isBoardOpen, isRoomChatOpen, useOnline } from '../store/selectors.ts'
 import { set, useApp, usePick } from '../store/store.ts'
 import { Avatar } from '../ui/Avatar.tsx'
+import { Badge } from '../ui/Badge.tsx'
+import { Button, IconButton } from '../ui/Button.tsx'
 import { Icon } from '../ui/Icon.tsx'
 
 export function TopBar() {
@@ -11,20 +13,22 @@ export function TopBar() {
   const channel = useApp(channelOf), boardOpen = useApp(isBoardOpen), chatOpen = useApp(isRoomChatOpen), online = useOnline()
   const kind = channel?.type ?? 'text'
   return (
-    <div className="top">
-      <button className="square menu" aria-label="Canales" onClick={() => set({ menu: !menu })} aria-expanded={menu}><Icon name={menu ? 'close' : 'menu'} /></button>
-      {channel?.group ? <GroupFace /> : channel?.direct ? <Avatar id={channel.peer!} name={channel.name} online={online.has(channel.peer!)} />
-        : channel && <Icon name={channel.private ? 'lock' : channel.type === 'text' ? 'hash' : 'voice'} size={22} />}
-      <h2>{channel?.name ?? 'Sin canales'}</h2>
+    <div className="top flex h-15 shrink-0 items-center gap-1.5 border-b border-line pr-3 pl-5 max-md:gap-0 max-md:px-2">
+      {!!channel?.direct && <IconButton icon="left" label="Volver a mensajes" className="md:hidden" onClick={showMessages} />}
+      <IconButton icon="menu" label="Canales" aria-expanded={menu} className="md:hidden" onClick={() => set({ menu: !menu })} />
+      <span className="small-face max-md:ml-1">{channel?.group ? <GroupFace /> : channel?.direct ? <Avatar id={channel.peer!} name={channel.name} online={online.has(channel.peer!)} />
+        : channel && <Icon name={channel.private ? 'lock' : channel.type === 'text' ? 'hash' : 'voice'} className="text-dim" />}</span>
+      <h2 className="ml-1 min-w-0 flex-1 truncate text-lg font-bold">{channel?.name ?? 'Sin canales'}</h2>
       {!connected && <span className="status" role="status">Reconectando…</span>}
-      {channel?.type === 'voice' && <button className="square room-chat" aria-label="Chat de la sala" title="Chat de la sala" aria-pressed={chatOpen}
-        onClick={() => toggleRoomChat(channel, chatOpen)}>
-        <Icon name="chat" />{!!unread[channel.id]?.count && <b className="badge">{unread[channel.id]!.count}</b>}
-      </button>}
-      {channel && <button className="square" aria-label="Pizarra" title="Pizarra" aria-pressed={boardOpen} onClick={() => toggleBoard(channel)}><Icon name="draw" /></button>}
-      {!!channel?.peer && callId !== channel.id && <button className="square" aria-label="Llamar" title="Llamar" onClick={() => startCall(channel)}><Icon name="phone" /></button>}
-      <button className="square" aria-label="Miembros" title="Miembros" aria-expanded={people[kind]} onClick={() => togglePeople(kind)}><Icon name="users" /></button>
-      <button className="find" aria-label="Buscar" title="Buscar mensajes" onClick={() => set({ searching: true })}><span>Buscar</span><Icon name="search" size={16} /></button>
+      {channel?.type === 'voice' && <IconButton icon="chat" label="Chat de la sala" aria-pressed={chatOpen} onClick={() => toggleRoomChat(channel, chatOpen)}>
+        <Badge unread={unread[channel.id]} className="absolute -top-0.5 -right-0.5" />
+      </IconButton>}
+      {channel && <IconButton icon="draw" label="Pizarra" aria-pressed={boardOpen} onClick={() => toggleBoard(channel)} />}
+      <IconButton icon="users" label="Miembros" aria-expanded={people[kind]} onClick={() => togglePeople(kind)} />
+      {!!channel?.peer && callId !== channel.id && <>
+        <Button look="primary" size="sm" className="ml-1 max-md:hidden" onClick={() => startCall(channel)}><Icon name="phone" size={16} />Llamar</Button>
+        <IconButton icon="phone" label="Llamar" className="md:hidden" onClick={() => startCall(channel)} />
+      </>}
     </div>
   )
 }

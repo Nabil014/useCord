@@ -1,6 +1,7 @@
 // What you can do from anywhere in the app. Each one changes the shared state, and asks the server when it has to.
 import type { Channel, Member } from '../../shared/schema.ts'
 import { api, messageOf } from '../lib/api.ts'
+import { channelIn, MESSAGES } from '../lib/address.ts'
 import { narrow } from '../lib/screen.ts'
 import { selfOf } from './selectors.ts'
 import { get, set, type Editing } from './store.ts'
@@ -23,13 +24,25 @@ export function updateChannels(channels: Channel[]) {
 /** One you just made, without waiting for the server to tell everyone. */
 const addChannel = (c: Channel) => updateChannels([...get().channels.filter((x) => x.id !== c.id), c])
 
+/** What changes to put a channel on screen. */
+const at = (c: Channel | undefined) => ({ current: c?.id, view: c?.direct ? 'direct' as const : 'team' as const, menu: false })
+const find = (id: string | null) => get().channels.find((c) => c.id === id)
+
 /** Opens a conversation, or enters a voice room. */
 export const open = (c: Channel) => set({
-  focus: null, drawing: null, current: c.id, menu: false, ...hidePeople(), ...(c.type === 'voice' && { notice: '', callId: c.id }),
+  focus: null, drawing: null, ...at(c), ...hidePeople(), ...(c.type === 'voice' && { notice: '', callId: c.id }),
 })
 /** Reading a room's chat doesn't need being in the call. */
-export const showChat = (c: Channel) => set({ focus: null, current: c.id, roomChat: c.id, drawing: null, menu: false, ...hidePeople() })
-export const goTo = (id: string) => set({ focus: null, current: id, roomChat: id, drawing: null, menu: false })
+export const showChat = (c: Channel) => set({ focus: null, ...at(c), roomChat: c.id, drawing: null, ...hidePeople() })
+export const goTo = (id: string) => set({ focus: null, ...at(find(id)), roomChat: id, drawing: null })
+/** Your private messages, with none open. */
+export const showMessages = () => set({ focus: null, drawing: null, view: 'direct', current: undefined, menu: false, ...hidePeople() })
+/** Back or forward in the browser. A room is shown, not entered. */
+export const visit = (path: string) => {
+  const c = find(channelIn(path) ?? null)
+  if (path === MESSAGES) showMessages()
+  else set({ focus: null, drawing: null, ...at(c), roomChat: null })
+}
 export const jumpTo = (channel: string, message: number) => { goTo(channel); set({ searching: false, focus: { channel, message } }) }
 export const toggleBoard = (c: Channel) => set((s) => ({ drawing: s.drawing === c.id ? null : c.id, ...hidePeople() }))
 export const toggleRoomChat = (c: Channel, isOpen: boolean) => set({ drawing: null, roomChat: isOpen ? null : c.id })
@@ -38,9 +51,9 @@ export const togglePeople = (kind: Channel['type']) => set((s) => ({ menu: false
 export const startCall = (c: Channel) => { open(c); set({ notice: '', callId: c.id }) }
 export const leaveCall = (notice = '') => set({ notice, callId: null })
 /** Back to the call you are in. */
-export const showCall = () => set((s) => ({ current: s.callId ?? undefined, roomChat: null, drawing: null }))
+export const showCall = () => set((s) => ({ ...at(find(s.callId)), roomChat: null, drawing: null }))
 /** You ended the transcript: its message is on the way to the room's chat. */
-export const awaitTranscript = () => set((s) => ({ preparing: s.callId, current: s.callId ?? undefined, roomChat: s.callId, drawing: null }))
+export const awaitTranscript = () => set((s) => ({ preparing: s.callId, ...at(find(s.callId)), roomChat: s.callId, drawing: null }))
 
 export const messageTo = (m: Member, then = open) => attempt(async () => {
   const talk = await api<Channel>('/direct/' + m.id, { method: 'POST' })

@@ -14,10 +14,10 @@ await scenario(async (t) => {
   // The room has its own chat, beside the call.
   await ana.getByRole('button', { name: 'Chat de la sala' }).click()
   await write(ana, 'Se ve bien la pantalla')
-  await beto.getByRole('button', { name: 'Chat de la sala' }).locator('.badge').waitFor()
+  await beto.getByRole('button', { name: 'Chat de la sala' }).locator('[data-slot=badge]').waitFor()
   await beto.getByRole('button', { name: 'Chat de la sala' }).click()
   await beto.getByText('Se ve bien la pantalla').waitFor()
-  await beto.getByRole('button', { name: 'Chat de la sala' }).locator('.badge').waitFor({ state: 'detached' })
+  await beto.getByRole('button', { name: 'Chat de la sala' }).locator('[data-slot=badge]').waitFor({ state: 'detached' })
   await beto.getByRole('main').getByRole('button', { name: 'Silenciar' }).waitFor()
   if (shots) await beto.screenshot({ path: join(shots, 'chat-de-sala.png') })
   await write(beto, 'Perfecta')

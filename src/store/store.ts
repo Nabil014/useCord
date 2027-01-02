@@ -4,15 +4,16 @@ import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import type { Category, Channel, Me, Member, Position, Presence, Role, ServerProfile, Theme, Unread } from '../../shared/schema.ts'
 import type { Live } from '../lib/events.ts'
+import { channelIn, MESSAGES } from '../lib/address.ts'
 import { narrow } from '../lib/screen.ts'
 
-/** What the sidebar lists. */
+/** What the page is about: the team's channels and rooms, or your private messages. */
 export type View = 'team' | 'direct'
 
 /** The dialog that is open. */
 export type Editing =
   | { kind: 'server' }
-  | { kind: 'channel'; channel?: Channel; categoryId: string | null }
+  | { kind: 'channel'; channel?: Channel; categoryId: string | null; type?: Channel['type'] }
   | { kind: 'category'; category?: Category }
   | { kind: 'profile' }
   | { kind: 'style' }
@@ -74,17 +75,19 @@ export interface AppState {
   ignored: string[]
 }
 
-/** The chat that a notice opened, once: `/?canal=…`, from `public/sw.js`. */
+/** The chat that a notice opened (`/?canal=…`, from `public/sw.js`), or the one in the address. */
 const linked = (channels: Channel[]) => {
-  const id = new URL(location.href).searchParams.get('canal')
-  return channels.find((c) => c.id === id)?.id
+  const url = new URL(location.href), id = url.searchParams.get('canal') ?? channelIn(url.pathname)
+  return channels.find((c) => c.id === id)
 }
 
 /** What the server tells when you enter, and again when the connection comes back. */
 const teamData = ({ server, channels, categories, roles, positions, members, unread, muted }: Me) =>
   ({ server, channels, categories, roles, positions, members, unread, muted })
 
-const fresh = (me: Me): AppState => ({
+const fresh = (me: Me): AppState => {
+  const first = linked(me.channels)
+  return {
   ...teamData(me),
   account: me.user,
   newcomer: { ...me.user, roles: [], positions: {}, status: '', availability: 'available', avatar: 0, banner: 0, color: null, accent: null, lettering: 'normal', frame: 'none' },
@@ -93,10 +96,10 @@ const fresh = (me: Me): AppState => ({
   presence: { online: [], voice: {}, muted: [], deaf: [], cameras: [], topics: {}, ages: {}, transcribing: {} },
   since: {},
   connected: false,
-  view: 'team',
-  current: linked(me.channels) ?? me.channels.find((c) => c.type === 'text' && !c.direct)?.id,
+  view: first?.direct || (!first && location.pathname === MESSAGES) ? 'direct' : 'team',
+  current: first?.id ?? me.channels.find((c) => c.type === 'text' && !c.direct)?.id,
   focus: null,
-  roomChat: linked(me.channels) ?? null,
+  roomChat: first?.id ?? null,
   drawing: null,
   people: { text: !narrow(), voice: false },
   menu: false,
@@ -111,7 +114,8 @@ const fresh = (me: Me): AppState => ({
   panelSlot: null, voiceSlot: null,
   preparing: null,
   ignored: [],
-})
+  }
+}
 
 /** Empty until `startSession`: nothing that reads it is on screen before. */
 export const useApp = create<AppState>()(() => ({}) as AppState)
