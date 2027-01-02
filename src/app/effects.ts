@@ -1,9 +1,14 @@
 // What the app does by itself while it is open, without drawing anything.
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'wouter'
+import { toast } from 'sonner'
+import type { TeamDay } from '../../shared/schema.ts'
+import { isReportTime } from '../features/day/index.ts'
 import { clearNotices, notify } from '../features/push/index.ts'
+import { api } from '../lib/api.ts'
+import { dayOf } from '../lib/dates.ts'
 import { narrow } from '../lib/screen.ts'
-import { goTo, visit } from '../store/actions.ts'
+import { edit, goTo, visit } from '../store/actions.ts'
 import { addressOf, isQuiet, readingOf, ringingOf, waitingOf } from '../store/selectors.ts'
 import { get, set, useApp } from '../store/store.ts'
 
@@ -66,6 +71,22 @@ function useRinging() {
   }, [ringing?.id])
 }
 
+/** At the end of a working day, once: the report is already written, it only has to be sent. */
+function useReportReminder() {
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      const s = get(), today = dayOf(Date.now()), key = 'reporte-' + s.account.id
+      if (!isReportTime(new Date()) || localStorage.getItem(key) === today || s.editing || s.callId || isQuiet(s)) return
+      const { reports } = await api<TeamDay>('/team/' + today).catch(() => ({ reports: null }))
+      if (!reports) return // Without connection: in a minute.
+      localStorage.setItem(key, today)
+      if (reports.some((r) => r.userId === s.account.id)) return
+      toast('¿Cerramos el día?', { duration: 30_000, description: 'Tu reporte ya está armado con lo que hiciste hoy.', action: { label: 'Ver', onClick: () => edit({ kind: 'report' }) } })
+    }, 60_000)
+    return () => clearInterval(timer)
+  }, [])
+}
+
 function useEscape() {
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
@@ -84,6 +105,7 @@ export function useAppEffects() {
   useTitle()
   useRinging()
   useEscape()
+  useReportReminder()
   const preparing = useApp((s) => s.preparing)
   useEffect(() => {
     if (!preparing) return

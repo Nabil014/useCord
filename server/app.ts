@@ -25,6 +25,7 @@ import { messageRoutes } from './modules/messages/routes.ts'
 import { pushRoutes } from './modules/push/routes.ts'
 import { adminRoutes } from './modules/server/admin.ts'
 import { serverRoutes } from './modules/server/routes.ts'
+import { reportRoutes } from './modules/reports/routes.ts'
 import { requestRoutes, startReminders } from './modules/requests/routes.ts'
 import { soundboardRoutes } from './modules/soundboard/routes.ts'
 import { taskRoutes } from './modules/tasks/routes.ts'
@@ -65,7 +66,7 @@ export async function createApp(options: Options) {
   for (const routes of [
     accountRoutes, appearanceRoutes, twoFactorRoutes, pushRoutes, serverRoutes, adminRoutes, memberRoutes, teamRoutes, positionRoutes,
     channelRoutes, categoryRoutes, personalRoutes, messageRoutes, conversationRoutes, fileRoutes,
-    requestRoutes, taskRoutes, boardRoutes, soundboardRoutes, voiceRoutes, moderationRoutes,
+    requestRoutes, taskRoutes, reportRoutes, boardRoutes, soundboardRoutes, voiceRoutes, moderationRoutes,
   ]) routes(api, ctx)
   transcripts.routes(api, json, (userId, id) => room(userId, id).id)
   api.use((_req, _res, next) => next(new HttpError(404, 'No existe.')))

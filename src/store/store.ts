@@ -2,13 +2,13 @@
 // The data comes from the server; `actions.ts` changes the rest. Components read only what they need.
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
-import type { Category, Channel, HelpRequest, Me, Member, Position, Presence, Role, ServerProfile, Task, Theme, Unread } from '../../shared/schema.ts'
+import type { Category, Channel, HelpRequest, Me, Member, Position, Presence, Report, Role, ServerProfile, Task, Theme, Unread } from '../../shared/schema.ts'
 import type { Live } from '../lib/events.ts'
-import { channelIn, MESSAGES } from '../lib/address.ts'
+import { channelIn, MESSAGES, TEAM } from '../lib/address.ts'
 import { narrow } from '../lib/screen.ts'
 
-/** What the page is about: your day, the team's channels and rooms, or your private messages. */
-export type View = 'day' | 'team' | 'direct'
+/** What the page is about: your day, how the team's is going, its channels and rooms, or your private messages. */
+export type View = 'day' | 'crew' | 'team' | 'direct'
 
 /** The dialog that is open. */
 export type Editing =
@@ -27,6 +27,7 @@ export type Editing =
   | { kind: 'log' }
   | { kind: 'ask'; to?: string }
   | { kind: 'task'; task?: Task }
+  | { kind: 'report'; report?: Report | undefined }
   | { kind: 'member'; member: Member }
 
 export interface AppState {
@@ -95,13 +96,13 @@ const fresh = (me: Me): AppState => {
   return {
   ...teamData(me),
   account: me.user,
-  newcomer: { ...me.user, roles: [], positions: {}, status: '', availability: 'available', avatar: 0, banner: 0, color: null, accent: null, lettering: 'normal', frame: 'none' },
+  newcomer: { ...me.user, roles: [], positions: {}, status: '', availability: 'available', focus: null, avatar: 0, banner: 0, color: null, accent: null, lettering: 'normal', frame: 'none' },
   maxUpload: me.maxUpload,
   trial: undefined,
   presence: { online: [], voice: {}, muted: [], deaf: [], cameras: [], topics: {}, ages: {}, transcribing: {} },
   since: {},
   connected: false,
-  view: first?.direct || (!first && location.pathname === MESSAGES) ? 'direct' : first ? 'team' : 'day',
+  view: first?.direct || (!first && location.pathname === MESSAGES) ? 'direct' : first ? 'team' : location.pathname === TEAM ? 'crew' : 'day',
   current: first?.id ?? me.channels.find((c) => c.type === 'text' && !c.direct)?.id,
   focus: null,
   roomChat: first?.id ?? null,

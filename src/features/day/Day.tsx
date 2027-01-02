@@ -1,24 +1,21 @@
 // «Mi día»: who waits for you, what you asked for and what you have to do.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { turnOf, type HelpRequest, type Task } from '../../../shared/schema.ts'
 import { api } from '../../lib/api.ts'
-import { dayOf } from '../../lib/dates.ts'
-import { attempt, edit, putTask } from '../../store/actions.ts'
+import { dayOf, hour } from '../../lib/dates.ts'
+import type { Subscribe } from '../../lib/events.ts'
+import { attempt, edit, putTask, showDay, showTeam } from '../../store/actions.ts'
 import { useSelf, waitingOf } from '../../store/selectors.ts'
 import { set, useApp, usePick } from '../../store/store.ts'
 import { Button, IconButton } from '../../ui/Button.tsx'
 import { cn } from '../../ui/cn.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Hint } from '../../ui/Text.tsx'
+import { Part } from './Part.tsx'
 import { RequestCard } from './RequestCard.tsx'
+import { Team } from './Team.tsx'
+import { useTeamDay } from './useTeamDay.ts'
 import { dueText } from './words.ts'
-
-const Part = ({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) => (
-  <section aria-label={title} className="min-w-0">
-    <header className="flex min-h-11 items-center gap-2 border-b border-line"><h3 className="flex-1 text-lg font-bold">{title}</h3>{action}</header>
-    {children}
-  </section>
-)
 
 /** It is ticked at once, and goes back if the server doesn't take it. */
 const tick = (task: Task, done: boolean) => {
@@ -42,12 +39,10 @@ function TaskRow({ task, now }: { task: Task; now: number }) {
   )
 }
 
-/** `onTalk` starts a call with that person. */
-export function Day({ onTalk }: { onTalk: (userId: string) => void }) {
-  const { requests, tasks, members, connected } = usePick('requests', 'tasks', 'members', 'connected')
+function Mine({ now, subscribe, onTalk }: { now: number; subscribe: Subscribe; onTalk: (userId: string) => void }) {
+  const { requests, tasks, members } = usePick('requests', 'tasks', 'members')
   const self = useSelf(), waiting = useApp(waitingOf)
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(timer) }, [])
+  const report = useTeamDay(dayOf(now), subscribe).team?.reports.find((r) => r.userId === self.id)
   const open = requests.filter((r) => r.status !== 'done')
   const forMe = open.filter((r) => r.to === self.id && turnOf(r) === self.id)
   const mine = open.filter((r) => r.from === self.id).sort((a, b) => Number(turnOf(b) === self.id) - Number(turnOf(a) === self.id) || a.created - b.created)
@@ -58,27 +53,49 @@ export function Day({ onTalk }: { onTalk: (userId: string) => void }) {
     return <RequestCard key={r.id} request={r} me={self.id} now={now} onTalk={members.some((m) => m.id === other) ? () => onTalk(other) : undefined} />
   }
   return <>
+    <div className="grid justify-items-start gap-4">
+      <p className="text-2xl font-bold text-balance">{waiting ? waiting === 1 ? 'Tienes una cosa por atender' : `Tienes ${waiting} cosas por atender` : 'Nadie te espera ahora'}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button look="primary" onClick={() => edit({ kind: 'ask' })}><Icon name="hand" size={18} />Pedir ayuda</Button>
+        <Button onClick={() => edit({ kind: 'report', report })}>{report ? 'Corregir mi reporte' : 'Reporte del día'}</Button>
+        <Button aria-pressed={!!self.focus} className="aria-pressed:bg-mention" onClick={() => attempt(() => api('/me/focus', { method: 'PUT', body: { on: !self.focus } }))}>{self.focus ? 'Terminar concentración' : 'Concentrarme 1 hora'}</Button>
+      </div>
+      {self.focus && <Hint role="status">Nadie te interrumpe hasta las {hour.format(self.focus)}. Los avisos te esperan aquí; solo un bloqueo suena una vez.</Hint>}
+    </div>
+    <div className="grid items-start gap-8 wide:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] wide:gap-12">
+      <div className="grid gap-8">
+        <Part title="Te esperan">{forMe.map(card)}{!forMe.length && <Hint className="py-4">Aquí verás las dudas, los bloqueos y las revisiones que te pidan.</Hint>}</Part>
+        <Part title="Lo que pediste">{mine.map(card)}{!mine.length && <Hint className="py-4">Cuando pidas ayuda o una revisión, verás aquí cómo va.</Hint>}</Part>
+      </div>
+      <Part title="Tus pendientes" action={<IconButton icon="plus" label="Añadir pendiente" onClick={() => edit({ kind: 'task' })} />}>
+        {todo.length ? <ul>{todo.map((t) => <TaskRow key={t.id} task={t} now={now} />)}</ul>
+          : <div className="grid justify-items-start gap-3 py-4"><Hint>No tienes nada pendiente.</Hint><Button size="sm" onClick={() => edit({ kind: 'task' })}>Añadir pendiente</Button></div>}
+      </Part>
+    </div>
+  </>
+}
+
+const tab = 'min-h-9 rounded-md px-3 text-sm font-semibold text-dim hover:bg-hover hover:text-ink aria-[current=page]:bg-raised aria-[current=page]:text-ink pointer-coarse:min-h-11'
+
+/** `onTalk` starts a call with that person. */
+export function Day({ subscribe, onTalk, onPerson }: { subscribe: Subscribe; onTalk: (userId: string) => void; onPerson: (userId: string) => void }) {
+  const { connected, view } = usePick('connected', 'view')
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(timer) }, [])
+  const mine = view === 'day'
+  return <>
     <header className="flex h-15 shrink-0 items-center gap-1.5 border-b border-line pr-3 pl-5 max-md:pl-2">
       <IconButton icon="menu" label="Canales" className="md:hidden" onClick={() => set({ menu: true })} />
-      <h2 className="flex-1 truncate text-lg font-bold">Mi día</h2>
+      <h2 className="mr-3 truncate text-lg font-bold max-sm:mr-1">Mi día</h2>
+      <nav aria-label="Vistas de Mi día" className="flex flex-1 gap-1">
+        <button data-slot="button" type="button" className={tab} aria-current={mine ? 'page' : undefined} onClick={showDay}>Lo mío</button>
+        <button data-slot="button" type="button" className={tab} aria-current={mine ? undefined : 'page'} onClick={showTeam}>Mi equipo</button>
+      </nav>
       {!connected && <span className="text-sm font-semibold text-live" role="status">Reconectando…</span>}
     </header>
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <div key={view} className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto grid max-w-260 gap-8 px-5 py-7 max-md:px-4 max-md:py-5">
-        <div className="grid justify-items-start gap-4">
-          <p className="text-2xl font-bold text-balance">{waiting ? waiting === 1 ? 'Tienes una cosa por atender' : `Tienes ${waiting} cosas por atender` : 'Nadie te espera ahora'}</p>
-          <Button look="primary" onClick={() => edit({ kind: 'ask' })}><Icon name="hand" size={18} />Pedir ayuda</Button>
-        </div>
-        <div className="grid items-start gap-8 wide:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] wide:gap-12">
-          <div className="grid gap-8">
-            <Part title="Te esperan">{forMe.map(card)}{!forMe.length && <Hint className="py-4">Aquí verás las dudas, los bloqueos y las revisiones que te pidan.</Hint>}</Part>
-            <Part title="Lo que pediste">{mine.map(card)}{!mine.length && <Hint className="py-4">Cuando pidas ayuda o una revisión, verás aquí cómo va.</Hint>}</Part>
-          </div>
-          <Part title="Tus pendientes" action={<IconButton icon="plus" label="Añadir pendiente" onClick={() => edit({ kind: 'task' })} />}>
-            {todo.length ? <ul>{todo.map((t) => <TaskRow key={t.id} task={t} now={now} />)}</ul>
-              : <div className="grid justify-items-start gap-3 py-4"><Hint>No tienes nada pendiente.</Hint><Button size="sm" onClick={() => edit({ kind: 'task' })}>Añadir pendiente</Button></div>}
-          </Part>
-        </div>
+        {mine ? <Mine now={now} subscribe={subscribe} onTalk={onTalk} /> : <Team subscribe={subscribe} onPerson={onPerson} />}
       </div>
     </div>
   </>

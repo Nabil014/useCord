@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AVAILABILITY, type Availability, type Member } from '../../../shared/schema.ts'
 import { api, messageOf } from '../../lib/api.ts'
+import { stateText } from '../../lib/people.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button, IconButton } from '../../ui/Button.tsx'
 import { cn } from '../../ui/cn.ts'
@@ -99,7 +100,7 @@ export function MemberCard({ member: m, online, room, teams, onMessage, onCall, 
   const [full, setFull] = useState(false)
   const shut = useRef<HTMLButtonElement>(null)
   const theme = themeOf(m)
-  const note = online ? AVAILABILITY[m.availability] : 'Sin conexión'
+  const note = online ? stateText(m) : 'Sin conexión'
   return (
     <Card className={(full ? 'full w-[min(960px,calc(100vw-32px))] gap-3.5 pb-9 max-md:h-dvh max-md:max-h-none max-md:w-screen max-md:max-w-none max-md:rounded-none max-md:pb-[max(24px,env(safe-area-inset-bottom))]' : 'gap-3.5 pb-4.5') + theme.className} style={theme.style} label={`Perfil de ${m.name}`} onClose={onClose}>
       <IconButton ref={shut} icon="close" label="Cerrar" className={shutLook} onClick={onClose} />

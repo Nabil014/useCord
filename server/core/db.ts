@@ -159,6 +159,12 @@ export const migrations: string[] = [
      id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), created_by TEXT NOT NULL REFERENCES users(id),
      text TEXT NOT NULL, due TEXT, created INTEGER NOT NULL, done INTEGER);
    CREATE INDEX tasks_of ON tasks(user_id, done);`,
+  // What each one did in a day (`did` is a list, as JSON), and until when they are not to be interrupted.
+  `CREATE TABLE reports (
+     user_id TEXT NOT NULL REFERENCES users(id), day TEXT NOT NULL, did TEXT NOT NULL, next TEXT NOT NULL, blocked TEXT NOT NULL,
+     created INTEGER NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (day, user_id)) WITHOUT ROWID;
+   CREATE INDEX tasks_due ON tasks(due) WHERE done IS NULL;
+   ALTER TABLE users ADD COLUMN focus_until INTEGER;`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

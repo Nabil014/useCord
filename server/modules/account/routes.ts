@@ -33,6 +33,14 @@ export function accountRoutes(api: Router, ctx: Context) {
     res.json({ ok: true })
   })
 
+  /** Only a blocker gets through meanwhile. It ends by itself, or before if they say so. */
+  api.put('/me/focus', json, (req, res) => {
+    const { on } = parse(input.focus, req.body)
+    run('UPDATE users SET focus_until = ? WHERE id = ?', on ? Date.now() + input.FOCUS_MS : null, req.user.id)
+    membersChanged()
+    res.json({ ok: true })
+  })
+
   api.post('/me/password', json, async (req, res) => {
     const { current, next } = parse(input.passwordChange, req.body)
     await passwordIsRight(req, current)

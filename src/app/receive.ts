@@ -6,7 +6,7 @@ import { isSubscribed, notify } from '../features/push/index.ts'
 import { summarize, summaryChanged, support } from '../features/transcription/index.ts'
 import { play } from '../lib/sounds.ts'
 import { dropTask, goTo, putRequest, putTask, setNotice, showDay, updateChannels } from '../store/actions.ts'
-import { isQuiet, readingOf } from '../store/selectors.ts'
+import { isQuiet, readingOf, selfOf, waitingOf } from '../store/selectors.ts'
 import { get, set } from '../store/store.ts'
 
 type Arrived<T extends ServerEvent['t']> = Extract<ServerEvent, { t: T }>
@@ -31,12 +31,20 @@ function requestChanged({ request, due }: Arrived<'request'>) {
   const s = get(), me = s.account.id, before = s.requests.find((r) => r.id === request.id)
   putRequest(request)
   const news = due ? `Han pasado los 15 minutos de ${request.from === me ? request.toName : request.fromName}` : before?.updated === request.updated ? '' : newsOf(request, me)
-  if (!news || isQuiet(s)) return
+  // Only a blocker gets to who is concentrating.
+  const urgent = request.kind === 'blocker' && request.to === me && selfOf(s).availability !== 'dnd'
+  if (!news || (isQuiet(s) && !urgent)) return
   play('message')
   if (document.hidden && isSubscribed()) return
   if (document.hidden) return void notify(me, news, request.text.slice(0, 140), request.id, null, showDay)
   // In your day it is already on screen.
   if (s.view !== 'day') toast(news, { id: request.id, description: request.text.slice(0, 140), action: { label: 'Ver', onClick: showDay } })
+}
+
+function focusOver() {
+  const n = waitingOf(get())
+  play('message')
+  toast('Terminó tu hora de concentración', { description: n ? n === 1 ? 'Te espera una cosa en Mi día.' : `Te esperan ${n} cosas en Mi día.` : 'Nadie te espera.', ...(n && { action: { label: 'Ver', onClick: showDay } }) })
 }
 
 /** You ended a transcript and it is ready: your browser sums it up if it can right away. Otherwise the card offers to. */
@@ -61,6 +69,7 @@ export function receive(e: ServerEvent) {
     case 'muted': if (e.channelId === callId) setNotice('Un administrador te ha silenciado.'); return
     case 'move': if (e.from === callId) set({ callId: e.channelId, current: e.channelId, notice: 'Un administrador te ha movido de sala.' }); return
     case 'request': return requestChanged(e)
+    case 'focus-over': return focusOver()
     case 'task': return putTask(e.task)
     case 'task-deleted': return dropTask(e.id)
     case 'summary': return summaryChanged(e.file)

@@ -64,6 +64,8 @@ export function createRealtime({ channelFor, layoutFor, members, transcripts }: 
   const membersChanged = () => broadcast({ t: 'members', members: members() })
   const tell = (userId: string, event: ServerEvent) => { for (const ws of clients()) if (ws.userId === userId) send(ws, event) }
 
-  return { wss, clients, send, broadcast, toBoard, openBoard, topics, inRoom, sendPresence, sendLayout, membersChanged, tell }
+  const teamChanged = () => broadcast({ t: 'team-changed' })
+
+  return { wss, clients, send, broadcast, toBoard, openBoard, topics, inRoom, sendPresence, sendLayout, membersChanged, teamChanged, tell }
 }
 export type Realtime = ReturnType<typeof createRealtime>

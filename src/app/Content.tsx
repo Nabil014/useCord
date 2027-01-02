@@ -6,8 +6,8 @@ import { Chat } from '../features/chat/index.ts'
 import { narrow } from '../lib/screen.ts'
 import { Day } from '../features/day/index.ts'
 import { TopBar } from '../layout/TopBar.tsx'
-import { awaitTranscript, leaveCall, messageTo, open, setNotice, showCall, startCall } from '../store/actions.ts'
-import { callOf, channelOf, isBoardOpen, isCalling, isRoomChatOpen, readingOf, useSelf } from '../store/selectors.ts'
+import { awaitTranscript, edit, leaveCall, messageTo, open, setNotice, showCall, startCall } from '../store/actions.ts'
+import { callOf, channelOf, isBoardOpen, isCalling, isDay, isRoomChatOpen, readingOf, useSelf } from '../store/selectors.ts'
 import { get, set, useApp, usePick, type AppState } from '../store/store.ts'
 import { cn } from '../ui/cn.ts'
 import { Button } from '../ui/Button.tsx'
@@ -33,13 +33,13 @@ function CurrentCall({ callId }: { callId: string }) {
 export function Content({ typists }: { typists: Record<string, string[]> }) {
   const { channels, members, maxUpload, focus, preparing, callId, notice } = usePick('channels', 'members', 'maxUpload', 'focus', 'preparing', 'callId', 'notice')
   const channel = useApp(channelOf), boardOpen = useApp(isBoardOpen), chatOpen = useApp(isRoomChatOpen), calling = useApp(isCalling)
-  const reading = useApp(readingOf), self = useSelf(), choosing = useApp((s) => s.view === 'direct') && !channel, day = useApp((s) => s.view === 'day')
+  const reading = useApp(readingOf), self = useSelf(), choosing = useApp((s) => s.view === 'direct') && !channel, day = useApp(isDay)
   return (
     <main className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden outline-0 max-md:pb-[env(safe-area-inset-bottom)]', choosing && 'max-md:hidden',
       calling && channel?.type === 'voice' && 'calling bg-stage', chatOpen && calling && 'with-chat xl:grid xl:grid-cols-[minmax(0,1fr)_340px] xl:grid-rows-[auto_auto_minmax(0,1fr)]')} id="content" tabIndex={-1}>
       {!choosing && !day && <TopBar />}
       {notice && <Notice className="mx-4 mt-2.5" onClose={() => setNotice('')}>{notice}</Notice>}
-      {day && <Day onTalk={(id) => writeTo(id, startCall)} />}
+      {day && <Day subscribe={subscribe} onTalk={(id) => writeTo(id, startCall)} onPerson={(id) => edit({ kind: 'person', id })} />}
       {choosing && <div className="m-auto grid justify-items-center gap-2 p-6 text-center text-dim"><Icon name="chat" size={32} /><p>Elige una conversación para leerla aquí.</p></div>}
       {callId && <CurrentCall key={'call' + callId} callId={callId} />}
       {channel?.type === 'voice' && callId !== channel.id && !boardOpen && (

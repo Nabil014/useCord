@@ -1,24 +1,26 @@
 // What follows from the shared state. Each one returns something that is already in it, or a plain value.
 import { useMemo } from 'react'
-import { channelPath, DAY, MESSAGES } from '../lib/address.ts'
+import { channelPath, DAY, MESSAGES, TEAM } from '../lib/address.ts'
 import { turnOf } from '../../shared/schema.ts'
 import { leads } from '../lib/teams.ts'
 import { useApp, usePick, type AppState } from './store.ts'
 
 /** You, with the name and photo that change like anyone's. */
 export const selfOf = (s: AppState) => s.members.find((m) => m.id === s.account.id) ?? s.newcomer
-/** «No molestar»: nothing rings or pops up. */
-export const isQuiet = (s: AppState) => selfOf(s).availability === 'dnd'
+/** «No molestar» or concentrating: nothing rings or pops up. */
+export const isQuiet = (s: AppState) => { const me = selfOf(s); return me.availability === 'dnd' || !!me.focus }
 export const themeNow = (s: AppState) => s.trial ?? s.server.theme ?? 'oficina'
 
+/** «Mi día», yours or the team's. */
+export const isDay = (s: AppState) => s.view === 'day' || s.view === 'crew'
 /** The channel on screen. In your day there is none, and among the private messages there may be none yet. */
 export const channelOf = (s: AppState) => {
-  if (s.view === 'day') return undefined
+  if (isDay(s)) return undefined
   const current = s.channels.find((c) => c.id === s.current)
   if (s.view === 'direct') return current?.direct ? current : undefined
   return current ?? s.channels.find((c) => c.type === 'text' && !c.direct)
 }
-export const addressOf = (s: AppState) => { const c = channelOf(s); return c ? channelPath(c.id) : s.view === 'direct' ? MESSAGES : DAY }
+export const addressOf = (s: AppState) => { const c = channelOf(s); return c ? channelPath(c.id) : s.view === 'direct' ? MESSAGES : s.view === 'crew' ? TEAM : DAY }
 /** How many requests wait for you to do something. */
 export const waitingOf = (s: AppState) => s.requests.filter((r) => turnOf(r) === s.account.id).length
 export const isBoardOpen = (s: AppState) => { const c = channelOf(s); return !!c && s.drawing === c.id }

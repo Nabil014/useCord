@@ -1,5 +1,5 @@
 // You, at the bottom of the menu: your state, and how you enter a call or your microphone while you are in one.
-import { AVAILABILITY } from '../../shared/schema.ts'
+import { stateText } from '../lib/people.ts'
 import { edit } from '../store/actions.ts'
 import { callOf, useSelf } from '../store/selectors.ts'
 import { set, useApp, usePick } from '../store/store.ts'
@@ -15,7 +15,7 @@ export function UserBar() {
   const micOff = entry.muted || entry.deaf
   const state = !connected ? 'Sin conexión'
     : call ? (call.direct ? `En llamada con ${call.name}` : `En ${call.name}`)
-      : user.status || AVAILABILITY[user.availability]
+      : user.focus ? stateText(user) : user.status || stateText(user)
   return (
     <footer className="m-2 flex shrink-0 items-center gap-0.5 rounded-lg bg-raised p-1.5 pl-2 pointer-coarse:flex-wrap pointer-coarse:justify-between">
       <button data-slot="button" type="button" className="me group flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left pointer-coarse:min-h-11 pointer-coarse:basis-full" aria-label="Mi perfil" title={user.name} onClick={() => edit({ kind: 'profile' })}>

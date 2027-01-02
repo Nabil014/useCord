@@ -21,10 +21,10 @@ export function createAnnouncer({ db: { all }, access: { channelFor, asSeen }, r
     const devices = all<Device & { user: string; session: string; preview: number }>(
       `SELECT p.endpoint, p.p256dh, p.auth, p.preview, p.session, u.id user FROM push_subscriptions p
       JOIN sessions s ON s.hash = p.session AND s.expires > ? JOIN users u ON u.id = s.user_id
-      WHERE u.id != ? AND u.availability != 'dnd'
+      WHERE u.id != ? AND u.availability != 'dnd' AND coalesce(u.focus_until, 0) < ?
         AND NOT EXISTS (SELECT 1 FROM muted_channels mc WHERE mc.user_id = u.id AND mc.channel_id = ?) AND (EXISTS (SELECT 1 FROM mentions x WHERE x.message_id = ? AND x.user_id = u.id)
         OR EXISTS (SELECT 1 FROM channel_members cm JOIN channels c ON c.id = cm.channel_id AND c.direct = 1 WHERE c.id = ? AND cm.user_id = u.id))`,
-      Date.now(), userId, channelId, id, channelId)
+      Date.now(), userId, Date.now(), channelId, id, channelId)
     for (const device of devices) {
       const channel = channelFor(device.user, channelId) as (Channel & { grouped: number }) | undefined
       if (!channel || [...clients()].some((ws) => ws.readyState === 1 && ws.visible && ws.session === device.session)) continue

@@ -51,6 +51,9 @@ export type ServerEvent =
   | { t: 'request'; request: HelpRequest; due?: boolean }
   | { t: 'task'; task: Task }
   | { t: 'task-deleted'; id: string }
+  /** Something in «Mi equipo» is different. */
+  | { t: 'team-changed' }
+  | { t: 'focus-over' }
   /** What a moderator did to you in a call. */
   | { t: 'muted'; channelId: string }
   | { t: 'move'; from: string; channelId: string }

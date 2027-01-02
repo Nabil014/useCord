@@ -1,6 +1,6 @@
 // Your private messages and groups, beside the open one. On a phone they take turns.
-import { AVAILABILITY } from '../../shared/schema.ts'
 import { GroupFace } from '../features/groups/index.ts'
+import { stateText } from '../lib/people.ts'
 import { edit, open } from '../store/actions.ts'
 import { channelOf, useOnline } from '../store/selectors.ts'
 import { set, useApp, usePick } from '../store/store.ts'
@@ -16,7 +16,7 @@ export function DirectList({ writing }: { writing: Record<string, string> }) {
   const conversations = channels.filter((c) => c.direct)
   const about = (id: string | null | undefined) => {
     const m = members.find((x) => x.id === id)
-    return m?.status || (m && online.has(m.id) ? AVAILABILITY[m.availability] : 'Sin conexión')
+    return m?.status || (m && online.has(m.id) ? stateText(m) : 'Sin conexión')
   }
   return (
     <section aria-label="Mensajes privados" className={cn('flex min-h-0 w-75 shrink-0 flex-col border-r border-line max-md:w-full max-md:border-0', current && 'max-md:hidden')}>

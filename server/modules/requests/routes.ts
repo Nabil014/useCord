@@ -10,15 +10,16 @@ const ASKS = { review: 'te pide una revisión', question: 'tiene una duda', bloc
 const NEWS: Partial<Record<RequestStatus, string>> = { reviewing: 'ya está revisando', approved: 'lo aprobó', changes: 'pide cambios', done: 'lo dio por resuelto' }
 
 export function requestRoutes(api: Router, ctx: Context) {
-  const { one, run, together, tell, notifyPerson, requestFor } = ctx
+  const { one, run, together, tell, notifyPerson, teamChanged, requestFor } = ctx
 
   const share = (userId: string, id: string) => {
     const request = requestFor(userId, id)!
     for (const person of [request.from, request.to]) tell(person, { t: 'request', request })
+    teamChanged()
     return request
   }
   const warn = (by: { id: string; name: string }, r: HelpRequest, news: string, body = r.text) =>
-    notifyPerson(by.id === r.from ? r.to : r.from, { title: `${by.name} ${news}`, body, tag: r.id, path: '/' })
+    notifyPerson(by.id === r.from ? r.to : r.from, { title: `${by.name} ${news}`, body, tag: r.id, path: '/' }, r.kind === 'blocker' && by.id === r.from)
 
   api.post('/requests', json, (req, res) => {
     const { kind, to, text, link } = parse(input.newRequest, req.body)
@@ -55,8 +56,8 @@ export function requestRoutes(api: Router, ctx: Context) {
   })
 }
 
-/** Reminds both of what they put off. Returns how to stop it. */
-export function startReminders({ options, all, run, requestFor, tell, notifyPerson }: Context) {
+/** Reminds both of what they put off, and whoever was concentrating that the hour is over. Returns how to stop it. */
+export function startReminders({ options, all, run, requestFor, tell, notifyPerson, membersChanged }: Context) {
   const timer = setInterval(() => {
     for (const { id, from_id } of all<{ id: string; from_id: string }>("SELECT id, from_id FROM requests WHERE later <= ? AND status != 'done'", Date.now())) {
       run('UPDATE requests SET later = NULL WHERE id = ?', id)
@@ -64,6 +65,11 @@ export function startReminders({ options, all, run, requestFor, tell, notifyPers
       for (const person of [request.from, request.to]) tell(person, { t: 'request', request, due: true })
       notifyPerson(request.to, { title: `${request.fromName} te espera`, body: request.text, tag: id, path: '/' })
     }
+    const over = all<{ id: string }>('SELECT id FROM users WHERE focus_until <= ?', Date.now())
+    if (!over.length) return
+    run('UPDATE users SET focus_until = NULL WHERE focus_until <= ?', Date.now())
+    membersChanged()
+    for (const { id } of over) tell(id, { t: 'focus-over' })
   }, options.sweepMs ?? 10_000)
   return () => clearInterval(timer)
 }

@@ -104,7 +104,7 @@ Cada carpeta de `src/` solo usa las que están antes en esta lista: `lib`, `ui`,
 
 **Estilos.** Lo nuevo se escribe con Tailwind en el propio componente, con los colores del tema (`bg-surface`, `text-dim`, `border-line`…) que define `src/styles/tailwind.css`. El CSS propio queda para lo que Tailwind no dice bien: los temas, el reparto de la llamada, los perfiles y algunas animaciones. Está en una capa de menos prioridad (`own`): cualquier clase de Tailwind le gana, salvo en `call.css` y `board.css`, que van sin capa. Para botones, campos, ventanas y textos usa las piezas de `src/ui/` (`Button`, `Field`, `Dialog`, `Text`…); un `button` o un `input` sueltos no traen estilo. Los iconos son de Lucide (`src/ui/Icon.tsx`) y los menús, de Base UI.
 
-**Direcciones.** `/` es «Mi día», lo que se ve al entrar. Cada conversación tiene la suya (`/c/<id>`, y `/mensajes` para los mensajes privados), así que funcionan «atrás», «adelante» y recargar. Las lleva `useAddress`, en `src/app/effects.ts`.
+**Direcciones.** `/` es «Mi día», lo que se ve al entrar, y `/equipo`, «Mi equipo». Cada conversación tiene la suya (`/c/<id>`, y `/mensajes` para los mensajes privados), así que funcionan «atrás», «adelante» y recargar. Las lleva `useAddress`, en `src/app/effects.ts`.
 
 Variables del servidor: `PORT`, `HOST` (por defecto `127.0.0.1`), `DATA_DIR`, `MAX_UPLOAD_MB`, `PUBLIC_HTTPS=1` (cookie segura detrás de un proxy), `PUSH_CONTACT` (dirección `https:` o `mailto:` para los servicios de avisos; en producción y con Tailscale se pone sola) y las `LIVEKIT_*` que genera `npm run setup`.
 
@@ -289,9 +289,13 @@ Lo primero que se ve al entrar: quién te espera, lo que pediste y tus pendiente
 - **Pedir ayuda:** está en el menú y en «Mi día». Puede ser una revisión, una duda o un bloqueo, para una persona y con un enlace si hace falta. El turno pasa de una a otra: responder, pedir cambios o aprobar se lo da a quien pidió, y volver a escribir se lo devuelve. Cualquiera de las dos puede darlo por resuelto.
 - **En 15 min:** lo deja para luego. Cuando pasan, avisa otra vez; lo revisa el servidor cada 10 segundos, así que funciona con la página cerrada.
 - **Pendientes:** cada persona ve los suyos. Quien le apunta uno a otra puede cambiarlo o borrarlo. Los terminados se ven tachados hasta el día siguiente.
-- **Quién lo ve:** un pedido, solo sus dos personas; un pendiente, su dueño y quien lo apuntó. Los administradores tampoco. Lo comprueba `test/api/requests.test.ts`.
+- **Quién lo ve:** un pedido, solo sus dos personas; un pendiente, su dueño y quien lo apuntó, hasta el día que vence. Los administradores tampoco. Lo comprueba `test/api/requests.test.ts`.
 
-El código está en `src/features/day/`, `server/modules/requests/` y `server/modules/tasks/`. «No molestar» también calla estos avisos.
+- **Concentrarme 1 hora:** nada suena ni avisa, salvo un bloqueo, que suena una vez. Los demás ven «En concentración». Termina sola, o antes si se pulsa otra vez.
+- **Reporte del día:** se arma con los pendientes terminados y los pedidos atendidos ese día; se quita lo que sobre y se añade qué sigue y qué bloquea. Se puede corregir. De lunes a viernes, desde las 17:30, un aviso lo recuerda una vez si falta.
+- **Mi equipo** (`/equipo`): los reportes de cada día, quién espera a quién y qué vence. Lo ve cualquiera del servidor, y se puede filtrar por equipo. De un pedido solo se ve quién espera, a quién y de qué tipo es, **nunca el texto**. De un pendiente se ve el texto solo cuando vence.
+
+El código está en `src/features/day/`, `server/modules/requests/`, `server/modules/tasks/` y `server/modules/reports/`. «No molestar» calla todos estos avisos.
 
 ## Estados
 

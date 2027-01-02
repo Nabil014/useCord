@@ -2,7 +2,7 @@
 import { AccountDialog } from '../features/account/index.ts'
 import { LogDialog, MemberDialog, TeamMemberDialog, TeamsDialog } from '../features/admin/index.ts'
 import { CategoryDialog, ChannelDialog, moveChannel, TopicDialog } from '../features/channels/index.ts'
-import { AskDialog, TaskDialog } from '../features/day/index.ts'
+import { AskDialog, didToday, ReportDialog, TaskDialog } from '../features/day/index.ts'
 import { AddPeopleDialog, GroupDialog, NewGroupDialog } from '../features/groups/index.ts'
 import { MemberCard, ProfileDialog, ProfileEditor } from '../features/profile/index.ts'
 import type { Push } from '../features/push/index.ts'
@@ -64,6 +64,7 @@ export function Dialogs({ push, onSignedOut }: { push: Push; onSignedOut: () => 
     case 'log': return <LogDialog onClose={close} />
     case 'ask': return <AskDialog people={members.filter((m) => m.id !== self.id)} to={editing.to} onSent={putRequest} onClose={close} />
     case 'task': return <TaskDialog task={editing.task} onClose={close} />
+    case 'report': return <ReportDialog report={editing.report} did={didToday(get().tasks, get().requests, self.id)} onClose={close} />
     case 'new-group': return <NewGroupDialog people={members.filter((m) => m.id !== self.id)} onMade={openGroup} onClose={close} />
     case 'group': case 'add-people': return <GroupEditing id={editing.id} adding={editing.kind === 'add-people'} />
     case 'teams': return <TeamsDialog roles={roles} positions={positions} onClose={close} />

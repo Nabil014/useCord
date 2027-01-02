@@ -1,5 +1,6 @@
 // The color, photo and availability of each person, and opening their profile from anywhere.
 import { createContext, type CSSProperties } from 'react'
+import { AVAILABILITY, type Member } from '../../shared/schema.ts'
 
 /** Opens someone's profile, from wherever their name shows. */
 export const ShowProfile = createContext<(userId: string) => void>(() => {})
@@ -15,9 +16,12 @@ let assigned = new Map<string, number>()
 export let photos = new Map<string, number>()
 export let states = new Map<string, string>()
 
+/** What someone is up to, in words. */
+export const stateText = (m: Pick<Member, 'availability' | 'focus'>) => m.focus ? 'En concentración' : AVAILABILITY[m.availability]
+
 /** Gives everyone a color of their own while there are enough; sorted by id so all browsers agree. */
-export function assignPeople(people: { id: string; avatar: number; availability: string }[]) {
-  states = new Map(people.map((p) => [p.id, p.availability]))
+export function assignPeople(people: { id: string; avatar: number; availability: string; focus: number | null }[]) {
+  states = new Map(people.map((p) => [p.id, p.focus ? 'busy' : p.availability]))
   photos = new Map(people.map((p) => [p.id, p.avatar]))
   const ids = people.map((p) => p.id)
   const next = new Map<string, number>()

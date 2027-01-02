@@ -8,7 +8,7 @@ export function createDirectory({ one, all, run }: Db) {
   const positions = () => all<Position>('SELECT id, name, manages FROM positions ORDER BY name')
   const members = (): Member[] => {
     const links = all<{ user: string; role: string; position: string | null }>('SELECT user_id user, role_id role, position_id position FROM user_roles')
-    return all<Member>('SELECT id, name, admin, status, availability, avatar, banner, color, accent, lettering, frame, totp IS NOT NULL twoStep FROM users WHERE disabled = 0 ORDER BY name')
+    return all<Member>('SELECT id, name, admin, status, availability, CASE WHEN focus_until > ? THEN focus_until END focus, avatar, banner, color, accent, lettering, frame, totp IS NOT NULL twoStep FROM users WHERE disabled = 0 ORDER BY name', Date.now())
       .map((m) => {
         const mine = links.filter((l) => l.user === m.id)
         return { ...m, roles: mine.map((l) => l.role), positions: Object.fromEntries(mine.flatMap((l) => (l.position ? [[l.role, l.position]] : []))) }

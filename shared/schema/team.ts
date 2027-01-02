@@ -10,8 +10,8 @@ export const roleIds = z.array(id).max(50)
 export const memberRoles = z.object({ roles: roleIds, positions: z.record(id, id.nullable()).optional() })
 export const newPosition = z.object({ name: title, manages: z.boolean().default(false) })
 export const positionChanges = z.object({ name: title, manages: z.boolean() }).partial()
-/** `avatar` counts photo changes and `banner` is when it was uploaded; 0 is no image. `color` and `accent` are both set or both null. */
-export interface Member extends User { positions: Record<string, string>; roles: string[]; status: string; availability: Availability; avatar: number; banner: number; color: string | null; accent: string | null; lettering: Lettering; frame: Frame; twoStep: number }
+/** `focus` is until when they asked not to be interrupted, if they did. `avatar` counts photo changes and `banner` is when it was uploaded; 0 is no image. `color` and `accent` are both set or both null. */
+export interface Member extends User { positions: Record<string, string>; roles: string[]; status: string; availability: Availability; focus: number | null; avatar: number; banner: number; color: string | null; accent: string | null; lettering: Lettering; frame: Frame; twoStep: number }
 export interface LogEntry { id: number; actor: string; action: string; target: string; created: number }
 export interface Role { id: string; name: string }
 /** A role inside a team, such as "Team Leader". With `manages`, it runs that team's members, rooms and private channels. */

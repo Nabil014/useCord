@@ -11,7 +11,7 @@ import { SidePanel } from '../layout/SidePanel.tsx'
 import { Toasts } from '../ui/Toasts.tsx'
 import { assignPeople, ShowProfile } from '../lib/people.ts'
 import { edit, jumpTo, startCall } from '../store/actions.ts'
-import { channelOf, isQuiet, readingOf, ringingOf, themeNow } from '../store/selectors.ts'
+import { channelOf, isDay, isQuiet, readingOf, ringingOf, themeNow } from '../store/selectors.ts'
 import { get, set, useApp, usePick } from '../store/store.ts'
 import { subscribe, useConnection } from './connection.ts'
 import { Content } from './Content.tsx'
@@ -28,6 +28,7 @@ export function Home({ onSignedOut }: { onSignedOut: () => void }) {
   useConnection(onSignedOut)
   useAppEffects()
   const push = usePush(account.id)
+  const day = useApp(isDay)
   const kind = useApp(channelOf)?.type ?? 'text', reading = useApp(readingOf)
   const ringing = useApp(ringingOf), quiet = useApp(isQuiet)
 
@@ -47,7 +48,7 @@ export function Home({ onSignedOut }: { onSignedOut: () => void }) {
         <div className="on-page relative flex min-h-0 min-w-0 overflow-hidden bg-surface md:my-2 md:mr-2 md:rounded-xl">
           {view === 'direct' && <DirectList writing={writing} />}
           <Content typists={typists} />
-          {view !== 'day' && people[kind] && <PeoplePanel />}
+          {!day && people[kind] && <PeoplePanel />}
         </div>
         {ringing && <IncomingCall silent={quiet} from={ringing} onAnswer={() => startCall(ringing)} onIgnore={() => set((s) => ({ ignored: [...s.ignored, ringing.id] }))} />}
         {searching && <Search channels={channels} onClose={() => set({ searching: false })} onPick={(m) => jumpTo(m.channelId, m.id)} />}

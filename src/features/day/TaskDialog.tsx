@@ -10,7 +10,7 @@ export function TaskDialog({ task, onClose }: { task?: Task | undefined; onClose
       onSave={(data) => api(task ? '/tasks/' + task.id : '/tasks', { method: task ? 'PATCH' : 'POST', body: { text: data.get('text'), due: data.get('due') || null } })}
       danger={task && { label: 'Borrar', confirm: '¿Borrar este pendiente?', run: () => api('/tasks/' + task.id, { method: 'DELETE' }) }}>
       <Field label="¿Qué hay que hacer?" name="text" defaultValue={task?.text} required maxLength={300} autoFocus />
-      <Field label="Para cuándo (opcional)" name="due" type="date" defaultValue={task?.due ?? ''} />
+      <Field label="Para cuándo (opcional)" name="due" type="date" defaultValue={task?.due ?? ''} hint="El día que vence, tu equipo lo ve en «Mi equipo»." />
     </Dialog>
   )
 }

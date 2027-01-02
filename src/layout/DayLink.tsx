@@ -1,12 +1,12 @@
 // What is at hand from anywhere: asking someone for something, and your day.
 import { edit, showDay } from '../store/actions.ts'
-import { waitingOf } from '../store/selectors.ts'
+import { isDay, waitingOf } from '../store/selectors.ts'
 import { useApp } from '../store/store.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { row } from './row.ts'
 
 export function DayLink() {
-  const here = useApp((s) => s.view === 'day'), waiting = useApp(waitingOf)
+  const here = useApp(isDay), waiting = useApp(waitingOf)
   return (
     <div className="shrink-0 px-2">
       <button data-slot="button" type="button" className={row} onClick={() => edit({ kind: 'ask' })}><Icon name="hand" size={18} />Pedir ayuda</button>

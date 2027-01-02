@@ -6,11 +6,12 @@ import type { Context } from '../../core/context.ts'
 import { json, need, parse } from '../../core/http.ts'
 
 export function taskRoutes(api: Router, ctx: Context) {
-  const { one, run, tell, notifyPerson, taskById } = ctx
+  const { one, run, tell, notifyPerson, teamChanged, taskById } = ctx
 
   const share = (id: string) => {
     const task = taskById(id)!
     tell(task.userId, { t: 'task', task })
+    teamChanged()
     return task
   }
   const mine = (req: Request) => {
@@ -37,6 +38,7 @@ export function taskRoutes(api: Router, ctx: Context) {
     const task = mine(req)
     run('DELETE FROM tasks WHERE id = ?', task.id)
     tell(task.userId, { t: 'task-deleted', id: task.id })
+    teamChanged()
     res.json({ ok: true })
   })
 }

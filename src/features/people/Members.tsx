@@ -1,7 +1,7 @@
 // Everyone in the team, grouped by their first team, with who is offline at the end.
 import { useContext } from 'react'
-import { AVAILABILITY, type Channel, type Member, type Position, type Presence, type Role } from '../../../shared/schema.ts'
-import { personStyle, ShowProfile } from '../../lib/people.ts'
+import type { Channel, Member, Position, Presence, Role } from '../../../shared/schema.ts'
+import { personStyle, ShowProfile, stateText } from '../../lib/people.ts'
 import { Avatar } from '../../ui/Avatar.tsx'
 import { IconButton } from '../../ui/Button.tsx'
 import { cn } from '../../ui/cn.ts'
@@ -42,7 +42,7 @@ export function Members({ members, roles, channels, online, voice, self, admin, 
                   const label = r.id === g.id ? position(m, r.id) : [r.name, position(m, r.id)].filter(Boolean).join(' · ')
                   return label && <em key={r.id} className={tag}>{label}</em>
                 })}
-                {here && m.availability !== 'available' && <small className="block">{AVAILABILITY[m.availability]}</small>}
+                {here && (m.focus || m.availability !== 'available') && <small className="block">{stateText(m)}</small>}
                 {room && <small className="block">{room.direct ? 'En llamada' : `En ${room.name}`}</small>}
                 {m.status && <small className="block">{m.status}</small>}
               </span>
