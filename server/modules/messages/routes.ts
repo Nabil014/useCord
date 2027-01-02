@@ -24,6 +24,7 @@ export function messageRoutes(api: Router, ctx: Context) {
 
   const reachable = (userId: string, channelId: string) => {
     const channel = visible(userId, channelId) as Channel & { grouped: number } // Voice rooms have their own chat too.
+    need(channel.mode === 'open' || canManage(userId, channel), 403, 'En este canal solo escribe quien lo administra.')
     if (channel.direct && !channel.grouped) {
       need(one('SELECT 1 FROM channel_members m JOIN users u ON u.id = m.user_id WHERE m.channel_id = ? AND u.id != ? AND u.disabled = 0',
         channelId, userId), 409, 'Esa persona ya no está en el equipo.')

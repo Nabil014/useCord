@@ -52,5 +52,9 @@ export interface Message {
   pinned: number | null; pinnedBy: string | null
   /** Who wrote it first, if it was forwarded. Never where it came from: that channel may be private. */
   forwardedFrom: string | null
+  /** In a channel of announcements, who said they know. */
+  acks: string[]
+  /** The room it called everyone to. It may be gone. */
+  callId: string | null
 }
 export type SearchResult = Message

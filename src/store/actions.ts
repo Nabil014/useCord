@@ -1,5 +1,5 @@
 // What you can do from anywhere in the app. Each one changes the shared state, and asks the server when it has to.
-import type { Channel, HelpRequest, Member, Task } from '../../shared/schema.ts'
+import type { Channel, HelpRequest, Member, Message, Task } from '../../shared/schema.ts'
 import { api, messageOf } from '../lib/api.ts'
 import { channelIn, DAY, MESSAGES, TEAM } from '../lib/address.ts'
 import { narrow } from '../lib/screen.ts'
@@ -22,7 +22,7 @@ export function updateChannels(channels: Channel[]) {
   set({ channels, ...(lost && { callId: null, notice: 'La sala se ha borrado o ya no tienes acceso.' }) })
 }
 /** One you just made, without waiting for the server to tell everyone. */
-const addChannel = (c: Channel) => updateChannels([...get().channels.filter((x) => x.id !== c.id), c])
+export const addChannel = (c: Channel) => updateChannels([...get().channels.filter((x) => x.id !== c.id), c])
 
 /** What changes to put a channel on screen. */
 const at = (c: Channel | undefined) => ({ current: c?.id, view: c?.direct ? 'direct' as const : 'team' as const, menu: false })
@@ -83,9 +83,12 @@ export const createInvite = () => attempt(async () => {
   set({ invite: `${location.origin}/#invite=${code}` })
 })
 
-const put = <T extends { id: string }>(list: T[], item: T) => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item])
+const put = <T extends { id: string | number }>(list: T[], item: T) => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item])
 /** Something asked of you or by you, new or changed. */
 export const putRequest = (request: HelpRequest) => set((s) => ({ requests: put(s.requests, request) }))
 /** In the order the server gives them: first what is due first. */
 export const putTask = (task: Task) => set((s) => ({ tasks: put(s.tasks, task).sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9') || a.created - b.created) }))
 export const dropTask = (id: string) => set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }))
+export const putAnnouncement = (m: Message) => set((s) => ({ announcements: put(s.announcements, m) }))
+export const dropAnnouncement = (id: number) => set((s) => ({ announcements: s.announcements.filter((m) => m.id !== id) }))
+export const dropCall = (id: number) => set((s) => ({ calls: s.calls.filter((c) => c.message.id !== id) }))

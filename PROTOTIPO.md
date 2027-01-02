@@ -204,7 +204,7 @@ Cada integración se conecta y desconecta en «Integraciones». La app funciona 
 | Transcripción | En curso (issue #60) |
 | Votaciones | Pendiente (issue #36) |
 | Canales de texto, mensajes privados y `@todos` | Ya existen |
-| Comunicados con «Enterado» y llamar a todos | Por construir |
+| Comunicados con «Enterado» y llamar a todos | Ya existen |
 | Resumen, tablero, ficha, pendientes y «Qué me perdí» | Por construir. Hay un primer resumen en la rama del issue #60 |
 | Notas, decisiones, plantillas, temporizador y emojis flotantes | Por construir |
 | Mi día, pedidos, pendientes, reporte del día, concentración y vista de equipo | Ya existen |

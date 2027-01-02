@@ -51,6 +51,10 @@ export type ServerEvent =
   | { t: 'request'; request: HelpRequest; due?: boolean }
   | { t: 'task'; task: Task }
   | { t: 'task-deleted'; id: string }
+  /** Someone has read a channel of announcements up to there. */
+  | { t: 'seen'; channelId: string; userId: string; id: number }
+  /** Someone calls everyone in a channel: `message` says why and to which room. */
+  | { t: 'call-all'; message: Message; channel: string; urgent: boolean }
   /** Something in «Mi equipo» is different. */
   | { t: 'team-changed' }
   | { t: 'focus-over' }

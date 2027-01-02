@@ -1,6 +1,6 @@
 // The app once you are in: the left side, what you are looking at, the people, and what opens over them.
 import { useMemo } from 'react'
-import { IncomingCall } from '../features/call/index.ts'
+import { CallAllRinging, IncomingCall } from '../features/call/index.ts'
 import { typingText, useTypists } from '../features/chat/index.ts'
 import { usePush } from '../features/push/index.ts'
 import { Search } from '../features/search/index.ts'
@@ -10,7 +10,7 @@ import { DirectList } from '../layout/DirectList.tsx'
 import { SidePanel } from '../layout/SidePanel.tsx'
 import { Toasts } from '../ui/Toasts.tsx'
 import { assignPeople, ShowProfile } from '../lib/people.ts'
-import { edit, jumpTo, startCall } from '../store/actions.ts'
+import { dropCall, edit, jumpTo, open, startCall } from '../store/actions.ts'
 import { channelOf, isDay, isQuiet, readingOf, ringingOf, themeNow } from '../store/selectors.ts'
 import { get, set, useApp, usePick } from '../store/store.ts'
 import { subscribe, useConnection } from './connection.ts'
@@ -21,7 +21,7 @@ import { useAppEffects } from './effects.ts'
 const showProfile = (id: string) => edit(id === get().account.id ? { kind: 'profile' } : { kind: 'person', id })
 
 export function Home({ onSignedOut }: { onSignedOut: () => void }) {
-  const { account, members, channels, people, searching, view } = usePick('account', 'members', 'channels', 'people', 'searching', 'view')
+  const { account, members, channels, people, searching, view, calls } = usePick('account', 'members', 'channels', 'people', 'searching', 'view', 'calls')
   // Before anything is drawn. Everything below is drawn again with it when a photo or a name changes.
   useMemo(() => assignPeople(members), [members])
   useTheme(useApp(themeNow))
@@ -51,6 +51,8 @@ export function Home({ onSignedOut }: { onSignedOut: () => void }) {
           {!day && people[kind] && <PeoplePanel />}
         </div>
         {ringing && <IncomingCall silent={quiet} from={ringing} onAnswer={() => startCall(ringing)} onIgnore={() => set((s) => ({ ignored: [...s.ignored, ringing.id] }))} />}
+        {!ringing && calls[0] && <CallAllRinging key={calls[0].message.id} {...calls[0]} onIgnore={() => dropCall(calls[0]!.message.id)}
+          onJoin={() => { const { message } = calls[0]!, room = channels.find((c) => c.id === message.callId); dropCall(message.id); if (room) open(room) }} />}
         {searching && <Search channels={channels} onClose={() => set({ searching: false })} onPick={(m) => jumpTo(m.channelId, m.id)} />}
         <Dialogs push={push} onSignedOut={onSignedOut} />
       </div>

@@ -10,6 +10,7 @@ import { Button, IconButton } from '../../ui/Button.tsx'
 import { cn } from '../../ui/cn.ts'
 import { box } from '../../ui/Field.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { CallLine, Seen } from './Announcement.tsx'
 import { Attachment, draw } from './MessageText.tsx'
 import { Reactions, SUPER } from './Reactions.tsx'
 import { formatKey } from './compose.ts'
@@ -24,13 +25,13 @@ const mark = 'flex items-center gap-1 text-xs text-dim'
 const act = 'size-8'
 
 interface Props {
-  m: Message; same: boolean; user: User; canDelete: boolean; canPin: boolean; focused: boolean; nameOf: (id: string) => string
+  m: Message; same: boolean; user: User; canDelete: boolean; canPin: boolean; canReply: boolean; readers: Record<string, number> | null; focused: boolean; nameOf: (id: string) => string
   onReply: () => void; onForward: () => void; onJump: (id: number) => void; onError: (e: unknown) => void
   /** It was unfolded or folded back. */
   onResize: () => void
 }
 
-export function MessageView({ m, same, user, canDelete, canPin, focused, nameOf, onReply, onForward, onJump, onError, onResize }: Props) {
+export function MessageView({ m, same, user, canDelete, canPin, canReply, readers, focused, nameOf, onReply, onForward, onJump, onError, onResize }: Props) {
   const [draft, setDraft] = useState<string | null>(null)
   const [unfolded, setUnfolded] = useState<boolean | null>(null)
   const article = useRef<HTMLElement>(null)
@@ -88,6 +89,8 @@ export function MessageView({ m, same, user, canDelete, canPin, focused, nameOf,
       )}
       {!!m.files.length && <div className="my-1.5 flex flex-wrap items-start gap-2">{m.files.map((f) => <Attachment key={f.id} file={f} several={m.files.length > 1} />)}</div>}
       {m.pinned && <p className={mark} title={`${m.pinnedBy ? `Fijado por ${m.pinnedBy}, ` : ''}${time.format(m.pinned)}`}><Icon name="pin" size={13} />Fijado</p>}
+      {m.callId && <CallLine roomId={m.callId} created={m.created} />}
+      {readers && <Seen m={m} readers={readers} me={user.id} />}
       <Reactions list={m.reactions} user={user} nameOf={nameOf} onReact={react} />
       {/* Under the pointer or with the focus inside. On a touch screen, after touching the message. */}
       <div className={cn('on-message absolute -top-4 right-4 z-1 flex rounded-lg border border-line bg-surface p-0.5 opacity-0 shadow-pop pointer-events-none',
@@ -101,7 +104,7 @@ export function MessageView({ m, same, user, canDelete, canPin, focused, nameOf,
           </>
           : <>
             <IconButton icon="smile" size={16} label="Reaccionar" className={act} onClick={() => { setBig(false); setPicking(true) }} />
-            <IconButton icon="reply" size={16} label="Responder" className={act} onClick={onReply} />
+            {canReply && <IconButton icon="reply" size={16} label="Responder" className={act} onClick={onReply} />}
             <IconButton icon="forward" size={16} label="Reenviar" className={act} onClick={onForward} />
             {m.userId === user.id && !m.forwardedFrom && <IconButton icon="edit" size={16} label="Editar mensaje" title="Editar" className={act} onClick={() => setDraft(m.text)} />}
             {canPin && <IconButton icon="pin" size={16} label={m.pinned ? 'Desfijar mensaje' : 'Fijar mensaje'} title={m.pinned ? 'Desfijar' : 'Fijar'} aria-pressed={!!m.pinned} className={act}

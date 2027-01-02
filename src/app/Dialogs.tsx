@@ -1,6 +1,7 @@
 // The dialog that is open, if any. Anyone opens one with `edit({ kind: … })`.
 import { AccountDialog } from '../features/account/index.ts'
 import { LogDialog, MemberDialog, TeamMemberDialog, TeamsDialog } from '../features/admin/index.ts'
+import { CallAllDialog } from '../features/call/index.ts'
 import { CategoryDialog, ChannelDialog, moveChannel, TopicDialog } from '../features/channels/index.ts'
 import { AskDialog, didToday, ReportDialog, TaskDialog } from '../features/day/index.ts'
 import { AddPeopleDialog, GroupDialog, NewGroupDialog } from '../features/groups/index.ts'
@@ -9,7 +10,7 @@ import type { Push } from '../features/push/index.ts'
 import { ServerDialog } from '../features/server/index.ts'
 import { api } from '../lib/api.ts'
 import { teamsOf } from '../lib/teams.ts'
-import { closeDialog, edit, messageTo, open, openGroup, putRequest, startCall } from '../store/actions.ts'
+import { addChannel, closeDialog, edit, messageTo, open, openGroup, putRequest, startCall } from '../store/actions.ts'
 import { themeNow, useLed, useOnline, useSelf } from '../store/selectors.ts'
 import { get, set, useApp, usePick, type Editing } from '../store/store.ts'
 
@@ -65,6 +66,7 @@ export function Dialogs({ push, onSignedOut }: { push: Push; onSignedOut: () => 
     case 'ask': return <AskDialog people={members.filter((m) => m.id !== self.id)} to={editing.to} onSent={putRequest} onClose={close} />
     case 'task': return <TaskDialog task={editing.task} onClose={close} />
     case 'report': return <ReportDialog report={editing.report} did={didToday(get().tasks, get().requests, self.id)} onClose={close} />
+    case 'call-all': return <CallAllDialog channel={editing.channel} onCalled={(room) => { addChannel(room); open(room) }} onClose={close} />
     case 'new-group': return <NewGroupDialog people={members.filter((m) => m.id !== self.id)} onMade={openGroup} onClose={close} />
     case 'group': case 'add-people': return <GroupEditing id={editing.id} adding={editing.kind === 'add-people'} />
     case 'teams': return <TeamsDialog roles={roles} positions={positions} onClose={close} />

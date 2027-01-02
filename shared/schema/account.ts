@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import type { Category, Channel, Unread } from './channels.ts'
 import { name, password, email, type User } from './common.ts'
+import type { Message } from './messages.ts'
 import type { HelpRequest, Task } from './requests.ts'
 import type { Member, Role, Position, ServerProfile } from './team.ts'
 
@@ -52,4 +53,6 @@ export const totpCode = z.object({ code: secondStep })
 export interface Me { server: ServerProfile; user: User & { twoStep: number; email: string | null; google: boolean }; channels: Channel[]; categories: Category[]; roles: Role[]; positions: Position[]; members: Member[]; maxUpload: number; unread: Record<string, Unread>
   /** Channels this person silenced: no sound or notification from them. */
   muted: string[]
-  requests: HelpRequest[]; tasks: Task[] }
+  requests: HelpRequest[]; tasks: Task[]
+  /** Recent announcements you haven't confirmed, oldest first. */
+  announcements: Message[] }

@@ -4,6 +4,11 @@ import { id, title, messageId } from './common.ts'
 import { roleIds } from './team.ts'
 
 export const channelType = z.enum(['text', 'voice'], 'Tipo de canal no válido.')
+/** Who writes: everyone who sees it, only who manages it, or the same but everyone is told and confirms each message. */
+export const CHANNEL_MODES = { open: 'Todos', readonly: 'Solo quien lo administra', announce: 'Comunicados' }
+export type ChannelMode = keyof typeof CHANNEL_MODES
+const mode = z.enum(Object.keys(CHANNEL_MODES) as ChannelMode[], 'Modo no válido.')
+const purpose = z.string().trim().max(200, 'La descripción admite hasta 200 caracteres.')
 const maxPeople = z.int().min(2, 'El límite de personas va de 2 a 100.').max(100, 'El límite de personas va de 2 a 100.')
 const maxScreens = z.int().min(0, 'El límite de pantallas va de 0 a 10.').max(10, 'El límite de pantallas va de 0 a 10.')
 export const newChannel = z.object({
@@ -13,9 +18,10 @@ export const newChannel = z.object({
   private: z.boolean().default(false),
   roles: roleIds.default([]),
   temporary: z.boolean().default(false),
+  purpose: purpose.default(''), mode: mode.default('open'),
 })
 export const channelChanges = z.object({
-  name: title, private: z.boolean(), roles: roleIds, maxPeople, maxScreens,
+  name: title, private: z.boolean(), roles: roleIds, maxPeople, maxScreens, purpose, mode,
 }).partial()
 // A private group. An empty name shows who is in it instead.
 const groupName = z.string().trim().max(40, 'El nombre admite hasta 40 caracteres.')
@@ -28,6 +34,8 @@ export const layout = z.object({
   categories: z.array(id).max(100),
   channels: z.array(z.object({ id, categoryId: id.nullable() })).max(500),
 })
+/** Calling everyone in a channel. `urgent` also rings for who is concentrating. */
+export const callAll = z.object({ reason: z.string('Escribe el motivo.').trim().min(1, 'Escribe el motivo.').max(200, 'El motivo admite hasta 200 caracteres.'), urgent: z.boolean().default(false) })
 export const read = z.object({ id: messageId })
 export const mute = z.object({ muted: z.boolean() })
 export type ChannelType = z.infer<typeof channelType>
@@ -36,6 +44,8 @@ export interface Category { id: string; name: string }
 export interface Group { title: string; people: string[]; owner: string; max: number }
 export interface Channel {
   id: string; name: string; type: ChannelType; categoryId: string | null
+  /** What it is for, if it was written. */
+  purpose: string; mode: ChannelMode
   private: number; temporary: number; maxPeople: number; maxScreens: number
   /** A private conversation: between two people, where `name` and `peer` are the other one, or of a `group`. */
   direct: number; peer?: string

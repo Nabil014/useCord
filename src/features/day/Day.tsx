@@ -2,9 +2,9 @@
 import { useEffect, useState } from 'react'
 import { turnOf, type HelpRequest, type Task } from '../../../shared/schema.ts'
 import { api } from '../../lib/api.ts'
-import { dayOf, hour } from '../../lib/dates.ts'
+import { ago, dayOf, hour } from '../../lib/dates.ts'
 import type { Subscribe } from '../../lib/events.ts'
-import { attempt, edit, putTask, showDay, showTeam } from '../../store/actions.ts'
+import { attempt, edit, jumpTo, putTask, showDay, showTeam } from '../../store/actions.ts'
 import { useSelf, waitingOf } from '../../store/selectors.ts'
 import { set, useApp, usePick } from '../../store/store.ts'
 import { Button, IconButton } from '../../ui/Button.tsx'
@@ -12,6 +12,7 @@ import { cn } from '../../ui/cn.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Hint } from '../../ui/Text.tsx'
 import { Part } from './Part.tsx'
+import { acknowledge } from '../chat/index.ts'
 import { RequestCard } from './RequestCard.tsx'
 import { Team } from './Team.tsx'
 import { useTeamDay } from './useTeamDay.ts'
@@ -40,7 +41,7 @@ function TaskRow({ task, now }: { task: Task; now: number }) {
 }
 
 function Mine({ now, subscribe, onTalk }: { now: number; subscribe: Subscribe; onTalk: (userId: string) => void }) {
-  const { requests, tasks, members } = usePick('requests', 'tasks', 'members')
+  const { requests, tasks, members, announcements, channels } = usePick('requests', 'tasks', 'members', 'announcements', 'channels')
   const self = useSelf(), waiting = useApp(waitingOf)
   const report = useTeamDay(dayOf(now), subscribe).team?.reports.find((r) => r.userId === self.id)
   const open = requests.filter((r) => r.status !== 'done')
@@ -64,6 +65,13 @@ function Mine({ now, subscribe, onTalk }: { now: number; subscribe: Subscribe; o
     </div>
     <div className="grid items-start gap-8 wide:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] wide:gap-12">
       <div className="grid gap-8">
+        {!!announcements.length && <Part title="Comunicados sin confirmar">{announcements.map((m) => { const channel = channels.find((c) => c.id === m.channelId); return (
+          <article key={m.id} aria-label={`Comunicado de ${m.author}`} className="border-b border-line py-4 last:border-0">
+            <p className="text-sm text-dim"><strong className="font-semibold text-ink">{m.author}</strong>{channel && ` en ${channel.name}`} · {ago(m.created, now)}</p>
+            <p className="mt-1 line-clamp-4 whitespace-pre-wrap wrap-anywhere">{m.text || m.files[0]?.name}</p>
+            <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" look="primary" onClick={() => acknowledge(m.id)}>Enterado</Button><Button size="sm" onClick={() => jumpTo(m.channelId, m.id)}>Ver en el canal</Button></div>
+          </article>
+        ) })}</Part>}
         <Part title="Te esperan">{forMe.map(card)}{!forMe.length && <Hint className="py-4">Aquí verás las dudas, los bloqueos y las revisiones que te pidan.</Hint>}</Part>
         <Part title="Lo que pediste">{mine.map(card)}{!mine.length && <Hint className="py-4">Cuando pidas ayuda o una revisión, verás aquí cómo va.</Hint>}</Part>
       </div>

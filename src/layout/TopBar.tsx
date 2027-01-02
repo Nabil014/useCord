@@ -1,6 +1,6 @@
 // Over the page: what is on screen, and what you can open beside it. In a room it fades out with the controls.
 import { GroupFace } from '../features/groups/index.ts'
-import { showMessages, startCall, toggleBoard, togglePeople, toggleRoomChat } from '../store/actions.ts'
+import { edit, showMessages, startCall, toggleBoard, togglePeople, toggleRoomChat } from '../store/actions.ts'
 import { channelOf, isBoardOpen, isRoomChatOpen, useOnline } from '../store/selectors.ts'
 import { set, useApp, usePick } from '../store/store.ts'
 import { Avatar } from '../ui/Avatar.tsx'
@@ -17,12 +17,16 @@ export function TopBar() {
       {!!channel?.direct && <IconButton icon="left" label="Volver a mensajes" className="md:hidden" onClick={showMessages} />}
       <IconButton icon="menu" label="Canales" aria-expanded={menu} className="md:hidden" onClick={() => set({ menu: !menu })} />
       <span className="small-face max-md:ml-1">{channel?.group ? <GroupFace /> : channel?.direct ? <Avatar id={channel.peer!} name={channel.name} online={online.has(channel.peer!)} />
-        : channel && <Icon name={channel.private ? 'lock' : channel.type === 'text' ? 'hash' : 'voice'} className="text-dim" />}</span>
-      <h2 className="ml-1 min-w-0 flex-1 truncate text-lg font-bold">{channel?.name ?? 'Sin canales'}</h2>
+        : channel && <Icon name={channel.private ? 'lock' : channel.mode === 'announce' ? 'news' : channel.type === 'text' ? 'hash' : 'voice'} className="text-dim" />}</span>
+      <div className="ml-1 min-w-0 flex-1 leading-tight">
+        <h2 className="truncate text-lg leading-tight font-bold">{channel?.name ?? 'Sin canales'}</h2>
+        {channel?.purpose && <p className="truncate text-sm text-dim" title={channel.purpose}>{channel.purpose}</p>}
+      </div>
       {!connected && <span className="text-sm font-semibold text-live" role="status">Reconectando…</span>}
       {channel?.type === 'voice' && <IconButton icon="chat" label="Chat de la sala" aria-pressed={chatOpen} onClick={() => toggleRoomChat(channel, chatOpen)}>
         <Badge unread={unread[channel.id]} className="absolute -top-0.5 -right-0.5" />
       </IconButton>}
+      {channel?.manage && !channel.temporary && <IconButton icon="phone" label="Llamar a todos" onClick={() => edit({ kind: 'call-all', channel })} />}
       {channel && <IconButton icon="draw" label="Pizarra" aria-pressed={boardOpen} onClick={() => toggleBoard(channel)} />}
       <IconButton icon="users" label="Miembros" aria-expanded={people[kind]} onClick={() => togglePeople(kind)} />
       {!!channel?.peer && callId !== channel.id && <>

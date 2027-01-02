@@ -21,6 +21,7 @@ import { startSweep } from './modules/channels/sweep.ts'
 import { conversationRoutes } from './modules/conversations/routes.ts'
 import { fileRoutes } from './modules/files/routes.ts'
 import { memberRoutes } from './modules/members/routes.ts'
+import { announcementRoutes } from './modules/messages/announcements.ts'
 import { messageRoutes } from './modules/messages/routes.ts'
 import { pushRoutes } from './modules/push/routes.ts'
 import { adminRoutes } from './modules/server/admin.ts'
@@ -65,7 +66,7 @@ export async function createApp(options: Options) {
   })
   for (const routes of [
     accountRoutes, appearanceRoutes, twoFactorRoutes, pushRoutes, serverRoutes, adminRoutes, memberRoutes, teamRoutes, positionRoutes,
-    channelRoutes, categoryRoutes, personalRoutes, messageRoutes, conversationRoutes, fileRoutes,
+    channelRoutes, categoryRoutes, personalRoutes, messageRoutes, announcementRoutes, conversationRoutes, fileRoutes,
     requestRoutes, taskRoutes, reportRoutes, boardRoutes, soundboardRoutes, voiceRoutes, moderationRoutes,
   ]) routes(api, ctx)
   transcripts.routes(api, json, (userId, id) => room(userId, id).id)

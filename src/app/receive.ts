@@ -5,7 +5,7 @@ import { newsOf } from '../features/day/index.ts'
 import { isSubscribed, notify } from '../features/push/index.ts'
 import { summarize, summaryChanged, support } from '../features/transcription/index.ts'
 import { play } from '../lib/sounds.ts'
-import { dropTask, goTo, putRequest, putTask, setNotice, showDay, updateChannels } from '../store/actions.ts'
+import { dropAnnouncement, dropCall, dropTask, goTo, open, putAnnouncement, putRequest, putTask, setNotice, showDay, updateChannels } from '../store/actions.ts'
 import { isQuiet, readingOf, selfOf, waitingOf } from '../store/selectors.ts'
 import { get, set } from '../store/store.ts'
 
@@ -19,7 +19,9 @@ function unseen({ message }: Arrived<'message'>) {
   const mentioned = message.mentions.includes(me), before = s.unread[channelId]
   set({ unread: { ...s.unread, [channelId]: { count: (before?.count ?? 0) + 1, mentions: (before?.mentions ?? 0) + Number(mentioned) } } })
   const from = s.channels.find((c) => c.id === channelId)
-  if (isQuiet(s) || s.muted.includes(channelId) || !(mentioned || from?.direct)) return
+  const news = from?.mode === 'announce'
+  if (news) putAnnouncement(message)
+  if (message.callId || isQuiet(s) || s.muted.includes(channelId) || !(mentioned || from?.direct || news)) return
   play('message')
   if (document.hidden && isSubscribed()) return // Out of sight, the server sends it to this browser.
   const title = from?.group ? `${author} en ${from.name}` : from?.direct ? author : `${author} en #${from?.name ?? ''}`
@@ -39,6 +41,21 @@ function requestChanged({ request, due }: Arrived<'request'>) {
   if (document.hidden) return void notify(me, news, request.text.slice(0, 140), request.id, null, showDay)
   // In your day it is already on screen.
   if (s.view !== 'day') toast(news, { id: request.id, description: request.text.slice(0, 140), action: { label: 'Ver', onClick: showDay } })
+}
+
+/** Someone calls everyone. In another call it is only told; concentrating, only if it is urgent. */
+function everyoneCalled({ message, channel, urgent }: Arrived<'call-all'>) {
+  const s = get(), me = selfOf(s), roomId = message.callId!
+  if (s.callId === roomId || me.availability === 'dnd' || (me.focus && !urgent)) return
+  const title = `${message.author} llama a todos en ${channel}`
+  const join = () => { const room = get().channels.find((c) => c.id === roomId); if (room) open(room) }
+  if (s.callId) {
+    play('message')
+    return void toast(title, { id: roomId, duration: 30_000, description: message.text, action: { label: 'Unirme', onClick: join } })
+  }
+  set({ calls: [...s.calls, { message, channel, urgent }] })
+  setTimeout(() => dropCall(message.id), 30_000)
+  if (document.hidden && !isSubscribed()) notify(me.id, title, message.text, roomId, message.channelId, () => goTo(message.channelId))
 }
 
 function focusOver() {
@@ -65,6 +82,9 @@ export function receive(e: ServerEvent) {
     case 'members': return set({ members: e.members })
     case 'presence': return set({ presence: e, since: Object.fromEntries(Object.entries(e.ages).map(([id, age]) => [id, Date.now() - age])) })
     case 'message': return unseen(e)
+    case 'message-updated': if (e.message.acks.includes(get().account.id)) dropAnnouncement(e.message.id); return
+    case 'message-deleted': dropCall(e.id); return dropAnnouncement(e.id)
+    case 'call-all': return everyoneCalled(e)
     case 'channel-muted': return set((s) => ({ muted: [...s.muted.filter((id) => id !== e.channelId), ...(e.muted ? [e.channelId] : [])] }))
     case 'muted': if (e.channelId === callId) setNotice('Un administrador te ha silenciado.'); return
     case 'move': if (e.from === callId) set({ callId: e.channelId, current: e.channelId, notice: 'Un administrador te ha movido de sala.' }); return

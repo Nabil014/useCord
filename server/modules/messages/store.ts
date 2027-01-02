@@ -2,6 +2,7 @@ import type { Attached, Message, Unread } from '../../../shared/schema.ts'
 import type { Access } from '../../core/access.ts'
 import type { Directory } from '../../core/directory.ts'
 import type { Db } from '../../core/db.ts'
+import { DAY } from '../../core/crypto.ts'
 import { pieces } from '../../../shared/code.ts'
 
 /** Messages as everyone reads them, and what each person has pending. */
@@ -10,7 +11,7 @@ export function createMessages({ all, run }: Db, { SEES, channelFor }: Access, {
   const MESSAGE = `SELECT m.id, m.channel_id channelId, m.user_id userId, u.name author, m.text, m.created, m.edited,
     m.reply_to replyTo, ru.name replyAuthor, substr(coalesce(nullif(r.text, ''), ${FIRST_FILE('r.id')}), 1, 140) replyText,
     m.pinned, (SELECT name FROM users WHERE id = m.pinned_by) pinnedBy,
-    (SELECT name FROM users WHERE id = m.forwarded_from) forwardedFrom
+    (SELECT name FROM users WHERE id = m.forwarded_from) forwardedFrom, m.call_id callId
     FROM messages m JOIN users u ON u.id = m.user_id
     LEFT JOIN messages r ON r.id = m.reply_to LEFT JOIN users ru ON ru.id = r.user_id`
   /** Adds files, reactions and mentions to rows read with MESSAGE. */
@@ -20,6 +21,7 @@ export function createMessages({ all, run }: Db, { SEES, channelFor }: Access, {
     const reactions = all<{ message: number; user: string; emoji: string; super: number }>(
       `SELECT message_id message, user_id user, emoji, super FROM reactions WHERE ${among} ORDER BY rowid`, ids)
     const mentions = all<{ message: number; user: string }>(`SELECT message_id message, user_id user FROM mentions WHERE ${among}`, ids)
+    const acks = all<{ message: number; user: string }>(`SELECT message_id message, user_id user FROM acks WHERE ${among}`, ids)
     const files = all<Attached & { message: number }>(
       `SELECT message_id message, f.id, f.name, f.mime, f.size FROM message_files JOIN files f ON f.id = file_id WHERE ${among} ORDER BY position`, ids)
     for (const m of rows) {
@@ -29,6 +31,7 @@ export function createMessages({ all, run }: Db, { SEES, channelFor }: Access, {
         const same = mine.filter((r) => r.emoji === emoji)
         return { emoji, users: same.map((r) => r.user), supers: same.filter((r) => r.super).map((r) => r.user) }
       })
+      m.acks = acks.filter((x) => x.message === m.id).map((x) => x.user)
       m.mentions = mentions.filter((x) => x.message === m.id).map((x) => x.user)
     }
     return rows
@@ -61,7 +64,12 @@ export function createMessages({ all, run }: Db, { SEES, channelFor }: Access, {
     return Object.fromEntries(rows.map(({ channel, count, mentions }) => [channel, { count, mentions }]))
   }
 
+  /** What this person was told in the last month, since they joined, and hasn't said they know. */
+  const announcementsFor = (userId: string) => complete(all<Message>(`${MESSAGE} JOIN channels c ON c.id = m.channel_id JOIN users me ON me.id = ?
+    WHERE c.mode = 'announce' AND ${SEES} AND m.user_id != me.id AND m.created >= max(me.created, ?)
+      AND NOT EXISTS (SELECT 1 FROM acks a WHERE a.message_id = m.id AND a.user_id = me.id) ORDER BY m.id LIMIT 50`, userId, userId, Date.now() - 30 * DAY))
+
   const mutedBy = (userId: string) => all<{ id: string }>('SELECT channel_id id FROM muted_channels WHERE user_id = ?', userId).map((r) => r.id)
 
-  return { MESSAGE, complete, messageById, saveMentions, unreadFor, mutedBy }
+  return { MESSAGE, complete, messageById, saveMentions, unreadFor, announcementsFor, mutedBy }
 }

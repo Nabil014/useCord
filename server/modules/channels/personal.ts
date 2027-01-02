@@ -5,12 +5,14 @@ import { parse, json } from '../../core/http.ts'
 import type { Context } from '../../core/context.ts'
 
 export function personalRoutes(api: Router, ctx: Context) {
-  const { run, channelFor, visible, members, clients, send } = ctx
+  const { run, channelFor, visible, members, clients, send, broadcast } = ctx
 
   api.post('/channels/:id/read', json, (req, res) => {
     const channel = visible(req.user.id, parse(input.byId, req.params).id)
+    const { id } = parse(input.read, req.body)
     run(`INSERT INTO reads VALUES (?,?,?) ON CONFLICT (user_id, channel_id) DO UPDATE SET last_id = max(last_id, excluded.last_id)`,
-      req.user.id, channel.id, parse(input.read, req.body).id)
+      req.user.id, channel.id, id)
+    if (channel.mode === 'announce') broadcast({ t: 'seen', channelId: channel.id, userId: req.user.id, id }, channel.id)
     res.json({ ok: true })
   })
   api.put('/channels/:id/mute', json, (req, res) => {

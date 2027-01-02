@@ -165,6 +165,14 @@ export const migrations: string[] = [
      created INTEGER NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (day, user_id)) WITHOUT ROWID;
    CREATE INDEX tasks_due ON tasks(due) WHERE done IS NULL;
    ALTER TABLE users ADD COLUMN focus_until INTEGER;`,
+  // What a channel is for, who writes in it, who confirmed each announcement, and the room that a call to everyone opened.
+  `ALTER TABLE channels ADD COLUMN purpose TEXT NOT NULL DEFAULT '';
+   ALTER TABLE channels ADD COLUMN mode TEXT NOT NULL DEFAULT 'open';
+   ALTER TABLE messages ADD COLUMN call_id TEXT;
+   CREATE INDEX messages_call ON messages(call_id) WHERE call_id IS NOT NULL;
+   CREATE TABLE acks (
+     message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
+     created INTEGER NOT NULL, PRIMARY KEY (message_id, user_id)) WITHOUT ROWID;`,
 ]
 
 export function migrate(db: DatabaseSync, steps: string[] = migrations) {

@@ -21,8 +21,8 @@ export const channelOf = (s: AppState) => {
   return current ?? s.channels.find((c) => c.type === 'text' && !c.direct)
 }
 export const addressOf = (s: AppState) => { const c = channelOf(s); return c ? channelPath(c.id) : s.view === 'direct' ? MESSAGES : s.view === 'crew' ? TEAM : DAY }
-/** How many requests wait for you to do something. */
-export const waitingOf = (s: AppState) => s.requests.filter((r) => turnOf(r) === s.account.id).length
+/** How many requests and announcements wait for you to do something. */
+export const waitingOf = (s: AppState) => s.requests.filter((r) => turnOf(r) === s.account.id).length + s.announcements.length
 export const isBoardOpen = (s: AppState) => { const c = channelOf(s); return !!c && s.drawing === c.id }
 /** The chat of a voice room is open. */
 export const isRoomChatOpen = (s: AppState) => { const c = channelOf(s); return c?.type === 'voice' && s.roomChat === c.id && !isBoardOpen(s) }

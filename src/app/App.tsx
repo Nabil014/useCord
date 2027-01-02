@@ -15,7 +15,11 @@ export function App() {
   const signedOut = () => { clearDrafts(); setUserId(null) }
   const load = useCallback(() => {
     setFailed('')
-    api<Me>('/me').then((me) => { startSession(me); setUserId(me.user.id) },
+    api<Me>('/me').then((me) => {
+      startSession(me)
+      document.documentElement.dataset.theme = me.server.theme // Before anything is drawn: later, the colors would be seen changing.
+      setUserId(me.user.id)
+    },
       (e) => (e instanceof ApiError && e.status === 401 ? signedOut() : setFailed(messageOf(e))))
   }, [])
   useEffect(load, [load])

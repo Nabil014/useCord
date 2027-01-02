@@ -7,6 +7,7 @@ import { Button, IconButton } from '../../ui/Button.tsx'
 import { cn } from '../../ui/cn.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { ErrorText } from '../../ui/Text.tsx'
+import { useReaders } from './Announcement.tsx'
 import { FormatBar } from './FormatBar.tsx'
 import { Forward } from './Forward.tsx'
 import { MessageView } from './Message.tsx'
@@ -63,6 +64,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
   useEffect(() => saveDraft(user.id, channel.id, text), [text])
   useEffect(() => onReturn(user.id, channel.id, (failed) => setText((next) => joined(failed, next))), [channel.id])
 
+  const readers = useReaders(channel, subscribe), canWrite = channel.mode === 'open' || !!channel.manage
   const typing = useSayTyping(channel.id, tell)
 
   const path = `/channels/${channel.id}/messages`
@@ -207,7 +209,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
   }
 
   return (
-    <div className="chat flex min-h-0 flex-1 flex-col bg-surface" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files) }}>
+    <div className="chat flex min-h-0 flex-1 flex-col bg-surface" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (canWrite) choose(e.dataTransfer.files) }}>
       <Pins pins={pins} canPin={canPin} onPick={jump} />
       <div className="messages flex flex-1 flex-col overflow-y-auto pt-3 pb-7 outline-offset-[-2px] [scrollbar-color:var(--high)_transparent] [scrollbar-width:thin] *:first:mt-auto" role="log" aria-label="Mensajes" tabIndex={0} ref={box} onScroll={track} onLoadCapture={() => { if (atEnd.current) box.current!.scrollTop = box.current!.scrollHeight }}>
         {more && <Button size="sm" className="mb-2 self-center" onClick={older}>Ver mensajes anteriores</Button>}
@@ -218,7 +220,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
           return <Fragment key={m.id}>
             {newDay && <p className="mx-4 mt-5 flex items-center gap-3 text-xs font-semibold text-dim before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line"><span>{day.format(m.created)}</span></p>}
             <MessageView m={m} same={!newDay && prev.userId === m.userId && m.created - prev.created < 300_000} user={user}
-              canDelete={m.userId === user.id || (!!user.admin && !channel.direct)} canPin={canPin} focused={focused?.id === m.id} nameOf={nameOf}
+              canDelete={m.userId === user.id || (!!user.admin && !channel.direct)} canPin={canPin} canReply={canWrite} readers={readers} focused={focused?.id === m.id} nameOf={nameOf}
               onReply={() => { setReplying(m); area.current?.focus() }} onForward={() => setForwarding(m)} onJump={jump} onResize={track} onError={(e) => setError(messageOf(e))} />
           </Fragment>
         })}
@@ -242,7 +244,8 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
         <Picked key={`${at}-${f.name}-${f.lastModified}`} file={f} onRemove={() => setFiles((now) => now.filter((x) => x !== f))} />
       ))}</ul>}
       {note && <p id="length-note" className={cn('mx-4 mb-1.5 text-sm text-dim', note.over && 'font-medium text-bad')}>{note.text}</p>}
-      <form className="relative mx-4 mb-4 flex flex-wrap items-end gap-1 rounded-xl border border-field bg-surface p-1.5 focus-within:border-focus focus-within:outline focus-within:outline-focus max-md:mx-2.5 max-md:mb-2.5" onSubmit={send}>
+      {canWrite && /(?<![\p{L}\p{N}_])@todos(?![\p{L}\p{N}_])/iu.test(text) && people.length > 1 && <p role="status" className="mx-4 mb-1.5 text-sm text-dim max-md:mx-2.5">Avisará a {people.length - 1} {people.length === 2 ? 'persona' : 'personas'}.</p>}
+      {!canWrite ? <p className="mx-4 mb-4 rounded-xl bg-raised px-4 py-3 text-dim max-md:mx-2.5 max-md:mb-2.5">En este canal solo escribe quien lo administra.</p> : <form className="relative mx-4 mb-4 flex flex-wrap items-end gap-1 rounded-xl border border-field bg-surface p-1.5 focus-within:border-focus focus-within:outline focus-within:outline-focus max-md:mx-2.5 max-md:mb-2.5" onSubmit={send}>
         {(formats || (selected && !!text)) && <FormatBar box={() => area.current} pinned={formats} />}
         <IconButton icon="plus" label="Adjuntar archivo" onClick={() => picker.current?.click()} />
         <input type="file" multiple hidden ref={picker} onChange={(e) => { choose(e.target.files ?? []); e.target.value = '' }} />
@@ -268,7 +271,7 @@ export function Chat({ channel, channels, user, members, maxUpload, subscribe, f
         <button data-slot="button" type="button" className="grid size-9 shrink-0 place-items-center rounded-md text-dim hover:bg-raised hover:text-ink aria-pressed:bg-mention aria-pressed:text-ink pointer-coarse:size-11" aria-label="Formato" title="Formato del texto" aria-pressed={formats} onClick={() => { keepFormats(!formats); area.current?.focus() }}><b aria-hidden="true">Aa</b></button>
         <IconButton type="submit" icon="send" label="Enviar" title={formats ? `Enviar (${MOD}Enter)` : 'Enviar'} disabled={progress !== null || !!note?.over || (!text.trim() && !files.length)}
           className="enabled:bg-accent enabled:text-on-accent enabled:hover:bg-accent/85 disabled:opacity-50" />
-      </form>
+      </form>}
     </div>
   )
 }

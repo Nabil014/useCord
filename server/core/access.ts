@@ -11,7 +11,7 @@ export function createAccess({ one, all }: Db) {
       (SELECT 1 FROM channel_roles cr JOIN user_roles ur ON ur.role_id = cr.role_id WHERE cr.channel_id = c.id AND ur.user_id = u.id)
     END))`
   const CHANNEL = `SELECT c.id, c.name, c.type, c.category_id categoryId, c.private, c.temporary,
-    c.max_people maxPeople, c.max_screens maxScreens, c.direct, c.grouped FROM channels c`
+    c.max_people maxPeople, c.max_screens maxScreens, c.direct, c.grouped, c.purpose, c.mode FROM channels c`
   const channelFor = (userId: string, id: string) => one<Channel>(`${CHANNEL} WHERE c.id = ? AND ${SEES}`, id, userId)
   function visible(userId: string, id: string, type?: Channel['type']) {
     const channel = channelFor(userId, id)

@@ -28,9 +28,10 @@ export function channelRoutes(api: Router, ctx: Context) {
     }
     if (data.categoryId) need(one('SELECT 1 FROM categories WHERE id = ?', data.categoryId), 400, 'Esa categoría ya no existe.')
     for (const role of data.roles) need(one('SELECT 1 FROM roles WHERE id = ?', role), 400, 'Ese equipo ya no existe.')
+    need(data.type === 'text' || data.mode === 'open', 400, 'Solo un canal de texto puede limitar quién escribe.')
     const id = randomUUID()
-    run('INSERT INTO channels (id, name, type, created, position, category_id, private, temporary) VALUES (?,?,?,?,?,?,?,?)',
-      id, data.name, data.type, Date.now(), nextPosition(db, 'channels'), data.categoryId, Number(data.private), Number(data.temporary))
+    run('INSERT INTO channels (id, name, type, created, position, category_id, private, temporary, purpose, mode) VALUES (?,?,?,?,?,?,?,?,?,?)',
+      id, data.name, data.type, Date.now(), nextPosition(db, 'channels'), data.categoryId, Number(data.private), Number(data.temporary), data.purpose, data.mode)
     if (data.private) setChannelRoles(id, data.roles)
     if (data.temporary) emptySince.set(id, Date.now())
     else log(req, data.private ? 'Creó un canal privado' : 'Creó un canal', data.name)
@@ -48,10 +49,11 @@ export function channelRoutes(api: Router, ctx: Context) {
       need(changes.private !== false && (!changes.roles || (changes.roles.length && changes.roles.every((t) => led.includes(t)))),
         403, 'El canal tiene que seguir siendo privado y de tu equipo.')
     }
+    need(channel.type === 'text' || (changes.mode ?? 'open') === 'open', 400, 'Solo un canal de texto puede limitar quién escribe.')
     if (changes.roles) setChannelRoles(id, changes.roles)
-    run('UPDATE channels SET name = ?, private = ?, max_people = ?, max_screens = ? WHERE id = ?',
+    run('UPDATE channels SET name = ?, private = ?, max_people = ?, max_screens = ?, purpose = ?, mode = ? WHERE id = ?',
       changes.name ?? channel.name, Number(changes.private ?? channel.private),
-      changes.maxPeople ?? channel.maxPeople, changes.maxScreens ?? channel.maxScreens, id)
+      changes.maxPeople ?? channel.maxPeople, changes.maxScreens ?? channel.maxScreens, changes.purpose ?? channel.purpose, changes.mode ?? channel.mode, id)
     log(req, 'Editó un canal', changes.name && changes.name !== channel.name ? `${channel.name} → ${changes.name}` : channel.name)
     await accessChanged()
     res.json(channelFor(req.user.id, id))

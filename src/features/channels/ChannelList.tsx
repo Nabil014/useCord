@@ -78,7 +78,7 @@ export function ChannelList({ categories, channels, admin, leader, current, call
               onLayout(moveChannel(categories, channels, c.id, c.categoryId, up ? siblings[i - 1]!.id : siblings[i + 2]?.id))
             }}>
             {room ? <span className="grid w-4.5 shrink-0 place-items-center"><i className={cn('size-2 rounded-full border-2 border-field', here.length && 'border-live bg-live')} /></span>
-              : <Icon name="hash" size={18} />}
+              : <Icon name={c.mode === 'announce' ? 'news' : 'hash'} size={18} />}
             <span className="truncate">{c.name}</span>
             {!!c.private && <><Icon name="lock" size={13} className="-ml-1 shrink-0 text-dim" /><span className="sr-only"> (privado)</span></>}
             {quiet && <Icon name="bellOff" size={13} className="-ml-1 shrink-0 text-dim" />}

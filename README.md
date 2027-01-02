@@ -297,6 +297,16 @@ Lo primero que se ve al entrar: quién te espera, lo que pediste y tus pendiente
 
 El código está en `src/features/day/`, `server/modules/requests/`, `server/modules/tasks/` y `server/modules/reports/`. «No molestar» calla todos estos avisos.
 
+## Comunicados y llamar a todos
+
+Al crear o editar un canal de texto se escribe para qué sirve, que sale bajo su nombre, y quién puede escribir en él:
+
+- **Todos.**
+- **Solo quien lo administra:** los administradores y, en un canal privado, quien lidere todos sus equipos. Los demás leen y reaccionan.
+- **Comunicados:** igual, y además cada mensaje avisa a todos, muestra «Visto por 8 de 11» y se queda en «Mi día» hasta pulsar «Enterado» (como mucho un mes). «Visto» sale de lo que cada persona ha leído (`reads`); «Enterado», de la tabla `acks`. A quien entra después no le llegan los anteriores.
+
+**Llamar a todos** (el teléfono de la barra superior) pide un motivo y lo puede hacer quien administra el canal. Desde un canal de texto abre una sala temporal con las mismas personas; desde una sala, llama a esa sala. Suena 30 segundos a quien está disponible y deja un aviso a quien está en otra llamada. «Es urgente» suena también en concentración; «No molestar», nunca. El mensaje se queda en el canal con «Unirme» mientras haya alguien. El código está en `server/modules/messages/announcements.ts`, `src/features/chat/Announcement.tsx` y `src/features/call/CallAll.tsx`.
+
 ## Estados
 
 Cada persona elige en «Mi perfil» (al pulsar su nombre, abajo) si está disponible, ausente, ocupada o en «No molestar», y escribe un mensaje en el globo que sale de su foto (Intro lo guarda). También se puede en «Mi cuenta», donde además se cambia el nombre. «No molestar» calla los avisos de menciones, mensajes privados y llamadas; los contadores siguen.
@@ -305,7 +315,7 @@ Quien está dentro de una sala de voz puede ponerle un estado (`PUT /api/voice/:
 
 ## Avisos
 
-Las menciones, los mensajes privados y los pedidos avisan también con useCord cerrado, mediante Web Push. Cada persona lo activa en cada dispositivo, con «Activar avisos» en la barra lateral o en «Mi cuenta» → «Avisos», donde además puede ocultar el texto del mensaje, enviarse una prueba o desactivarlos. Por defecto el texto se ve, también en la pantalla bloqueada. Las llamadas solo avisan con la página abierta.
+Las menciones, los mensajes privados, los pedidos, los comunicados y las llamadas a todos avisan también con useCord cerrado, mediante Web Push. Cada persona lo activa en cada dispositivo, con «Activar avisos» en la barra lateral o en «Mi cuenta» → «Avisos», donde además puede ocultar el texto del mensaje, enviarse una prueba o desactivarlos. Por defecto el texto se ve, también en la pantalla bloqueada. Las llamadas privadas solo avisan con la página abierta.
 
 - **Quién avisa:** si la página está a la vista, ella misma; si está oculta o cerrada, el servidor. Se decide por dispositivo: tener el portátil abierto no calla el teléfono.
 - **Dónde llegan:** Android; iPhone y iPad desde iOS 16.4, solo si se añade a la pantalla de inicio (hay que volver a iniciar sesión ahí); y en un ordenador, mientras el navegador siga en segundo plano. Hace falta HTTPS, salvo en `localhost`.

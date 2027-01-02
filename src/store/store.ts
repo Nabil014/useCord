@@ -2,13 +2,15 @@
 // The data comes from the server; `actions.ts` changes the rest. Components read only what they need.
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
-import type { Category, Channel, HelpRequest, Me, Member, Position, Presence, Report, Role, ServerProfile, Task, Theme, Unread } from '../../shared/schema.ts'
+import type { Category, Channel, HelpRequest, Me, Member, Message, Position, ServerEvent, Presence, Report, Role, ServerProfile, Task, Theme, Unread } from '../../shared/schema.ts'
 import type { Live } from '../lib/events.ts'
 import { channelIn, MESSAGES, TEAM } from '../lib/address.ts'
 import { narrow } from '../lib/screen.ts'
 
 /** What the page is about: your day, how the team's is going, its channels and rooms, or your private messages. */
 export type View = 'day' | 'crew' | 'team' | 'direct'
+
+export type CallAll = Omit<Extract<ServerEvent, { t: 'call-all' }>, 't'>
 
 /** The dialog that is open. */
 export type Editing =
@@ -25,6 +27,7 @@ export type Editing =
   | { kind: 'add-people'; id: string }
   | { kind: 'account' }
   | { kind: 'log' }
+  | { kind: 'call-all'; channel: Channel }
   | { kind: 'ask'; to?: string }
   | { kind: 'task'; task?: Task }
   | { kind: 'report'; report?: Report | undefined }
@@ -45,6 +48,10 @@ export interface AppState {
   /** What you asked others for, and they you. */
   requests: HelpRequest[]
   tasks: Task[]
+  /** Announcements you haven't confirmed. */
+  announcements: Message[]
+  /** Calls to everyone that are ringing for you, the first one on screen. */
+  calls: CallAll[]
   presence: Omit<Presence, 't'>
   /** When each room got its first person, on this computer's clock. */
   since: Record<string, number>
@@ -88,8 +95,8 @@ const linked = (channels: Channel[]) => {
 }
 
 /** What the server tells when you enter, and again when the connection comes back. */
-const teamData = ({ server, channels, categories, roles, positions, members, unread, muted, requests, tasks }: Me) =>
-  ({ server, channels, categories, roles, positions, members, unread, muted, requests, tasks })
+const teamData = ({ server, channels, categories, roles, positions, members, unread, muted, requests, tasks, announcements }: Me) =>
+  ({ server, channels, categories, roles, positions, members, unread, muted, requests, tasks, announcements })
 
 const fresh = (me: Me): AppState => {
   const first = linked(me.channels)
@@ -120,6 +127,7 @@ const fresh = (me: Me): AppState => {
   panelSlot: null, voiceSlot: null,
   preparing: null,
   ignored: [],
+  calls: [],
   }
 }
 

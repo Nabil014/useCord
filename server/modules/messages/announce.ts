@@ -23,8 +23,9 @@ export function createAnnouncer({ db: { all }, access: { channelFor, asSeen }, r
       JOIN sessions s ON s.hash = p.session AND s.expires > ? JOIN users u ON u.id = s.user_id
       WHERE u.id != ? AND u.availability != 'dnd' AND coalesce(u.focus_until, 0) < ?
         AND NOT EXISTS (SELECT 1 FROM muted_channels mc WHERE mc.user_id = u.id AND mc.channel_id = ?) AND (EXISTS (SELECT 1 FROM mentions x WHERE x.message_id = ? AND x.user_id = u.id)
+        OR EXISTS (SELECT 1 FROM channels c WHERE c.id = ? AND c.mode = 'announce')
         OR EXISTS (SELECT 1 FROM channel_members cm JOIN channels c ON c.id = cm.channel_id AND c.direct = 1 WHERE c.id = ? AND cm.user_id = u.id))`,
-      Date.now(), userId, Date.now(), channelId, id, channelId)
+      Date.now(), userId, Date.now(), channelId, id, channelId, channelId)
     for (const device of devices) {
       const channel = channelFor(device.user, channelId) as (Channel & { grouped: number }) | undefined
       if (!channel || [...clients()].some((ws) => ws.readyState === 1 && ws.visible && ws.session === device.session)) continue
@@ -40,7 +41,7 @@ export function createAnnouncer({ db: { all }, access: { channelFor, asSeen }, r
   const announce = (id: number | bigint) => {
     const message = messageById(id)
     broadcast({ t: 'message', message }, message.channelId)
-    pushMessage(message)
+    if (!message.callId) pushMessage(message) // A call has its own notice.
     return message
   }
 
